@@ -1,0 +1,9 @@
+task_id,fold,namespace,kind
+062,0,augury.model.NgramModel.probe,method
+068,1,glottal.profile.CharProfile.out_of_place,method
+074,2,gramvault.binary.unpack_model,function
+080,3,sequitur.model.NGramModel.autocomplete,method
+086,4,markovia.evaluate.heldout_perplexity,function
+092,0,kenning.predict.next_words,function
+098,1,presage.lm.rescore_hypotheses,function
+116,2,foretell.bigrams.surprisal_profile,function

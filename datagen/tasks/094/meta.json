@@ -1,0 +1,42 @@
+{
+  "task_id": "094",
+  "namespace": "rootstock.stripper.SuffixStripper.stem_word",
+  "type": "method",
+  "class_name": "SuffixStripper",
+  "function_name": "stem_word",
+  "completion_path": "rootstock/stripper.py",
+  "dependencies": {
+    "intra_class": [
+      "rootstock.stripper.SuffixStripper._memo",
+      "rootstock.stripper.SuffixStripper._rules",
+      "rootstock.stripper.SuffixStripper.measure",
+      "rootstock.stripper.SuffixStripper._usage"
+    ],
+    "intra_file": [
+      "rootstock.stripper.undouble"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `stem_word` on `SuffixStripper` that takes a `word` and returns its stem as a string.",
+    "2. Lower-case the word with `word.lower()`; this lower-cased form is both the working word and the memo key.",
+    "3. If the key is already in the dict `self._memo`, return the memoized stem right away, without touching the usage statistics.",
+    "4. Start with the stem equal to the key, then loop over `self._rules`, the list of `(suffix, replacement, min_measure)` triples that `__init__` keeps sorted longest suffix first.",
+    "5. Skip rules whose suffix does not end the key; the first rule whose suffix does end it is the only one considered, so leave the loop after handling it whatever the outcome.",
+    "6. For that rule, cut the suffix off the key to get the base and compute `self.measure(base)`, Porter's count of vowel-consonant runs (y after a consonant counts as a vowel).",
+    "7. If the measure is at least the rule's `min_measure`, set the stem to `undouble(base + replacement)`, which drops a doubled final consonant other than l, s or z.",
+    "8. In that same case, record the removal with `self._usage[suffix] += 1` on the Counter of suffix usage.",
+    "9. After the loop, store the stem (changed or not) in `self._memo[key]`.",
+    "10. Return the stem."
+  ],
+  "tests": [
+    "tests/test_stem_word.py::test_suffix_is_removed_and_doubled_consonant_undone",
+    "tests/test_stem_word.py::test_measure_guard_decides_not_word_length",
+    "tests/test_stem_word.py::test_replacement_rules_apply_only_to_long_enough_stems",
+    "tests/test_stem_word.py::test_usage_counts_each_distinct_word_once",
+    "tests/test_stem_word.py::test_unchanged_words_are_memoized_but_not_counted",
+    "tests/test_stem_word.py::test_custom_rules_prefer_the_longest_suffix"
+  ],
+  "naive_solution": "def stem_word(self, word):\n    word = word.lower()\n    if word in self.cache:\n        return self.cache[word]\n    stem = word\n    for suffix, replacement, min_measure in sorted(self.rules, key=lambda rule: len(rule[0]), reverse=True):\n        if word.endswith(suffix):\n            base = word[: len(word) - len(suffix)]\n            if len(base) >= 2 + min_measure:\n                stem = base + replacement\n                if len(stem) > 2 and stem[-1] == stem[-2] and stem[-1] not in \"aeiou\":\n                    stem = stem[:-1]\n                self.stats[suffix] = self.stats.get(suffix, 0) + 1\n            break\n    self.cache[word] = stem\n    return stem\n",
+  "knowledge_notes": "The stateful side effects are the main trap: repeated words must be answered from the dict `self._memo` (which `__len__` reports) and only real removals from new words may bump the Counter `self._usage` (which `usage()` reports). A student guessing attribute names such as `self.cache`, `self.rules` or `self.stats` fails every test, and one who counts on every call fails test_usage_counts_each_distinct_word_once and test_unchanged_words_are_memoized_but_not_counted. The rule table lives in `self._rules`, already sorted longest suffix first (test_custom_rules_prefer_the_longest_suffix). The guard is the Porter measure from `self.measure`, not word length: 'seeing' stays and 'ups' becomes 'up' (test_measure_guard_decides_not_word_length), while 'national' is protected but 'relational' becomes 'relate'. `undouble` keeps l, s and z doubled, so 'falling' and 'missed' stay 'fall' and 'miss' while 'hopping' becomes 'hop' (test_suffix_is_removed_and_doubled_consonant_undone)."
+}

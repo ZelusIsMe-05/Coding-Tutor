@@ -1,0 +1,35 @@
+{
+  "task_id": "132",
+  "namespace": "chunkwise.hmm.HmmTagger.ambiguity_classes",
+  "type": "method",
+  "class_name": "HmmTagger",
+  "function_name": "ambiguity_classes",
+  "completion_path": "chunkwise/hmm.py",
+  "dependencies": {
+    "intra_class": [
+      "chunkwise.hmm.HmmTagger._emission_counts"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `ambiguity_classes` on `HmmTagger` with an optional `min_count` (default 1) that returns a dict from a tuple of tags to a list of words.",
+    "2. Raise a `ValueError` when `min_count` is less than 1.",
+    "3. Iterate over `self._emission_counts.items()`: it is a Counter whose keys are `(tag, word)` tuples, tag first and word second (the word already folded by `train`), and whose values are how often that word was seen with that tag.",
+    "4. For every entry whose count is at least `min_count`, add the tag to a set of tags collected for that word, for example in a dict filled with `setdefault(word, set())`.",
+    "5. For every word whose tag set has two or more tags, append the word to a group keyed by `tuple(sorted(tags))`.",
+    "6. Sort the groups by their number of words descending and then by the tag tuple ascending, for example with the key `(-len(words), key)`.",
+    "7. Return a new dict built in that order whose values are the alphabetically sorted word lists."
+  ],
+  "tests": [
+    "tests/test_ambiguity_classes.py::test_words_are_grouped_by_their_tag_set",
+    "tests/test_ambiguity_classes.py::test_larger_classes_come_first",
+    "tests/test_ambiguity_classes.py::test_min_count_ignores_rare_tag_uses",
+    "tests/test_ambiguity_classes.py::test_equal_sized_classes_are_ordered_by_tag_tuple",
+    "tests/test_ambiguity_classes.py::test_words_keep_the_form_stored_by_training",
+    "tests/test_ambiguity_classes.py::test_untrained_or_unambiguous_tagger_gives_empty_dict",
+    "tests/test_ambiguity_classes.py::test_min_count_below_one_is_rejected"
+  ],
+  "naive_solution": "def ambiguity_classes(self, min_count=1):\n    if min_count < 1:\n        raise ValueError(\"min_count must be at least 1\")\n    word_tags = {}\n    for tag, words in self.emissions.items():\n        for word, count in words.items():\n            if count >= min_count:\n                word_tags.setdefault(word, set()).add(tag)\n    classes = {}\n    for word, tags in word_tags.items():\n        if len(tags) > 1:\n            classes.setdefault(tuple(sorted(tags)), []).append(word)\n    ordered = sorted(classes.items(), key=lambda kv: (-len(kv[1]), kv[0]))\n    return {k: sorted(v) for k, v in ordered}\n",
+  "knowledge_notes": "The emission counts live in the private Counter self._emission_counts, whose layout is fixed by train(): one flat Counter keyed by (tag, word) tuples, tag first, holding words already folded to lower case. A student who sees only the signature guesses the usual nested layout (tag -> Counter of words) under a public name, or the (word, tag) tuple order; either way the words and tags are swapped or the attribute is missing. Every test that inspects real classes (test_words_are_grouped_by_their_tag_set, test_larger_classes_come_first, test_min_count_ignores_rare_tag_uses, test_equal_sized_classes_are_ordered_by_tag_tuple, test_words_keep_the_form_stored_by_training) uses tag and word vocabularies that do not overlap, so a swapped tuple order produces tuples of words as keys and fails."
+}

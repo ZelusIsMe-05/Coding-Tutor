@@ -1,0 +1,36 @@
+{
+  "task_id": "010",
+  "namespace": "inflecta.lemmas.lemmatize",
+  "type": "function",
+  "class_name": null,
+  "function_name": "lemmatize",
+  "completion_path": "inflecta/lemmas.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "inflecta.lemmas.UnknownLemma"
+    ],
+    "cross_file": [
+      "inflecta.rules.SuffixRules.candidates"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `lemmatize` that takes a `word`, a part of speech `pos` and a `vocabulary` container of known lemmas, and returns the lemma as a string.",
+    "2. Strip and lower-case the word into `form`, and raise `ValueError` if nothing is left.",
+    "3. If `form` is already in `vocabulary`, return it right away, before the part of speech is looked at.",
+    "4. Loop over `SuffixRules.candidates(form, pos)` from `inflecta.rules`, a classmethod generator that resolves `pos` case-insensitively with aliases such as \"n\", \"v\" and \"a\" (raising `KeyError` for a part of speech without rules) and yields the proposed lemmas in rule priority order: for example \"ed\"->\"e\" comes before \"ed\"->\"\", nouns have rules such as \"men\"->\"man\" and \"ves\"->\"fe\", and a stem with a doubled final consonant (\"runn\") is followed by its undoubled form (\"run\").",
+    "5. Return the first candidate that is in `vocabulary`.",
+    "6. If the loop ends without a match, raise `UnknownLemma(form, pos)`, the module's own `LookupError` subclass, instead of a built-in exception."
+  ],
+  "tests": [
+    "tests/test_lemmatize.py::test_known_word_is_its_own_lemma_whatever_the_part_of_speech",
+    "tests/test_lemmatize.py::test_rules_are_tried_in_priority_order",
+    "tests/test_lemmatize.py::test_doubled_final_consonants_are_undone",
+    "tests/test_lemmatize.py::test_noun_rules_cover_less_regular_plurals",
+    "tests/test_lemmatize.py::test_short_names_of_parts_of_speech_are_understood",
+    "tests/test_lemmatize.py::test_inflected_word_without_known_lemma_raises_unknown_lemma",
+    "tests/test_lemmatize.py::test_unsupported_part_of_speech_and_empty_word_are_rejected"
+  ],
+  "naive_solution": "def lemmatize(word, pos, vocabulary):\n    form = word.strip().lower()\n    if not form:\n        raise ValueError(\"cannot lemmatize an empty word\")\n    if form in vocabulary:\n        return form\n    rules = {\n        \"noun\": [(\"ies\", \"y\"), (\"ches\", \"ch\"), (\"shes\", \"sh\"), (\"xes\", \"x\"), (\"ses\", \"s\"), (\"s\", \"\")],\n        \"verb\": [(\"ies\", \"y\"), (\"es\", \"\"), (\"s\", \"\"), (\"ied\", \"y\"), (\"ed\", \"\"), (\"ed\", \"e\"), (\"ing\", \"\"), (\"ing\", \"e\")],\n        \"adj\": [(\"ier\", \"y\"), (\"iest\", \"y\"), (\"er\", \"\"), (\"est\", \"\"), (\"er\", \"e\"), (\"est\", \"e\")],\n    }\n    key = pos.strip().lower()\n    if key not in rules:\n        raise KeyError(f\"unsupported part of speech: {pos!r}\")\n    for suffix, replacement in rules[key]:\n        if form.endswith(suffix) and len(form) > len(suffix):\n            candidate = form[: -len(suffix)] + replacement\n            if candidate in vocabulary:\n                return candidate\n            if not replacement and len(candidate) > 2 and candidate[-1] == candidate[-2]:\n                if candidate[:-1] in vocabulary:\n                    return candidate[:-1]\n    raise LookupError(f\"no lemma found for {form!r}\")\n",
+  "knowledge_notes": "The docstring says rules exist but not what they are, in which order they run, which short names of parts of speech they accept, or which exception signals a missing lemma. A student who writes their own rule table usually strips \"ed\" before trying \"ed\"->\"e\", so \"hoped\" becomes \"hop\" (test_rules_are_tried_in_priority_order); misses the project's \"men\"->\"man\" and \"ves\"->\"fe\" noun rules (test_noun_rules_cover_less_regular_plurals); keys the table by full names only, so \"N\" and \"a\" are rejected (test_short_names_of_parts_of_speech_are_understood); and raises LookupError/KeyError/ValueError instead of the module's `UnknownLemma` when nothing matches (test_inflected_word_without_known_lemma_raises_unknown_lemma). Only `SuffixRules.candidates` and `UnknownLemma` make all of these pass."
+}

@@ -1,0 +1,40 @@
+{
+  "task_id": "085",
+  "namespace": "whittle.lines.analyze_line",
+  "type": "function",
+  "class_name": null,
+  "function_name": "analyze_line",
+  "completion_path": "whittle/lines.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "whittle.lines._TOKEN_RE"
+    ],
+    "cross_file": [
+      "whittle.normalize.fold_apostrophes",
+      "whittle.lexicon.CONTRACTIONS"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `analyze_line` that takes a line `text` and an optional iterable `keep` (default an empty tuple) and returns a list of `(surface, normalized)` tuples.",
+    "2. Replace the typographic apostrophes of the line with `fold_apostrophes` from `whittle.normalize`, which maps curly quotes, primes, accents and the modifier-letter apostrophe to a plain `'` one character for one character.",
+    "3. Build the set of protected words with a set comprehension `{fold_apostrophes(word).lower() for word in keep}`.",
+    "4. Loop over `_TOKEN_RE.finditer(text)`; the pattern has the named groups `url`, `word` and `other` and already leaves trailing punctuation out of URLs, so `match.lastgroup` gives the kind of each token.",
+    "5. When the group is not `word` (a URL or a single symbol), append `(surface, surface)` and continue with the next match.",
+    "6. For a word, lower-case it and, unless it is in the protected set, look it up in the dict `CONTRACTIONS` from `whittle.lexicon`, whose keys are lower-case contractions with a plain apostrophe.",
+    "7. If the word has no entry, append `(surface, lowered)`.",
+    "8. Otherwise unpack the entry, whose layout is `(split_at, host_norm, clitic_norm)`, and append `(surface[:split_at], host_norm)` followed by `(surface[split_at:], clitic_norm)`, so the original casing survives (for example \"Won't\" gives (\"Wo\", \"will\") and (\"n't\", \"not\")).",
+    "9. Return the list of pairs."
+  ],
+  "tests": [
+    "tests/test_analyze_line.py::test_contractions_follow_the_table_and_keep_casing",
+    "tests/test_analyze_line.py::test_less_common_contractions_use_the_table",
+    "tests/test_analyze_line.py::test_typographic_apostrophes_are_folded_before_splitting",
+    "tests/test_analyze_line.py::test_urls_stay_whole_without_trailing_punctuation",
+    "tests/test_analyze_line.py::test_keep_protects_contractions_in_any_case_or_apostrophe_style",
+    "tests/test_analyze_line.py::test_inner_apostrophes_and_hyphens_do_not_split_words",
+    "tests/test_analyze_line.py::test_blank_line_gives_no_tokens"
+  ],
+  "naive_solution": "def analyze_line(text, keep=()):\n    import re\n\n    text = text.replace(\"\\u2019\", \"'\").replace(\"\\u2018\", \"'\")\n    keep_set = {word.lower() for word in keep}\n    clitics = {\"m\": \"am\", \"s\": \"is\", \"re\": \"are\", \"ll\": \"will\", \"ve\": \"have\", \"d\": \"would\"}\n    pairs = []\n    for token in re.findall(r\"https?://\\S+|www\\.\\S+|\\w+(?:['-]\\w+)*|[^\\w\\s]\", text):\n        lower = token.lower()\n        if lower.startswith((\"http://\", \"https://\", \"www.\")):\n            pairs.append((token, token))\n        elif \"'\" in token and lower not in keep_set and lower.endswith(\"n't\"):\n            host = token[:-3]\n            pairs.append((host, host.lower()))\n            pairs.append((token[-3:], \"not\"))\n        elif \"'\" in token and lower not in keep_set and lower.split(\"'\")[1] in clitics:\n            host, clitic = token.split(\"'\", 1)\n            pairs.append((host, host.lower()))\n            pairs.append((\"'\" + clitic, clitics[clitic.lower()]))\n        else:\n            pairs.append((token, lower))\n    return pairs\n",
+  "knowledge_notes": "How a contraction is split and what each part stands for comes from the `CONTRACTIONS` table, whose values are laid out as `(split_at, host_norm, clitic_norm)`; a student who splits on the apostrophe or strips \"n't\" and lower-cases the host gets \"wo\" instead of \"will\" for won't (test_contractions_follow_the_table_and_keep_casing), \"is\" instead of \"us\" for let's and cannot know y'all (test_less_common_contractions_use_the_table), and wrongly splits possessives like Ada's (test_typographic_apostrophes_are_folded_before_splitting). `fold_apostrophes` also folds the modifier-letter apostrophe U+02BC, both in the text and in `keep` (test_keep_protects_contractions_in_any_case_or_apostrophe_style, test_typographic_apostrophes_are_folded_before_splitting). `_TOKEN_RE` keeps trailing punctuation out of URLs and treats '_' as a separate symbol, which a guessed `https?://\\S+|\\w+` pattern gets wrong (test_urls_stay_whole_without_trailing_punctuation, test_inner_apostrophes_and_hyphens_do_not_split_words)."
+}

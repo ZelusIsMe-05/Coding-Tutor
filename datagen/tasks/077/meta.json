@@ -1,0 +1,39 @@
+{
+  "task_id": "077",
+  "namespace": "beacon.scoring.retrieve",
+  "type": "function",
+  "class_name": null,
+  "function_name": "retrieve",
+  "completion_path": "beacon/scoring.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "beacon.scoring.Hit",
+      "beacon.scoring.idf",
+      "beacon.scoring.tf_weight"
+    ],
+    "cross_file": [
+      "beacon.analysis.analyze",
+      "beacon.index.InvertedIndex.postings",
+      "beacon.index.InvertedIndex.doc_count"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `retrieve` that takes an `InvertedIndex`, a raw `query` string and an optional `k` (default 5), returns a list of `Hit` results, and raises `ValueError` when `k` is below 1.",
+    "2. Run the query through `analyze` from `beacon.analysis`, which lower-cases, drops stopwords and folds plurals exactly as at indexing time, remove repeated terms while keeping their order with `dict.fromkeys`, and return an empty list if no term is left.",
+    "3. Fetch the posting dict `{doc_id: term frequency}` of every query term with the method `index.postings(term)`.",
+    "4. Use `functools.reduce` to intersect the document ids of all posting dicts, starting from the ids of the first one, so that only documents containing every term remain.",
+    "5. For each remaining document build `Hit(doc_id, score)`, where the score is the sum over the query terms of `tf_weight(tf)` (1 + log2 of the frequency) times `idf(len(postings), index.doc_count)` (the cached smoothed idf ln(1 + N / df)).",
+    "6. Sort the hits by score descending and then by document id ascending, and return the first `k` of them."
+  ],
+  "tests": [
+    "tests/test_retrieve.py::test_hits_are_scored_with_log_tf_and_smoothed_idf",
+    "tests/test_retrieve.py::test_every_content_term_of_the_query_must_occur_in_a_hit",
+    "tests/test_retrieve.py::test_ties_are_broken_by_document_id_and_k_truncates",
+    "tests/test_retrieve.py::test_repeated_query_terms_count_once",
+    "tests/test_retrieve.py::test_queries_without_matching_documents_return_nothing",
+    "tests/test_retrieve.py::test_k_below_one_is_rejected"
+  ],
+  "naive_solution": "def retrieve(index, query, k=5):\n    import math\n    import re\n\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    terms = list(dict.fromkeys(re.findall(r\"[a-z0-9]+\", query.lower())))\n    if not terms:\n        return []\n    lists = [index.postings.get(term, {}) for term in terms]\n    docs = set(lists[0])\n    for plist in lists[1:]:\n        docs &= set(plist)\n    n_docs = len(index)\n    hits = []\n    for doc_id in docs:\n        score = sum(plist[doc_id] * math.log(n_docs / len(plist)) for plist in lists)\n        hits.append(Hit(doc_id, score))\n    hits.sort(key=lambda hit: (-hit.score, hit.doc_id))\n    return hits[:k]\n",
+  "knowledge_notes": "Passing requires the project's analyzer (`analyze` drops stopwords such as 'the' and 'and' and folds 'cats' to 'cat'), the index API (`postings` is a method that takes an analyzed term, and the collection size is the `doc_count` property, not `len(index)`), and the two weighting functions: `tf_weight` is 1 + log2(tf) and `idf` is ln(1 + N / df), not raw tf times ln(N / df). Splitting the query naively finds no document for 'cats' or 'the Dogs and cats', and textbook tf-idf gives different scores in test_hits_are_scored_with_log_tf_and_smoothed_idf and test_every_content_term_of_the_query_must_occur_in_a_hit."
+}

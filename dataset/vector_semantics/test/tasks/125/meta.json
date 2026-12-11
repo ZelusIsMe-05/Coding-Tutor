@@ -1,0 +1,36 @@
+{
+  "task_id": "125",
+  "namespace": "meridian.probes.find_intruder",
+  "type": "function",
+  "class_name": null,
+  "function_name": "find_intruder",
+  "completion_path": "meridian/probes.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "meridian.probes.VectorTable.unit",
+      "meridian.probes.Intrusion"
+    ],
+    "cross_file": [
+      "meridian.checks.check_word_set"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `find_intruder` that takes a `VectorTable` named `table` and a sequence of probe `words`, and returns an `Intrusion`.",
+    "2. Validate the set first with `check_word_set(words, table)` from `meridian.checks` and let its `WordSetError` propagate; it checks, in this order, `WS01` (fewer than three words), `WS02` (a repeated word) and `WS03` (words missing from the table, all listed in input order).",
+    "3. Get the direction of every probe word with `table.unit(word)`, which subtracts the mean of the whole table from the raw vector and scales the result to length 1, and keep these unit vectors in a dict keyed by word.",
+    "4. For each word, in input order, compute its fit: the average of the dot products between its unit vector and the unit vectors of all the other words in the set, and collect `(fit, word)` pairs.",
+    "5. Sort the pairs by fit only (Python's sort is stable, so among equal fits the word given first stays first); the first pair holds the intruder and its fit, the second pair holds the runner-up fit.",
+    "6. Return `Intrusion(word=intruder, fit=lowest_fit, gap=runner_up_fit - lowest_fit)`."
+  ],
+  "tests": [
+    "tests/test_intruder.py::test_word_with_lowest_mean_similarity_is_the_intruder",
+    "tests/test_intruder.py::test_centring_uses_the_whole_table_not_just_the_probe",
+    "tests/test_intruder.py::test_equal_fits_keep_input_order",
+    "tests/test_intruder.py::test_too_few_words_are_rejected_with_the_size_code",
+    "tests/test_intruder.py::test_repeated_word_is_reported_before_unknown_words",
+    "tests/test_intruder.py::test_unknown_words_are_all_listed_in_input_order"
+  ],
+  "naive_solution": "def find_intruder(table, words):\n    words = list(words)\n    if len(words) < 3:\n        raise ValueError(\"need at least three words\")\n    if len(set(words)) != len(words):\n        raise ValueError(\"words must be distinct\")\n    unknown = [w for w in words if w not in table]\n    if unknown:\n        raise KeyError(\"unknown words: \" + \", \".join(unknown))\n\n    def cosine(u, v):\n        dot = sum(a * b for a, b in zip(u, v))\n        norm = math.sqrt(sum(a * a for a in u)) * math.sqrt(sum(b * b for b in v))\n        return dot / norm if norm else 0.0\n\n    fits = []\n    for word in words:\n        sims = [cosine(table[word], table[other]) for other in words if other != word]\n        fits.append((sum(sims) / len(sims), word))\n    fits.sort(key=lambda pair: pair[0])\n    (lowest, intruder), (runner_up, _) = fits[0], fits[1]\n    return Intrusion(intruder, lowest, runner_up - lowest)\n",
+  "knowledge_notes": "The docstring only says that similarity uses 'the normalised directions that the table itself assigns' and that bad sets raise 'the project's word-set error with its usual code'. Without the repository a student uses plain cosine on the raw vectors, but `VectorTable.unit` first subtracts the mean of the whole table: on the raw count-like vectors every pair looks similar and plain cosine picks 'apple' instead of 'tram' (test_word_with_lowest_mean_similarity_is_the_intruder, test_centring_uses_the_whole_table_not_just_the_probe); centring on the probe set's own mean gives a fit of -0.8 instead of -0.7071 in the second test. The validation helper `check_word_set` raises `WordSetError` (a ValueError subclass, so built-in ValueError or KeyError do not satisfy pytest.raises) with codes WS01/WS02/WS03, checks repeated words before unknown ones and lists all unknown words in input order (the three error tests). The result fields of the `Intrusion` dataclass (`word`, `fit`, `gap`) also come from the repository."
+}

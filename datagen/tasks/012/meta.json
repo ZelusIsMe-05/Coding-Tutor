@@ -1,0 +1,37 @@
+{
+  "task_id": "012",
+  "namespace": "tierline.segments.collect_tier",
+  "type": "function",
+  "class_name": null,
+  "function_name": "collect_tier",
+  "completion_path": "tierline/segments.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "tierline.units.htk_to_ms"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a recursive function named `collect_tier` that takes a segment dict `node`, a `tier` name and an optional `min_ms` (default 0) and returns a list of `(label, start_ms, end_ms)` tuples.",
+    "2. Raise `ValueError` if `min_ms` is negative.",
+    "3. Raise `ValueError` if the stored `node[\"end\"]` is smaller than the stored `node[\"start\"]`.",
+    "4. If `node[\"tier\"]` equals `tier`, convert both stored times with `htk_to_ms` from `tierline.units`: label files store HTK times in 100-nanosecond units (10,000 per millisecond), and the helper turns them into whole milliseconds by rounding halves up, which differs from Python's `round`.",
+    "5. For such a node, return an empty list when the converted duration `end - start` is smaller than `min_ms`, and otherwise the one-element list `[(node[\"label\"], start, end)]`, without looking at its children.",
+    "6. Otherwise create an empty result list and loop over `node.get(\"children\", [])` in stored order.",
+    "7. For each child, raise `ValueError` if its stored start is before the node's start or its stored end is after the node's end; otherwise call `collect_tier(child, tier, min_ms)` recursively and extend the result with what it returns.",
+    "8. Return the result list, which is empty when no segment of the tree has the requested tier."
+  ],
+  "tests": [
+    "tests/test_collect_tier.py::test_words_are_reported_in_milliseconds",
+    "tests/test_collect_tier.py::test_phones_are_collected_across_words_in_time_order",
+    "tests/test_collect_tier.py::test_boundaries_are_rounded_half_up_to_whole_milliseconds",
+    "tests/test_collect_tier.py::test_segments_shorter_than_min_ms_are_left_out",
+    "tests/test_collect_tier.py::test_root_tier_matches_and_unknown_tier_gives_empty_list",
+    "tests/test_collect_tier.py::test_segment_ending_before_it_starts_is_rejected",
+    "tests/test_collect_tier.py::test_child_outside_its_parent_is_rejected",
+    "tests/test_collect_tier.py::test_negative_min_ms_is_rejected"
+  ],
+  "naive_solution": "def collect_tier(node, tier, min_ms=0):\n    if min_ms < 0:\n        raise ValueError(\"min_ms must not be negative\")\n    if node[\"end\"] < node[\"start\"]:\n        raise ValueError(f\"segment {node['label']!r} ends before it starts\")\n    if node[\"tier\"] == tier:\n        start = round(node[\"start\"] * 1000)\n        end = round(node[\"end\"] * 1000)\n        if end - start < min_ms:\n            return []\n        return [(node[\"label\"], start, end)]\n    result = []\n    for child in node.get(\"children\", []):\n        if child[\"start\"] < node[\"start\"] or child[\"end\"] > node[\"end\"]:\n            raise ValueError(f\"segment {child['label']!r} lies outside its parent\")\n        result.extend(collect_tier(child, tier, min_ms))\n    return result\n",
+  "knowledge_notes": "The docstring only says that times are converted from 'the units the label files store'. Without the repository a student cannot know that the corpus follows the HTK convention of 100-nanosecond units (10,000 per millisecond) or that `htk_to_ms` rounds halves up rather than with Python's banker's `round`. The natural guess (Praat-style seconds, multiplied by 1000) fails test_words_are_reported_in_milliseconds, test_phones_are_collected_across_words_in_time_order, test_segments_shorter_than_min_ms_are_left_out and test_root_tier_matches_and_unknown_tier_gives_empty_list. A student who guesses the unit but divides with `round` or `int` still fails test_boundaries_are_rounded_half_up_to_whole_milliseconds (6,225,000 units must give 623 ms, not 622). The error tests check the validation the docstring promises."
+}

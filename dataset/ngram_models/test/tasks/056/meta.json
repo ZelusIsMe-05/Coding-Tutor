@@ -1,0 +1,33 @@
+{
+  "task_id": "056",
+  "namespace": "cadence.model.BigramModel.weigh_options",
+  "type": "method",
+  "class_name": "BigramModel",
+  "function_name": "weigh_options",
+  "completion_path": "cadence/model.py",
+  "dependencies": {
+    "intra_class": [
+      "cadence.model.BigramModel.estimate"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `weigh_options` on `BigramModel` that takes `prev`, an iterable of candidate `options` and an optional `following` word (default None), and returns a list of `(candidate, score)` tuples.",
+    "2. Remove duplicate candidates while keeping their first position, for example with `list(dict.fromkeys(options))`, and raise a `ValueError` if no candidate is left.",
+    "3. For each candidate, start its score at `math.log(self.estimate(word, prev))`; `estimate` is the model's interpolated absolute-discounting probability P(word | prev), which subtracts the current discount from the bigram count, spreads the freed mass with the add-one unigram estimate, and uses the unigram estimate alone for an unseen history.",
+    "4. When `following` is not None, add `math.log(self.estimate(following, word))` to the candidate's score.",
+    "5. Collect the `(word, score)` pairs in candidate order.",
+    "6. Sort the pairs by score descending with a stable sort, for example `scored.sort(key=lambda pair: -pair[1])`, so equal scores keep the candidate order, and return the list."
+  ],
+  "tests": [
+    "tests/test_weigh_options.py::test_left_and_right_context_are_combined",
+    "tests/test_weigh_options.py::test_without_following_word_only_the_left_bigram_counts",
+    "tests/test_weigh_options.py::test_unseen_history_falls_back_to_word_frequency",
+    "tests/test_weigh_options.py::test_scores_follow_the_current_discount",
+    "tests/test_weigh_options.py::test_ties_keep_option_order_and_duplicates_count_once",
+    "tests/test_weigh_options.py::test_empty_options_are_rejected"
+  ],
+  "naive_solution": "def weigh_options(self, prev, options, following=None):\n    import math\n\n    candidates = list(dict.fromkeys(options))\n    if not candidates:\n        raise ValueError(\"options must contain at least one word\")\n    vocab_size = len(self.unigram_counts)\n\n    def prob(word, history):\n        followers = self.bigram_counts.get(history, {})\n        return (followers.get(word, 0) + 1) / (sum(followers.values()) + vocab_size)\n\n    scored = []\n    for word in candidates:\n        score = math.log(prob(word, prev))\n        if following is not None:\n            score += math.log(prob(following, word))\n        scored.append((word, score))\n    scored.sort(key=lambda pair: -pair[1])\n    return scored\n",
+  "knowledge_notes": "The docstring only says the model's smoothed probability is used. A student who does not know `estimate` has to guess both where the counts live (they are private Counters) and the smoothing scheme; the textbook guess, add-one bigram smoothing or plain relative frequency, gives different numbers or log(0). The project's estimator is interpolated absolute discounting whose freed mass is spread with an add-one unigram estimate over the vocabulary plus one unknown slot, reads the live `discount` property, and falls back to the unigram estimate for unseen histories. test_left_and_right_context_are_combined and test_without_following_word_only_the_left_bigram_counts pin the exact log scores, test_unseen_history_falls_back_to_word_frequency checks the unigram fallback for 'cat', and test_scores_follow_the_current_discount checks that changing the discount through its setter changes the scores."
+}

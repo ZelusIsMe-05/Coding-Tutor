@@ -1,0 +1,6 @@
+task_id,fold,namespace,kind
+102,0,trellis.transitions.transition_table,function
+112,1,tagsmith.baseline.tag_tokens,function
+124,2,lattice.emissions.estimate_emissions,function
+132,3,chunkwise.hmm.HmmTagger.ambiguity_classes,method
+142,4,entitled.patterns.PatternChunker.chunk_tags,method

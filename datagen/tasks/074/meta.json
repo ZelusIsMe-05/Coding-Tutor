@@ -1,0 +1,39 @@
+{
+  "task_id": "074",
+  "namespace": "gramvault.binary.unpack_model",
+  "type": "function",
+  "class_name": null,
+  "function_name": "unpack_model",
+  "completion_path": "gramvault/binary.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "gramvault.binary.HEADER",
+      "gramvault.binary.MAGIC",
+      "gramvault.binary.read_body"
+    ],
+    "cross_file": [
+      "gramvault.errors.ModelFormatError",
+      "gramvault.smoothing.smoother_for",
+      "gramvault.model.NgramModel"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `unpack_model` that takes a `blob` of bytes and returns an `NgramModel`.",
+    "2. Raise `ModelFormatError` (from `gramvault.errors`) if `len(blob)` is smaller than `HEADER.size`; otherwise unpack `HEADER.unpack_from(blob)`, the `struct.Struct(\"<4sBBHI\")`, into magic, order, smoothing code, vocabulary size and entry count, and raise `ModelFormatError` unless the magic equals `MAGIC` (b\"GVM2\").",
+    "3. Turn the code into a smoother with the registry lookup `smoother_for(code)` from `gramvault.smoothing` (code 0 is `MaximumLikelihood()`, 1 is `AddK(1.0)`, 7 is `AddK(0.5)`), catching the `KeyError` it raises for an unregistered code and raising `ModelFormatError` instead.",
+    "4. Decode the rest with `read_body(blob, HEADER.size, vocab_size, order, n_entries)`, which returns the vocabulary list, the counts keyed by word tuples and the offset just past the last entry; raise `ModelFormatError` if that offset is not `len(blob)`.",
+    "5. Return `NgramModel(order, vocab, counts, smoother)` from `gramvault.model`."
+  ],
+  "tests": [
+    "tests/test_unpack_model.py::test_hand_written_blob_is_decoded",
+    "tests/test_unpack_model.py::test_smoothing_code_is_resolved_through_the_registry",
+    "tests/test_unpack_model.py::test_round_trip_through_the_serializer",
+    "tests/test_unpack_model.py::test_unknown_smoothing_code_is_rejected",
+    "tests/test_unpack_model.py::test_wrong_magic_is_rejected",
+    "tests/test_unpack_model.py::test_blob_shorter_than_the_header_is_rejected",
+    "tests/test_unpack_model.py::test_trailing_bytes_are_rejected"
+  ],
+  "naive_solution": "def unpack_model(blob):\n    header = struct.Struct(\"<4sBBII\")\n    if len(blob) < header.size:\n        raise ValueError(\"blob is too short for the header\")\n    magic, order, code, vocab_size, n_entries = header.unpack_from(blob, 0)\n    if magic != b\"NGRM\":\n        raise ValueError(\"bad magic number\")\n    smoothers = {0: \"mle\", 1: \"laplace\", 2: \"lidstone\"}\n    if code not in smoothers:\n        raise ValueError(f\"unknown smoothing code {code}\")\n    smoother = smoothers[code]\n    offset = header.size\n    vocab = []\n    for _ in range(vocab_size):\n        (length,) = struct.unpack_from(\"<H\", blob, offset)\n        offset += 2\n        vocab.append(blob[offset:offset + length].decode(\"utf-8\"))\n        offset += length\n    entry = struct.Struct(\"<\" + \"I\" * (order + 1))\n    counts = {}\n    for _ in range(n_entries):\n        *ids, count = entry.unpack_from(blob, offset)\n        offset += entry.size\n        counts[tuple(vocab[i] for i in ids)] = count\n    if offset != len(blob):\n        raise ValueError(\"trailing bytes after the n-gram table\")\n    return NgramModel(order, vocab, counts, smoother)\n",
+  "knowledge_notes": "The docstring only refers to 'the module's serializer', 'the project's smoother registry' and 'the package's model-format error'. Without the repository a student cannot know the header layout `HEADER` (\"<4sBBHI\") and the marker `MAGIC` = b\"GVM2\", the body encoding handled by `read_body` (one-byte UTF-8 byte lengths, uint16 word ids, uint32 counts), that numeric codes are resolved by `smoother_for` (0 -> MaximumLikelihood, 1 -> AddK(1.0), 7 -> AddK(0.5)), or that every rejection must be a `ModelFormatError`. A guessed header or magic fails test_hand_written_blob_is_decoded and test_round_trip_through_the_serializer; a hand-made code table fails test_smoothing_code_is_resolved_through_the_registry (code 7 is Jeffreys-Perks AddK(0.5)); raising ValueError fails test_unknown_smoothing_code_is_rejected, test_wrong_magic_is_rejected, test_blob_shorter_than_the_header_is_rejected and test_trailing_bytes_are_rejected, and code 3 must be rejected because nothing is registered under it."
+}

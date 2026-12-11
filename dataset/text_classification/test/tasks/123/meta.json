@@ -1,0 +1,40 @@
+{
+  "task_id": "123",
+  "namespace": "posterior.model.NaiveBayes.evaluate",
+  "type": "method",
+  "class_name": "NaiveBayes",
+  "function_name": "evaluate",
+  "completion_path": "posterior/model.py",
+  "dependencies": {
+    "intra_class": [
+      "posterior.model.NaiveBayes.best_label",
+      "posterior.model.NaiveBayes._labels"
+    ],
+    "intra_file": [
+      "posterior.model.check_gold"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `evaluate` on `NaiveBayes`, kept under the existing `@requires_fit` decorator, that takes `texts` and `gold` sequences and returns a dict of floats.",
+    "2. Validate the input first with `check_gold(texts, gold, self._labels)`, which raises `InputRejected` with code \"NB-EMPTY\" for no texts, \"NB-LENGTH\" for a length mismatch and \"NB-LABEL\" for a gold label the model never saw; do not write your own checks or raise built-in exceptions.",
+    "3. Predict a label for every text with `self.best_label(text)`.",
+    "4. Walk over the (gold, predicted) pairs with three Counters: on a match add a true positive for the label; on a mismatch add a false positive for the predicted label and a false negative for the gold label.",
+    "5. Loop over every label in `self._labels`, the sorted list of all labels seen in training, so labels missing from both gold and predictions still take part in the averages.",
+    "6. For each label compute precision = tp / (tp + fp), or 0.0 if the label was never predicted, and recall = tp / (tp + fn), or 0.0 if it has no gold examples.",
+    "7. Compute F1 = 2 * precision * recall / (precision + recall), or 0.0 when both are zero, and add precision, recall and F1 to running sums.",
+    "8. Compute accuracy as the total number of true positives divided by `len(gold)`.",
+    "9. Return a dict with the keys \"accuracy\", \"macro_precision\", \"macro_recall\" and \"macro_f1\", where each macro value is its running sum divided by `len(self._labels)`."
+  ],
+  "tests": [
+    "tests/test_evaluate.py::test_report_has_accuracy_and_macro_scores",
+    "tests/test_evaluate.py::test_macro_average_covers_every_trained_label",
+    "tests/test_evaluate.py::test_precision_and_recall_are_averaged_separately",
+    "tests/test_evaluate.py::test_length_mismatch_is_rejected_with_its_code",
+    "tests/test_evaluate.py::test_unknown_gold_label_is_rejected_with_its_code",
+    "tests/test_evaluate.py::test_empty_evaluation_set_is_rejected_with_its_code",
+    "tests/test_evaluate.py::test_unfitted_model_cannot_be_evaluated"
+  ],
+  "naive_solution": "def evaluate(self, texts, gold):\n    if not texts:\n        raise ValueError(\"no texts to evaluate\")\n    if len(texts) != len(gold):\n        raise ValueError(\"texts and gold labels differ in length\")\n    labels = sorted(self.labels)\n    for label in gold:\n        if label not in labels:\n            raise ValueError(f\"unknown label {label!r}\")\n    predicted = [self.predict(text) for text in texts]\n    tp, fp, fn = Counter(), Counter(), Counter()\n    for truth, guess in zip(gold, predicted):\n        if truth == guess:\n            tp[truth] += 1\n        else:\n            fp[guess] += 1\n            fn[truth] += 1\n    precisions, recalls, f1s = [], [], []\n    for label in labels:\n        p = tp[label] / (tp[label] + fp[label]) if tp[label] + fp[label] else 0.0\n        r = tp[label] / (tp[label] + fn[label]) if tp[label] + fn[label] else 0.0\n        precisions.append(p)\n        recalls.append(r)\n        f1s.append(2 * p * r / (p + r) if p + r else 0.0)\n    return {\n        \"accuracy\": sum(tp.values()) / len(gold),\n        \"macro_precision\": sum(precisions) / len(labels),\n        \"macro_recall\": sum(recalls) / len(labels),\n        \"macro_f1\": sum(f1s) / len(labels),\n    }\n",
+  "knowledge_notes": "A student who sees only the signature and docstring does not know that the project validates evaluation sets with `check_gold`, whose `InputRejected` errors carry the codes \"NB-LENGTH\", \"NB-LABEL\" and \"NB-EMPTY\" (raising `ValueError` with home-made messages fails test_length_mismatch_is_rejected_with_its_code, test_unknown_gold_label_is_rejected_with_its_code and test_empty_evaluation_set_is_rejected_with_its_code); that single-label prediction is `best_label` rather than a guessed `predict`; or that the trained labels live in `self._labels` (guessing `self.labels`, or averaging only over labels seen in gold and predictions, gives 2/3 instead of 4/9 in test_macro_average_covers_every_trained_label)."
+}

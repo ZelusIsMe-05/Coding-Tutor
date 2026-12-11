@@ -1,0 +1,39 @@
+{
+  "task_id": "116",
+  "namespace": "foretell.bigrams.surprisal_profile",
+  "type": "function",
+  "class_name": null,
+  "function_name": "surprisal_profile",
+  "completion_path": "foretell/bigrams.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "foretell.bigrams._ESTIMATORS",
+      "foretell.bigrams.pad",
+      "foretell.bigrams.UnscorableBigram"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a function named `surprisal_profile` that takes `unigrams` and `bigrams` counters, a `tokens` sequence and an optional `method` name (default \"laplace\"), and returns a list of `(token, bits)` pairs.",
+    "2. Check that `method` is a key of the module registry `_ESTIMATORS`, which the `@estimator(name)` decorator fills with the probability functions (\"mle\", \"laplace\", \"lidstone\").",
+    "3. If it is not registered, raise `ValueError` with a message that contains the unknown method name.",
+    "4. Fetch the estimator function `_ESTIMATORS[method]`.",
+    "5. Prepare the sentence with `pad(tokens)`, which lower-cases every token and wraps the sequence in the markers '<bos>' and '<eos>', exactly as `count_ngrams` did for the training data.",
+    "6. Walk over consecutive `(prev, word)` pairs of the padded list, for example with `zip(padded, padded[1:])`, so '<bos>' only serves as context and '<eos>' is scored.",
+    "7. Call the estimator as `estimate(unigrams, bigrams, prev, word)` to get the conditional probability of `word` after `prev`.",
+    "8. If the probability is zero (or not positive), raise `UnscorableBigram` with a message naming the method and the bigram.",
+    "9. Otherwise compute the surprisal `-math.log2(probability)` and append `(word, surprisal)` to the profile.",
+    "10. Return the profile list after the loop."
+  ],
+  "tests": [
+    "tests/test_surprisal.py::test_mle_profile_covers_every_token_and_the_end_marker",
+    "tests/test_surprisal.py::test_default_method_is_add_one_over_predictable_types",
+    "tests/test_surprisal.py::test_registered_lidstone_estimator_is_used",
+    "tests/test_surprisal.py::test_empty_sentence_only_scores_the_end_marker",
+    "tests/test_surprisal.py::test_zero_probability_raises_unscorable_bigram",
+    "tests/test_surprisal.py::test_unknown_method_is_rejected_by_name"
+  ],
+  "naive_solution": "def surprisal_profile(unigrams, bigrams, tokens, method=\"laplace\"):\n    import math\n\n    if method not in (\"mle\", \"laplace\"):\n        raise ValueError(f\"unknown smoothing method {method!r}\")\n    sequence = [\"<s>\"] + [token.lower() for token in tokens] + [\"</s>\"]\n    vocab_size = len(unigrams)\n    profile = []\n    for prev, word in zip(sequence, sequence[1:]):\n        count = bigrams.get((prev, word), 0)\n        history = unigrams.get(prev, 0)\n        if method == \"mle\":\n            if count == 0 or history == 0:\n                raise ValueError(f\"zero probability for {prev!r} {word!r}\")\n            probability = count / history\n        else:\n            probability = (count + 1) / (history + vocab_size)\n        profile.append((word, -math.log2(probability)))\n    return profile\n",
+  "knowledge_notes": "A student without the repository cannot know the boundary markers that `pad` adds ('<bos>'/'<eos>', not the usual '<s>'/'</s>'), which estimators the `@estimator` decorator registered in `_ESTIMATORS` (including 'lidstone' with k = 0.1, and add-one over the vocabulary without '<bos>'), or that zero probabilities must raise `UnscorableBigram`. With guessed markers every MLE history is unseen (test_mle_profile_covers_every_token_and_the_end_marker fails), add-one uses the wrong history and vocabulary counts (test_default_method_is_add_one_over_predictable_types, test_empty_sentence_only_scores_the_end_marker), 'lidstone' is rejected as unknown (test_registered_lidstone_estimator_is_used), and a plain ValueError does not satisfy pytest.raises(UnscorableBigram) (test_zero_probability_raises_unscorable_bigram)."
+}

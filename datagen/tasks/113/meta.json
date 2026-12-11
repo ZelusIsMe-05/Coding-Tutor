@@ -1,0 +1,37 @@
+{
+  "task_id": "113",
+  "namespace": "semblance.vectors.solve_analogy",
+  "type": "function",
+  "class_name": null,
+  "function_name": "solve_analogy",
+  "completion_path": "semblance/vectors.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "semblance.vectors.clean_term",
+      "semblance.vectors.ppmi_rows",
+      "semblance.vectors.rank_by_vector"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a function named `solve_analogy` that takes raw co-occurrence `counts`, the three query words `a`, `b` and `c`, and an optional `top_n` (default 3), and returns a list of candidate words.",
+    "2. Turn the raw counts into the project's vector space with `ppmi_rows(counts)`, which applies positive PMI with context counts raised to the power 0.75 and scales every row to unit length.",
+    "3. Clean each of `a`, `b` and `c` with `clean_term`, which lower-cases, strips edge punctuation and a possessive \"'s\", and maps all-digit terms to the placeholder '<num>'.",
+    "4. If any cleaned term is not a key of the space, raise `KeyError` with that cleaned term.",
+    "5. Pair the three rows with the signs -1.0 for `a`, +1.0 for `b` and +1.0 for `c`, for example by zipping a tuple of signs with the rows.",
+    "6. Build the offset vector b - a + c with `functools.reduce`, using a small accumulator that adds `sign * weight` for every context of a row into a `Counter`, starting from an empty `Counter`.",
+    "7. Return `rank_by_vector(space, offset, exclude=terms, k=top_n)`, which scores every row by its dot product with the offset (a cosine ranking, because rows have unit length), skips the query words and placeholder tokens such as '<num>', breaks ties alphabetically and raises `ValueError` when `top_n` is below 1."
+  ],
+  "tests": [
+    "tests/test_analogy.py::test_classic_analogy_ranks_remaining_words",
+    "tests/test_analogy.py::test_top_n_truncates_the_ranking",
+    "tests/test_analogy.py::test_query_words_are_cleaned_like_the_rest_of_the_project",
+    "tests/test_analogy.py::test_placeholder_rows_are_never_proposed",
+    "tests/test_analogy.py::test_rare_contexts_are_damped_by_smoothing",
+    "tests/test_analogy.py::test_unknown_word_raises_key_error_with_cleaned_form",
+    "tests/test_analogy.py::test_top_n_below_one_is_rejected"
+  ],
+  "naive_solution": "def solve_analogy(counts, a, b, c, top_n=3):\n    import math\n    import string\n\n    if top_n < 1:\n        raise ValueError(\"top_n must be at least 1\")\n\n    def clean(word):\n        return word.strip().lower().strip(string.punctuation)\n\n    total = sum(sum(row.values()) for row in counts.values())\n    column_totals = {}\n    for row in counts.values():\n        for ctx, n in row.items():\n            column_totals[ctx] = column_totals.get(ctx, 0) + n\n    space = {}\n    for word, row in counts.items():\n        row_total = sum(row.values())\n        vec = {}\n        for ctx, n in row.items():\n            if n > 0:\n                pmi = math.log(n * total / (row_total * column_totals[ctx]))\n                if pmi > 0:\n                    vec[ctx] = pmi\n        norm = math.sqrt(sum(v * v for v in vec.values()))\n        if norm:\n            space[word] = {ctx: v / norm for ctx, v in vec.items()}\n\n    words = [clean(w) for w in (a, b, c)]\n    for w in words:\n        if w not in space:\n            raise KeyError(w)\n    target = {}\n    for sign, w in zip((-1.0, 1.0, 1.0), words):\n        for ctx, v in space[w].items():\n            target[ctx] = target.get(ctx, 0.0) + sign * v\n    target_norm = math.sqrt(sum(v * v for v in target.values())) or 1.0\n\n    scored = []\n    for word, vec in space.items():\n        if word in words:\n            continue\n        sim = sum(v * target.get(ctx, 0.0) for ctx, v in vec.items()) / target_norm\n        scored.append((-round(sim, 9), word))\n    scored.sort()\n    return [word for _, word in scored[:top_n]]\n",
+  "knowledge_notes": "Without the repository a student does not know that query words go through `clean_term` (which also removes a possessive 's), that the project's weighting is PPMI with context counts raised to 0.75 and unit-length rows (`ppmi_rows`), or that `rank_by_vector` hides placeholder rows such as '<num>'. A good-faith student lower-cases and strips punctuation (fails on \"Man's\" in test_query_words_are_cleaned_like_the_rest_of_the_project), uses textbook unsmoothed PPMI (ranks 'candle' above 'torch' in test_rare_contexts_are_damped_by_smoothing) and ranks every row, so the '<num>' row ties with 'queen' and wins alphabetically in test_placeholder_rows_are_never_proposed."
+}

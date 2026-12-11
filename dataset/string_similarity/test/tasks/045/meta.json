@@ -1,0 +1,36 @@
+{
+  "task_id": "045",
+  "namespace": "sievelet.bags.BagSieve.within_bag_distance",
+  "type": "method",
+  "class_name": "BagSieve",
+  "function_name": "within_bag_distance",
+  "completion_path": "sievelet/bags.py",
+  "dependencies": {
+    "intra_class": [
+      "sievelet.bags.BagSieve._check_text"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `within_bag_distance` on `BagSieve` that takes a `query` string, an iterable of candidate `words` and an integer `max_edits`, and returns a list of `(word, distance)` tuples.",
+    "2. Raise a `ValueError` if `max_edits` is negative.",
+    "3. Validate the query with `self._check_text(query, \"query\")`, which raises `SieveInputError` with code 'S01' for a non-string, 'S02' for an empty or whitespace-only string and 'S03' for a string longer than the sieve's `max_length`.",
+    "4. Turn `words` into a list and validate every word with `self._check_text(word, f\"words[{position}]\")` before computing any distance, so one bad word rejects the whole call.",
+    "5. Build a `collections.Counter` of the characters of the query.",
+    "6. For each word, build its own `Counter` and compute the bag distance as the larger of `sum((query_bag - word_bag).values())` and `sum((word_bag - query_bag).values())`.",
+    "7. Keep the pair `(word, distance)` when the distance is at most `max_edits`, keeping duplicate words.",
+    "8. Sort the kept pairs by distance and then by word, and return the list."
+  ],
+  "tests": [
+    "tests/test_bag_sieve.py::test_keeps_close_words_ordered_by_distance_then_alphabetically",
+    "tests/test_bag_sieve.py::test_repeated_letters_are_counted_as_a_multiset",
+    "tests/test_bag_sieve.py::test_duplicates_are_kept_and_case_matters",
+    "tests/test_bag_sieve.py::test_blank_query_is_rejected_with_its_code",
+    "tests/test_bag_sieve.py::test_word_over_the_sieve_length_limit_is_rejected",
+    "tests/test_bag_sieve.py::test_non_string_word_rejects_the_whole_call",
+    "tests/test_bag_sieve.py::test_negative_max_edits_raises_value_error"
+  ],
+  "naive_solution": "def within_bag_distance(self, query, words, max_edits):\n    if max_edits < 0:\n        raise ValueError(\"max_edits must be non-negative\")\n    if not isinstance(query, str) or not query:\n        raise ValueError(\"query must be a non-empty string\")\n    words = list(words)\n    for word in words:\n        if not isinstance(word, str) or not word:\n            raise ValueError(\"every word must be a non-empty string\")\n    query_bag = Counter(query)\n    kept = []\n    for word in words:\n        word_bag = Counter(word)\n        missing = sum((query_bag - word_bag).values())\n        extra = sum((word_bag - query_bag).values())\n        distance = max(missing, extra)\n        if distance <= max_edits:\n            kept.append((word, distance))\n    kept.sort(key=lambda pair: (pair[1], pair[0]))\n    return kept\n",
+  "knowledge_notes": "The bag-distance computation itself is fully described by the docstring, so the trap is the sieve's shared input validation `_check_text`: invalid inputs must raise `SieveInputError` (a ValueError subclass) carrying the code 'S01' (not a str), 'S02' (blank, including whitespace-only) or 'S03' (longer than the `max_length` given to the constructor). A student without the repository raises plain ValueError or TypeError, does not treat '   ' as blank, and has no idea that the sieve has a length limit at all. test_blank_query_is_rejected_with_its_code, test_word_over_the_sieve_length_limit_is_rejected (BagSieve(max_length=6) with 'stonewall') and test_non_string_word_rejects_the_whole_call catch these; the remaining tests check the ordering, multiset counting and duplicate handling."
+}

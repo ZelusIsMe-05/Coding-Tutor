@@ -1,0 +1,41 @@
+{
+  "task_id": "example_001",
+  "namespace": "textkit.spelling.SpellCorrector.suggest",
+  "type": "method",
+  "class_name": "SpellCorrector",
+  "function_name": "suggest",
+  "completion_path": "textkit/spelling.py",
+  "dependencies": {
+    "intra_class": [
+      "textkit.spelling.SpellCorrector._vocab",
+      "textkit.spelling.SpellCorrector._max_distance"
+    ],
+    "intra_file": [
+      "textkit.spelling.weighted_edit_distance"
+    ],
+    "cross_file": [
+      "textkit.normalize.fold_case"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `suggest` on `SpellCorrector` that takes a `word` and an optional `limit` (default 3) and returns a list of suggested words.",
+    "2. Raise a `ValueError` if `limit` is zero or negative.",
+    "3. Normalize the input with `fold_case` from `textkit.normalize`, which lower-cases the word and drops every character that is not a letter or a digit.",
+    "4. If the normalized word is a key of the frequency counter `self._vocab`, return a list that contains only that word.",
+    "5. Otherwise, loop over every `(candidate, count)` pair in `self._vocab` and compute `weighted_edit_distance(normalized, candidate)`, where replacing a letter with a neighboring keyboard key costs 0.5 instead of 1.",
+    "6. Keep only the candidates whose distance is less than or equal to `self._max_distance`.",
+    "7. Sort the kept candidates by distance ascending, then by count descending, then alphabetically, for example by sorting tuples `(distance, -count, candidate)`.",
+    "8. Return the first `limit` candidate words from the sorted list."
+  ],
+  "tests": [
+    "tests/test_suggest.py::test_known_word_is_returned_alone_after_normalizing",
+    "tests/test_suggest.py::test_neighboring_key_typo_ranks_above_more_frequent_words",
+    "tests/test_suggest.py::test_limit_truncates_ranked_suggestions",
+    "tests/test_suggest.py::test_threshold_comes_from_the_corrector",
+    "tests/test_suggest.py::test_ties_are_broken_alphabetically",
+    "tests/test_suggest.py::test_no_close_word_returns_empty_list",
+    "tests/test_suggest.py::test_non_positive_limit_is_rejected"
+  ],
+  "naive_solution": "def suggest(self, word, limit=3):\n    if limit <= 0:\n        raise ValueError(\"limit must be positive\")\n    word = word.lower()\n    if word in self.vocab:\n        return [word]\n\n    def distance(a, b):\n        prev = list(range(len(b) + 1))\n        for i, ca in enumerate(a, 1):\n            cur = [i]\n            for j, cb in enumerate(b, 1):\n                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))\n            prev = cur\n        return prev[-1]\n\n    scored = []\n    for candidate, count in self.vocab.items():\n        d = distance(word, candidate)\n        if d <= 2:\n            scored.append((d, -count, candidate))\n    scored.sort()\n    return [c for _, _, c in scored[:limit]]\n",
+  "knowledge_notes": "A student who sees only the signature and docstring cannot know that the vocabulary lives in the Counter `self._vocab`, that the threshold is `self._max_distance`, that normalization drops hyphens and apostrophes (`fold_case`), or that neighboring-key substitutions cost 0.5 (`weighted_edit_distance`). Tests on 'E-Mail', 'cay' and max_distance=0.5 depend on exactly these pieces."
+}

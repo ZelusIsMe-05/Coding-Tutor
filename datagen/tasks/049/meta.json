@@ -1,0 +1,45 @@
+{
+  "task_id": "049",
+  "namespace": "tickword.tokenizer.StampTokenizer.stamp",
+  "type": "method",
+  "class_name": "StampTokenizer",
+  "function_name": "stamp",
+  "completion_path": "tickword/tokenizer.py",
+  "dependencies": {
+    "intra_class": [
+      "tickword.tokenizer.StampTokenizer._registry"
+    ],
+    "intra_file": [
+      "tickword.tokenizer._TOKEN_RE",
+      "tickword.tokenizer.day_token"
+    ],
+    "cross_file": [
+      "tickword.textnorm.fold_token",
+      "tickword.anchors.AnchorRegistry.resolve"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `stamp` on `StampTokenizer` that takes raw `text` and a reference day `today` and returns a list of string tokens.",
+    "2. If `today` is a `datetime`, reduce it to its calendar day with `today.date()` so that the date arithmetic below yields plain dates.",
+    "3. Split the text into raw tokens with the module pattern `_TOKEN_RE.findall(text)`, which keeps URLs whole, keeps words with inner apostrophes together and groups each run of punctuation into one token.",
+    "4. Normalize every raw token with `fold_token` from `tickword.textnorm`, which applies NFKC, case-folds, and squeezes any character repeated three or more times down to two (so `TOMORRROW` becomes `tomorrow`).",
+    "5. Create an empty output list and walk the folded tokens with an index `i` in a `while` loop.",
+    "6. If a next token exists, join the current and next folded tokens with a single space and look the pair up with `self._registry.resolve(...)`, the `AnchorRegistry` that maps expressions and their aliases to `timedelta` offsets and returns `None` for unknown keys.",
+    "7. If the pair resolves (compare the result with `None`, because a zero `timedelta` for `today` is falsy), append `day_token(today + offset)` and advance `i` by 2.",
+    "8. Otherwise look up the single folded token with `self._registry.resolve(tokens[i])`; if it resolves, append `day_token(today + offset)`, which renders the day as `<date:YYYY-MM-DD>`.",
+    "9. If the single token does not resolve, append the folded token itself; in both single-token cases advance `i` by 1.",
+    "10. After the loop, return the output list."
+  ],
+  "tests": [
+    "tests/test_stamp.py::test_alias_becomes_day_token",
+    "tests/test_stamp.py::test_two_word_alias_becomes_one_token",
+    "tests/test_stamp.py::test_two_word_expression_wins_over_single_word",
+    "tests/test_stamp.py::test_stretched_word_is_folded_before_lookup",
+    "tests/test_stamp.py::test_zero_day_offset_resolves_to_today",
+    "tests/test_stamp.py::test_datetime_reference_uses_its_calendar_day",
+    "tests/test_stamp.py::test_custom_registry_replaces_the_default_one",
+    "tests/test_stamp.py::test_contractions_and_urls_stay_whole"
+  ],
+  "naive_solution": "def stamp(self, text, today):\n    if isinstance(today, datetime):\n        today = today.date()\n    tokens = re.findall(r\"\\w+|[^\\w\\s]\", text.lower())\n    out = []\n    i = 0\n    while i < len(tokens):\n        if i + 1 < len(tokens):\n            pair = tokens[i] + \" \" + tokens[i + 1]\n            if pair in self.registry:\n                out.append((today + self.registry[pair]).isoformat())\n                i += 2\n                continue\n        offset = self.registry.get(tokens[i])\n        out.append(tokens[i] if offset is None else (today + offset).isoformat())\n        i += 1\n    return out\n",
+  "knowledge_notes": "Without the repository a student cannot know that the expressions live in an AnchorRegistry under `self._registry` whose `resolve` method follows aliases ('2moro', 'nxt wk') and returns None for unknown keys, that the British 'tomorrow week' is registered as +8 days, that tokens are folded with `fold_token` (which squeezes stretched letters: 'TOMORRROW' -> 'tomorrow', 'Sooo' -> 'soo'), that `_TOKEN_RE` keeps URLs, contractions and punctuation runs ('!!', '...') whole, or that resolved days are emitted as `<date:YYYY-MM-DD>` by `day_token`. test_alias_becomes_day_token and test_two_word_alias_becomes_one_token need the registry aliases and the day-token format; test_two_word_expression_wins_over_single_word needs the registered pair; test_stretched_word_is_folded_before_lookup needs fold_token; test_contractions_and_urls_stay_whole needs the token pattern; test_zero_day_offset_resolves_to_today catches a truthiness check on the zero offset; test_custom_registry_replaces_the_default_one checks that the instance registry, not a global table, is used."
+}

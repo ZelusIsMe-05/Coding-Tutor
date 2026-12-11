@@ -1,0 +1,37 @@
+{
+  "task_id": "124",
+  "namespace": "lattice.emissions.estimate_emissions",
+  "type": "function",
+  "class_name": null,
+  "function_name": "estimate_emissions",
+  "completion_path": "lattice/emissions.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "lattice.emissions.fold_form",
+      "lattice.emissions.RARE_FORM"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a function named `estimate_emissions` that takes an iterable of tagged `sentences` (sequences of (word, tag) pairs) and an optional `min_count` (default 2), and returns a dict from tag to a dict from form to probability.",
+    "2. Raise a `ValueError` if `min_count` is smaller than 1.",
+    "3. Flatten the sentences with `itertools.chain.from_iterable` and build a list of `(fold_form(word), tag)` pairs; `fold_form` keeps only the part after an inner hyphen, maps numbers to \"_NUM_\", keeps all-capital acronyms such as \"NASA\" unchanged and lower-cases everything else.",
+    "4. Count how often each folded form occurs in the whole corpus with a `Counter`.",
+    "5. Rebuild the pairs, replacing every form whose count is below `min_count` with the module constant `RARE_FORM` (\"_RARE_\").",
+    "6. Sort the pairs by tag and group them with `itertools.groupby`, using `operator.itemgetter(1)` as the key for both, so the tags come out in alphabetical order.",
+    "7. For each tag, count its forms with a `Counter` and divide every count by the number of tokens in that tag's group, storing the result as the tag's inner dict.",
+    "8. Return the table, which is simply an empty dict when the corpus has no tokens."
+  ],
+  "tests": [
+    "tests/test_estimate_emissions.py::test_probabilities_are_relative_to_each_tag",
+    "tests/test_estimate_emissions.py::test_rare_forms_share_the_placeholder",
+    "tests/test_estimate_emissions.py::test_acronyms_keep_their_case",
+    "tests/test_estimate_emissions.py::test_numbers_fold_to_one_form",
+    "tests/test_estimate_emissions.py::test_hyphenated_words_count_as_their_last_part",
+    "tests/test_estimate_emissions.py::test_min_count_one_keeps_every_folded_form",
+    "tests/test_estimate_emissions.py::test_empty_corpus_and_invalid_min_count"
+  ],
+  "naive_solution": "def estimate_emissions(sentences, min_count=2):\n    if min_count < 1:\n        raise ValueError(\"min_count must be at least 1\")\n    pairs = [(word.lower(), tag) for word, tag in chain.from_iterable(sentences)]\n    counts = Counter(word for word, _ in pairs)\n    pairs = [(word if counts[word] >= min_count else \"<UNK>\", tag) for word, tag in pairs]\n    table = {}\n    for tag, group in groupby(sorted(pairs, key=itemgetter(1)), key=itemgetter(1)):\n        forms = Counter(word for word, _ in group)\n        total = sum(forms.values())\n        table[tag] = {form: n / total for form, n in forms.items()}\n    return table\n",
+  "knowledge_notes": "Without the repository a student would fold words with `.lower()` and invent an unknown-word token such as \"<UNK>\". The project instead folds with `fold_form`, which keeps acronyms in capitals (test_acronyms_keep_their_case), maps every number to one shared form so \"1999\" and \"42\" together reach min_count (test_numbers_fold_to_one_form), and reduces \"well-known\" to \"known\" (test_hyphenated_words_count_as_their_last_part); rare forms must become the module's `RARE_FORM` placeholder \"_RARE_\" (test_rare_forms_share_the_placeholder, test_probabilities_are_relative_to_each_tag)."
+}

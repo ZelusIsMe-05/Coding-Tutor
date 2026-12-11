@@ -1,0 +1,43 @@
+{
+  "task_id": "018",
+  "namespace": "kwicly.concordance.concordance",
+  "type": "function",
+  "class_name": null,
+  "function_name": "concordance",
+  "completion_path": "kwicly/concordance.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "kwicly.concordance.parse_query",
+      "kwicly.concordance._context",
+      "kwicly.concordance.KwicLine",
+      "kwicly.concordance.TaggedCorpus.query_hits"
+    ],
+    "cross_file": [
+      "kwicly.tagset.coarse_tag"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `concordance` that takes a `TaggedCorpus`, a query string and an optional `window` (default 3) and returns a list of `KwicLine` objects.",
+    "2. Raise `ValueError` if `window` is negative.",
+    "3. Parse the query with `parse_query`, which returns a `(word, tag)` tuple with the word lower-cased, the tag mapped to its coarse class, and `None` for a missing or `*` part; keep this tuple, it is also the statistics key.",
+    "4. Iterate over the sentences with `enumerate(corpus)` (a `TaggedCorpus` is iterable and yields lists of `(word, fine_tag)` tuples), and over each sentence's tokens together with their positions.",
+    "5. Skip a token when the parsed word is not None and the token's lower-cased word differs from it.",
+    "6. Skip a token when the parsed tag is not None and `coarse_tag(fine_tag)` from `kwicly.tagset` differs from it; this mapping sends NNP to PROPN rather than NOUN and PRP$ to DET rather than PRON.",
+    "7. Build the left context with `_context(sentence, i - window, i)` and the right context with `_context(sentence, i + 1, i + 1 + window)`; `_context` clips the range to the sentence and glues punctuation to the preceding text instead of putting a space before it.",
+    "8. Append `KwicLine(sent_id, left, word, right)`, using the word exactly as spelled in the corpus.",
+    "9. After the scan, add the number of lines to the Counter `corpus.query_hits` under the parsed tuple with `+=`, so that repeated or differently spelled queries accumulate and a query with no hits is recorded with zero.",
+    "10. Return the list of lines."
+  ],
+  "tests": [
+    "tests/test_concordance.py::test_word_and_tag_query_builds_context_lines",
+    "tests/test_concordance.py::test_punctuation_is_glued_to_the_previous_word",
+    "tests/test_concordance.py::test_tags_are_compared_as_coarse_classes",
+    "tests/test_concordance.py::test_word_matches_ignore_case_but_keep_corpus_spelling",
+    "tests/test_concordance.py::test_hits_are_recorded_under_the_parsed_query",
+    "tests/test_concordance.py::test_statistics_accumulate_across_calls",
+    "tests/test_concordance.py::test_negative_window_is_rejected"
+  ],
+  "naive_solution": "def concordance(corpus, query, window=3):\n    if window < 0:\n        raise ValueError(\"window must not be negative\")\n    word, _, tag = query.partition(\"/\")\n    word = word.strip().lower()\n    tag = tag.strip().upper()\n    want_word = None if word in (\"\", \"*\") else word\n    want_tag = None if tag in (\"\", \"*\") else tag\n    coarse = {\"NOUN\": \"NN\", \"VERB\": \"VB\", \"ADJ\": \"JJ\", \"ADV\": \"RB\", \"PRON\": \"PRP\", \"DET\": \"DT\"}\n    prefix = coarse.get(want_tag, want_tag[:2]) if want_tag else None\n    lines = []\n    for sent_id, sentence in enumerate(corpus.sentences):\n        for i, (token, token_tag) in enumerate(sentence):\n            if want_word is not None and token.lower() != want_word:\n                continue\n            if prefix is not None and not token_tag.upper().startswith(prefix):\n                continue\n            left = \" \".join(w for w, _ in sentence[max(0, i - window):i])\n            right = \" \".join(w for w, _ in sentence[i + 1:i + 1 + window])\n            lines.append(KwicLine(sent_id, left, token, right))\n    corpus.stats[query] += len(lines)\n    return lines\n",
+  "knowledge_notes": "The stateful trap is that every call must add its hit count to the Counter `corpus.query_hits`, keyed by the parsed `(word, coarse_tag)` tuple from `parse_query` (so 'Cat/NN' and 'cat/NNS' pool, and zero-hit queries are recorded); a student cannot know the attribute name or the key format, and test_hits_are_recorded_under_the_parsed_query and test_statistics_accumulate_across_calls fail otherwise. Tags must be compared with `coarse_tag` (NNP -> PROPN, PRP$ -> DET), which a prefix guess gets wrong in test_tags_are_compared_as_coarse_classes. Context text must come from `_context`, which glues punctuation to the previous word ('sat,' and ', purring.'), so a plain ' '.join fails test_word_and_tag_query_builds_context_lines and test_punctuation_is_glued_to_the_previous_word. The corpus is only reachable by iterating it, not through a guessed `.sentences` attribute."
+}

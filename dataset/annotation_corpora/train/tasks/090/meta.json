@@ -1,0 +1,40 @@
+{
+  "task_id": "090",
+  "namespace": "corpuscle.readers.read_standoff",
+  "type": "function",
+  "class_name": null,
+  "function_name": "read_standoff",
+  "completion_path": "corpuscle/readers.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "corpuscle.readers._parse_line"
+    ],
+    "cross_file": [
+      "corpuscle.validation.check_span",
+      "corpuscle.validation.AnnotationError",
+      "corpuscle.spans.Span"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `read_standoff` (registered under the 'standoff' and 'brat' formats by the `@reader` decorators above it) that takes the document `text`, the file `lines` and a `tagset`, and returns a pair `(spans, problems)`.",
+    "2. Create two empty lists: `spans` for the valid `Span` objects and `problems` for `(line_number, code)` pairs.",
+    "3. Loop over `enumerate(lines, start=1)` so that every physical line, including skipped ones, keeps its 1-based line number.",
+    "4. Inside a `try` block, call `_parse_line(line)`, which strips the line ending and returns `None` for blank lines, relations, notes and every other non-text-bound line (skip those with `continue`), raises `AnnotationError` with code 'S00' for a malformed text-bound line, and otherwise returns the tuple `(ident, label, start, end, covered)` with integer offsets.",
+    "5. Unpack that tuple in exactly this order: `ident, label, start, end, covered`.",
+    "6. Still inside the `try`, call `check_span(text, start, end, label, covered, tagset)` from `corpuscle.validation`; it raises `AnnotationError` for the first failed check (S01 bad offsets, S02 unknown label, S03 covered text mismatch, S04 whitespace at a span edge).",
+    "7. Catch `AnnotationError` as `err`, append `(line_no, err.code)` to `problems` and continue with the next line instead of re-raising.",
+    "8. When both calls succeed, append `Span(start, end, label, ident)` from `corpuscle.spans` (field order start, end, label, ident) to `spans`.",
+    "9. Sort `spans` in place (spans order by position) and return the tuple `(spans, problems)`."
+  ],
+  "tests": [
+    "tests/test_read_standoff.py::test_valid_annotations_become_spans_sorted_by_position",
+    "tests/test_read_standoff.py::test_each_failed_check_is_reported_with_its_error_code",
+    "tests/test_read_standoff.py::test_only_the_first_failing_check_is_reported",
+    "tests/test_read_standoff.py::test_malformed_text_bound_lines_are_reported_and_reading_goes_on",
+    "tests/test_read_standoff.py::test_other_lines_are_skipped_but_still_numbered",
+    "tests/test_read_standoff.py::test_reader_is_reachable_through_the_brat_format_with_line_endings"
+  ],
+  "naive_solution": "def read_standoff(text, lines, tagset):\n    spans = []\n    problems = []\n    for line_no, raw in enumerate(lines, start=1):\n        line = raw.rstrip(\"\\r\\n\")\n        if not line.startswith(\"T\"):\n            continue\n        try:\n            ident, middle, covered = line.split(\"\\t\")\n            label, start, end = middle.split()\n            start, end = int(start), int(end)\n        except ValueError:\n            problems.append((line_no, \"malformed\"))\n            continue\n        if not 0 <= start < end <= len(text):\n            problems.append((line_no, \"bad_offsets\"))\n        elif label not in tagset:\n            problems.append((line_no, \"unknown_label\"))\n        elif text[start:end] != covered:\n            problems.append((line_no, \"text_mismatch\"))\n        else:\n            spans.append(Span(start, end, label, ident))\n    spans.sort(key=lambda span: (span.start, span.end))\n    return spans, problems\n",
+  "knowledge_notes": "The problems must carry the codes of the existing validation helpers: `check_span` raises `AnnotationError` with S01 (offsets), S02 (label), S03 (covered text) and S04 (whitespace at an edge), checked in that order, and `_parse_line` raises S00 for a malformed text-bound line. A student who validates by hand invents codes such as 'bad_offsets' and also misses the whitespace check, failing test_each_failed_check_is_reported_with_its_error_code, test_only_the_first_failing_check_is_reported, test_malformed_text_bound_lines_are_reported_and_reading_goes_on and test_other_lines_are_skipped_but_still_numbered. The code lives in the `code` attribute of `AnnotationError`, which is not a ValueError, so catching ValueError lets it escape. `Span` takes (start, end, label, ident); a different argument order breaks test_valid_annotations_become_spans_sorted_by_position and the registry test."
+}

@@ -1,0 +1,40 @@
+{
+  "task_id": "108",
+  "namespace": "scorebook.significance.paired_bootstrap",
+  "type": "function",
+  "class_name": null,
+  "function_name": "paired_bootstrap",
+  "completion_path": "scorebook/significance.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "scorebook.significance.BootstrapOutcome",
+      "scorebook.significance.column_sums"
+    ],
+    "cross_file": [
+      "scorebook.metrics.Metric.segment_stats",
+      "scorebook.metrics.Metric.from_totals",
+      "scorebook.metrics.Metric.higher_is_better"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `paired_bootstrap` (keep the `@paired_segments` decorator above it, which already rejects empty or misaligned inputs with `SegmentMismatch`) that takes a `Metric`, the `references`, `system_a` and `system_b`, plus keyword-only `samples` (default 1000) and `seed` (default 0), and returns a `BootstrapOutcome`.",
+    "2. Raise `ValueError` if `samples` is smaller than 1.",
+    "3. Compute one statistics row per segment for each system with `metric.segment_stats(hyp, ref)`, e.g. `(edits, reference_length)` for WER, keeping the rows of A and B in two lists.",
+    "4. Score each system on the full set as `metric.from_totals(column_sums(rows))`: `column_sums` adds the rows column by column and `from_totals` is the metric's corpus formula applied to those sums, so the corpus score is not an average of segment scores.",
+    "5. Create `rng = random.Random(seed)`, let `n` be the number of references and start a win counter at 0.",
+    "6. Repeat `samples` times: draw `n` positions with replacement as `[rng.randrange(n) for _ in range(n)]` and score both systems on that same resample with `metric.from_totals(column_sums(rows, picks))`.",
+    "7. Count a win for A only when A's resample score is strictly better: greater than B's if `metric.higher_is_better` is true, smaller than B's otherwise (error rates such as WER are lower-is-better); ties are not wins.",
+    "8. Return `BootstrapOutcome(score_a, score_b, wins, samples)`; its `p_value` property derives `1 - wins / samples` from these fields."
+  ],
+  "tests": [
+    "tests/test_paired_bootstrap.py::test_full_set_scores_are_corpus_level",
+    "tests/test_paired_bootstrap.py::test_lower_error_rate_wins_every_resample",
+    "tests/test_paired_bootstrap.py::test_higher_is_better_for_overlap_metrics",
+    "tests/test_paired_bootstrap.py::test_ties_are_not_wins",
+    "tests/test_paired_bootstrap.py::test_same_seed_gives_the_same_outcome",
+    "tests/test_paired_bootstrap.py::test_invalid_arguments_are_rejected"
+  ],
+  "naive_solution": "def paired_bootstrap(metric, references, system_a, system_b, *, samples=1000, seed=0):\n    import random\n\n    if samples < 1:\n        raise ValueError(\"samples must be at least 1\")\n    score_a = metric.score(system_a, references)\n    score_b = metric.score(system_b, references)\n    rng = random.Random(seed)\n    n = len(references)\n    wins = 0\n    for _ in range(samples):\n        picks = [rng.randrange(n) for _ in range(n)]\n        refs = [references[i] for i in picks]\n        a = metric.score([system_a[i] for i in picks], refs)\n        b = metric.score([system_b[i] for i in picks], refs)\n        if a > b:\n            wins += 1\n    return BootstrapOutcome(score_a, score_b, wins, samples)\n",
+  "knowledge_notes": "A Metric in this repository is not a callable scorer: it exposes per-segment sufficient statistics (`segment_stats`), a corpus formula applied to their column sums (`from_totals`, used through `column_sums`) and a direction flag (`higher_is_better`). A student who averages segment scores gets 0.5 instead of 1/7 for system A in test_full_set_scores_are_corpus_level; one who assumes higher is always better counts zero wins for the better WER system in test_lower_error_rate_wins_every_resample, while assuming lower is better breaks test_higher_is_better_for_overlap_metrics; and the result must be the module's BootstrapOutcome with fields (score_a, score_b, wins_a, samples), whose p_value the tests read."
+}

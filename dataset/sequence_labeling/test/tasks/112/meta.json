@@ -1,0 +1,41 @@
+{
+  "task_id": "112",
+  "namespace": "tagsmith.baseline.tag_tokens",
+  "type": "function",
+  "class_name": null,
+  "function_name": "tag_tokens",
+  "completion_path": "tagsmith/baseline.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "tagsmith.baseline.TagLexicon.counts",
+      "tagsmith.baseline.TagLexicon.unknown"
+    ],
+    "cross_file": [
+      "tagsmith.tagset.tag_rank",
+      "tagsmith.shapes.guess_tag"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `tag_tokens` that takes a `TagLexicon` and a sequence of tokens and returns a list with one tag per token.",
+    "2. Create an empty list that will hold the tags.",
+    "3. Loop over the tokens in sentence order.",
+    "4. Look up the lower-cased token in `lexicon.counts` (a defaultdict from lower-cased word to a Counter of tags) with `.get`, so that an unknown word is not inserted into the defaultdict.",
+    "5. If the token has tag counts, sort its `(tag, count)` pairs with the composite key `(-count, tag_rank(tag))`, using `tag_rank` from `tagsmith.tagset`, so the most frequent tag comes first and ties go to the tag listed earlier in the canonical UPOS order.",
+    "6. Append the tag of the first sorted pair.",
+    "7. Otherwise the token is unknown: increment `lexicon.unknown[token]` by one, keyed by the token exactly as written, not lower-cased.",
+    "8. For the unknown token, append the tag returned by `guess_tag(token)` from `tagsmith.shapes` (NUM, PUNCT, PROPN for capitalized words, suffix rules, else NOUN).",
+    "9. Return the list of tags."
+  ],
+  "tests": [
+    "tests/test_tag_tokens.py::test_known_words_get_their_most_frequent_tag",
+    "tests/test_tag_tokens.py::test_lookup_ignores_capitalization",
+    "tests/test_tag_tokens.py::test_equally_frequent_tags_follow_the_tagset_order",
+    "tests/test_tag_tokens.py::test_unknown_words_are_guessed_from_their_form",
+    "tests/test_tag_tokens.py::test_unknown_tokens_are_tallied_as_written",
+    "tests/test_tag_tokens.py::test_tagging_never_adds_words_to_the_lexicon",
+    "tests/test_tag_tokens.py::test_empty_sentence_gives_no_tags"
+  ],
+  "naive_solution": "def tag_tokens(lexicon, tokens):\n    tags = []\n    for token in tokens:\n        counts = lexicon.tag_counts.get(token.lower())\n        if counts:\n            tags.append(counts.most_common(1)[0][0])\n        else:\n            lexicon.unknown_tally[token] = lexicon.unknown_tally.get(token, 0) + 1\n            if token[:1].isupper():\n                tags.append(\"PROPN\")\n            elif token.isdigit():\n                tags.append(\"NUM\")\n            else:\n                tags.append(\"NOUN\")\n    return tags\n",
+  "knowledge_notes": "A student who sees only the signature and docstring must guess where the tag counts and the unknown-token tally live (`lexicon.counts`, `lexicon.unknown`), what 'the project's tagset order' is (`tag_rank`, which puts NOUN before ADJ and ADV even though they sort earlier alphabetically and may be seen first), and how unknown words are guessed (`guess_tag`: NUM for '3,500', PUNCT for '?', VERB for '-ing', ADV for '-ly'). Even with the right attribute names, `Counter.most_common` or an alphabetical tie-break picks ADJ for 'light' and ADV for 'back' and fails test_equally_frequent_tags_follow_the_tagset_order; a NOUN/PROPN fallback fails test_unknown_words_are_guessed_from_their_form; indexing the defaultdict `lexicon.counts[...]` for an unknown word silently adds it to the lexicon and fails test_tagging_never_adds_words_to_the_lexicon; tallying lower-cased tokens fails test_unknown_tokens_are_tallied_as_written."
+}

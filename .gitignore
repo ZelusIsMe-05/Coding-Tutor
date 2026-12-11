@@ -1,5 +1,12 @@
 # Self-defined
-output/
+# the authors' original results (large, local only)
+/output/
+# flat run folders, rebuilt by freerun/make_split.py bundle
+/bundles/
+# verifier data is rebuilt from the dialogues for each design
+/output_gen/verifier_data/
+*.zip
+.claude/settings.local.json
 
 # Byte-compiled / optimized / DLL files
 __pycache__/

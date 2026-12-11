@@ -1,0 +1,430 @@
+[
+  {
+    "namespace": "likeness.ranking.rank_candidates",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to work with you today. First, let's assess your knowledge. Have you worked with the `Match` class before, or do you need a quick review of it?"
+      },
+      {
+        "student": "Hi! I'm not familiar with the `Match` class. Can you tell me what it is and how it's used in this function?"
+      },
+      {
+        "tutor": "Sure! The `Match` class is used to represent a candidate string along with its similarity score. It helps in sorting and comparing candidates based on their scores. Let's move forward by defining the `rank_candidates` function step-by-step. First, we'll add the import statement for `Match` and handle the `cutoff` validation. How does that sound?"
+      },
+      {
+        "student": "That sounds like a good plan. I'm assuming we'll be importing the `Match` class from a module, like `from module import Match`. And for the `cutoff` validation, I think we can use an `if` statement to check if it's between 0 and 1, and raise a `ValueError` if it's not. Is that correct?"
+      },
+      {
+        "tutor": "Exactly! Let's start by importing `Match` and adding the `cutoff` validation. Here's how you can do it:\n\n```python\nfrom typing import Iterable, List, Optional, Tuple\nfrom likeness.ranking import Match\n\ndef rank_candidates(query: str, candidates: Iterable[str], metric: str = \"lev\",\n                    cutoff: float = 0.0, limit: Optional[int] = None) -> List[Match]:\n    if not 0 <= cutoff <= 1:\n        raise ValueError(\"cutoff must be between 0 and 1 inclusive\")\n```\n\nNext, we'll proceed to the next step: looking up the similarity function and processing the candidates. Ready to continue?"
+      },
+      {
+        "student": "I'm ready to continue. How do we look up the similarity function? Is it something like `similarity_functions[metric]`? And what's the `processing` part, are we calculating the similarity scores for each candidate?"
+      },
+      {
+        "tutor": "Great questions! Let's handle the similarity function lookup and candidate processing step-by-step.\n\nFirst, we'll import the `resolve_metric` function and use it to get the similarity function:\n\n```python\nfrom likeness.metrics import resolve_metric\n\n# ... (previous code)\n\ndef rank_candidates(query: str, candidates: Iterable[str], metric: str = \"lev\",\n                    cutoff: float = 0.0, limit: Optional[int] = None) -> List[Match]:\n    if not 0 <= cutoff <= 1:\n        raise ValueError(\"cutoff must be between 0 and 1 inclusive\")\n    \n    similarity_func = resolve_metric(metric)\n```\n\nNext, we'll process the candidates by calculating their similarity scores and wrapping them in `Match` objects. How do you think we should proceed with this part?"
+      },
+      {
+        "student": "I think we can use a list comprehension to calculate the similarity scores and create `Match` objects for each candidate. Something like this:\n\n```python\nmatches = [Match(candidate, similarity_func(query, candidate)) for candidate in candidates]\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's a great approach! Let's add that to the function. Here's the complete code so far:\n\n```python\nfrom typing import Iterable, List, Optional, Tuple\nfrom likeness.ranking import Match\nfrom likeness.metrics import resolve_metric\n\ndef rank_candidates(query: str, candidates: Iterable[str], metric: str = \"lev\",\n                    cutoff: float = 0.0, limit: Optional[int] = None) -> List[Match]:\n    if not 0 <= cutoff <= 1:\n        raise ValueError(\"cutoff must be between 0 and 1 inclusive\")\n    \n    similarity_func = resolve_metric(metric)\n    \n    matches = [Match(candidate, similarity_func(query, candidate)) for candidate in candidates]\n```\n\nNext, we'll filter out the matches that don't meet the `cutoff` requirement. How do you think we should do that?"
+      },
+      {
+        "student": "I think we can use a list comprehension with an `if` condition to filter out the matches. We can use a conditional expression to create a new list that only includes the matches where the similarity score is greater than or equal to the `cutoff`. Something like this:\n\n```python\nmatches = [match for match in matches if match.score >= cutoff]\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! Let's add that filter step to the function. Here's how the function looks now:\n\n```python\nfrom typing import Iterable, List, Optional, Tuple\nfrom likeness.ranking import Match\nfrom likeness.metrics import resolve_metric\n\ndef rank_candidates(query: str, candidates: Iterable[str], metric: str = \"lev\",\n                    cutoff: float = 0.0, limit: Optional[int] = None) -> List[Match]:\n    if not 0 <= cutoff <= 1:\n        raise ValueError(\"cutoff must be between 0 and 1 inclusive\")\n    \n    similarity_func = resolve_metric(metric)\n    \n    matches = [Match(candidate, similarity_func(query, candidate)) for candidate in candidates]\n    \n    matches = [match for match in matches if match.score >= cutoff]\n```\n\nNext, we'll handle the `limit` parameter to return only the top `limit` matches. How do you think we should do that?"
+      },
+      {
+        "student": "I think we can use slicing to limit the number of matches returned. If `limit` is `None`, we can just return all the matches. Otherwise, we can use `matches[:limit]` to return only the top `limit` matches. Something like this:\n\n```python\nif limit is not None:\n    matches = matches[:limit]\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's exactly right! Let's add that final step to the function. Here's the complete `rank_candidates` function:\n\n```python\nfrom typing import Iterable, List, Optional, Tuple\nfrom likeness.ranking import Match\nfrom likeness.metrics import resolve_metric\n\ndef rank_candidates(query: str, candidates: Iterable[str], metric: str = \"lev\",\n                    cutoff: float = 0.0, limit: Optional[int] = None) -> List[Match]:\n    if not 0 <= cutoff <= 1:\n        raise ValueError(\"cutoff must be between 0 and 1 inclusive\")\n    \n    similarity_func = resolve_metric(metric)\n    \n    matches = [Match(candidate, similarity_func(query, candidate)) for candidate in candidates]\n    \n    matches = [match for match in matches if match.score >= cutoff]\n    \n    if limit is not None:\n        matches = matches[:limit]\n    \n    return matches\n```\n\nGreat job! You've successfully completed the `rank_candidates` function. Do you have any questions or would you like to test it with some sample data?"
+      },
+      {
+        "student": "I'd like to test it with some sample data. Can we create a sample query and some candidates to see how the function works?"
+      }
+    ]
+  },
+  {
+    "namespace": "nearmiss.lexicon.FuzzyLexicon.match_all",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with `match_all`. Let's start by assessing your current understanding. Can you explain what `validate_term` does and how it's used in the `FuzzyLexicon` class?"
+      },
+      {
+        "student": "I'm not familiar with `validate_term`. Is it a method in the `FuzzyLexicon` class?"
+      },
+      {
+        "tutor": "Not exactly. `validate_term` is a method in the `nearmiss.validation` module. It's used to normalize and validate the terms before processing. Let's add a call to `validate_term` in our `match_all` function to handle the queries. How would you incorporate this into the function?"
+      },
+      {
+        "student": "I'd add `validated_queries = validate_term(query)` before the for loop, and then use `validated_queries` instead of `query` in the loop. Does that sound right?"
+      },
+      {
+        "tutor": "Close, but not quite. You should use a set comprehension to validate and normalize all queries at once. Here’s a snippet to guide you:\n\n```python\nvalidated_queries = {validate_term(query) for query in queries}\n```\n\nThis will give you a set of validated and normalized queries. Now, how would you proceed with the next steps?"
+      },
+      {
+        "student": "Now that I have the validated and normalized queries, I can use a dictionary comprehension to create a dictionary that maps each query to the set of stored names it matches. I'd use the phonetic key and alignment cost to determine the matches. How do I access the phonetic key and cost settings in the `FuzzyLexicon` class?"
+      },
+      {
+        "tutor": "Great! You can access the phonetic key and cost settings using `phonetic_key(term)` and `self._tolerance`. Here’s how you can structure the dictionary comprehension:\n\n```python\nmatches = {\n    term: {name for name in self._blocks.get(phonetic_key(term), []) \n           if self._cost(term, name) <= self._tolerance}\n    for term in validated_queries\n}\n```\n\nThis will map each term to the set of names it matches based on the alignment cost. Next, we need to update the hit counts. How would you update the hit counts for the matched names?"
+      },
+      {
+        "student": "I'd use a dictionary comprehension to update the hit counts. Since each name that matches a distinct query gains one hit in the lexicon's hit ranking, I can use the `set` intersection to find the names that are not already in the hit counts. Here's how I'd do it:\n\n```python\nhit_counts = {\n    term: set(name for name in self._blocks.get(phonetic_key(term), []) \n              if name not in self._hit_counts.get(term, set()))\n    for term in validated_queries\n}\n```\n\nDoes that look right?"
+      },
+      {
+        "tutor": "That's a good start, but we need to ensure we're correctly updating the hit counts for each matched name. Here’s a more precise way to do it:\n\n```python\nself._hits.update({name for term in matches for name in matches[term]})\n```\n\nThis will update the hit counts for all names that matched any query. Now, let's put it all together in the `match_all` function:\n\n```python\nfrom typing import Iterable, Dict, Set\n\nclass FuzzyLexicon:\n    # ... other methods ...\n\n    def match_all(self, queries: Iterable[str]) -> Dict[str, Set[str]]:\n        validated_queries = {validate_term(query) for query in queries}\n        matches = {\n            term: {name for name in self._blocks.get(phonetic_key(term), [])\n                   if self._cost(term, name) <= self._tolerance}\n            for term in validated_queries\n        }\n        self._hits.update({name for term in matches for name in matches[term]})\n        return matches\n```\n\nThis should complete the `match_all` function. Do you have any questions about this implementation?"
+      },
+      {
+        "student": "I'm glad we were able to complete the `match_all` function. I do have a question: what's the purpose of the `validate_term` function? Is it just for normalizing and validating the queries, or is there something more to it?"
+      }
+    ]
+  },
+  {
+    "namespace": "verbatim.locate.find_quote",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with the `find_quote` function. Let's start by understanding the problem. Have you worked with the `Hit` class and the `word_spans` function before?"
+      },
+      {
+        "student": "Hi! I'm a bit rusty with Python, but I think I've seen the `Hit` class and `word_spans` function in the repository. Can you tell me what the `Hit` class represents and how it's used in this function?"
+      },
+      {
+        "tutor": "Sure! The `Hit` class represents a matched passage in the document, storing the start and end character offsets and the match score. It's used to return the best-fitting passage found. Do you think you can create a `Hit` object if you find a good match?"
+      },
+      {
+        "student": "I think I can create a `Hit` object. I've seen examples of classes in Python before, so I'd use `class Hit:` and then define the `__init__` method to initialize the object with the offsets and score. Is that correct?"
+      },
+      {
+        "tutor": "That's a great start! Here’s how you can define the `Hit` class and its `__init__` method:\n\n```python\n@dataclass(frozen=True)\nclass Hit:\n    start: int\n    end: int\n    score: float\n```\n\nThis uses Python's `dataclass` to create a simple, immutable class. Next, we'll move on to the `find_quote` function. Do you want to take a stab at defining the function based on the steps we discussed earlier?"
+      },
+      {
+        "student": "I'll try to define the `find_quote` function. I'll split the quotation and document into words, and then compare each run of consecutive document words with the quotation. I'll also define a function to calculate the score for each match. Can you give me a hint on how to implement the score calculation?"
+      },
+      {
+        "tutor": "Great approach! For the score calculation, you'll need to:\n\n1. Split the quotation and document into words using `word_spans`.\n2. Calculate the weight of each word using `token_weight`.\n3. Compare words using `soft_equal` and sum the weights of matching words.\n4. Divide the sum by the total weight to get the score.\n\nWould you like to try implementing the score calculation part first? If so, I can guide you through it step-by-step."
+      },
+      {
+        "student": "I'll try to implement the score calculation. I'll use the `word_spans` function to split the quotation and document into words, and then use a loop to iterate over the words and calculate the score. I'll need to call `token_weight` to get the weight of each word, and `soft_equal` to compare the words. Can you tell me what the `token_weight` function does and how it's used?"
+      },
+      {
+        "tutor": "Sure! The `token_weight` function assigns a weight to each word based on its type:\n\n- Numbers: 2.0\n- Stopwords (like \"the\", \"of\", \"at\"): 0.25\n- Other words: 1.0\n\nHere’s a quick example of how you can use it:\n\n```python\nfrom verbatim.weights import token_weight\n\nword = \"example\"\nweight = token_weight(word)\nprint(f\"The weight of '{word}' is {weight}\")\n```\n\nThis will output the weight of the word \"example\". Now, let's move forward with implementing the score calculation in the `find_quote` function. You can start by splitting the quotation and document into words using `word_spans`. Would you like to give it a try first, or should I walk you through the next steps?"
+      },
+      {
+        "student": "I'll try to split the quotation and document into words using `word_spans`. I'll use the `word_spans` function to get the words and then store them in variables. Here's my attempt:\n\n```python\nquote_words = word_spans(quote)\ndocument_words = word_spans(document)\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! You're on the right track. Next, you'll need to calculate the score for each potential match. Let's define the score calculation step-by-step.\n\n1. Calculate the total weight of the words in the quotation.\n2. Slide a window over the document words and compare them to the quotation words.\n3. Calculate the score for each window.\n\nHere’s a snippet to help you get started:\n\n```python\nfrom collections import deque\n\ndef find_quote(quote: str, document: str, threshold: float = 0.8) -> Optional[Hit]:\n    if not 0 < threshold <= 1:\n        raise ValueError(\"Threshold must be in the range (0, 1]\")\n    \n    if not quote:\n        raise ValueError(\"Quote must contain at least one word\")\n    \n    # Split the quotation and document into words\n    quote_words = word_spans(quote)\n    document_words = word_spans(document)\n    \n    # Calculate the total weight of the quotation words\n    total_weight = sum(token_weight(word.text) for word in quote_words)\n    \n    # Initialize the best match\n    best = None\n    \n    # Create a sliding window\n    window = deque(maxlen=len(quote_words))\n    \n    # Iterate over the document words\n    for span in document_words:\n        window.append(span)\n        \n        if len(window) < len(quote_words):\n            continue\n        \n        # Calculate the score for the current window\n        score"
+      },
+      {
+        "student": "I'll finish the score calculation. I'll compare the words in the window to the quotation words, and calculate the score using the `soft_equal` function. Here's my attempt:\n\n```python\n        # Calculate the score for the current window\n        score = 0\n        for i in range(len(window)):\n            if soft_equal(quote_words[i].text, window[i].text):\n                score += token_weight(quote_words[i].text)\n        \n        # Normalize the score\n        score /= total_weight\n        \n        # Update the best match if the current window has a higher score\n        if best is None or score > best.score:\n            best = Hit(span.start, span.end, score)\n        \n        # If the score is above the threshold, return the best match\n        if score >= threshold:\n            return best\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks great! You've correctly implemented the score calculation and the logic to update the best match. Here's the complete `find_quote` function with a few minor adjustments for clarity and completeness:\n\n```python\nfrom collections import deque\nfrom dataclasses import dataclass\nfrom typing import Optional\n\nfrom verbatim.ocr import soft_equal\nfrom verbatim.text import word_spans\nfrom verbatim.weights import token_weight\n\n@dataclass(frozen=True)\nclass Hit:\n    start: int\n    end: int\n    score: float\n\ndef find_quote(quote: str, document: str, threshold: float = 0.8) -> Optional[Hit]:\n    if not 0 < threshold <= 1:\n        raise ValueError(\"Threshold must be in the range (0, 1]\")\n    \n    if not quote:\n        raise ValueError(\"Quote must contain at least one word\")\n    \n    # Split the quotation and document into words\n    quote_words = word_spans(quote)\n    document_words = word_spans(document)\n    \n    # Calculate the total weight of the quotation words\n    total_weight = sum(token_weight(word.text) for word in quote_words)\n    \n    # Initialize the best match\n    best = None\n    \n    # Create a sliding window\n    window = deque(maxlen=len(quote_words))\n    \n    # Iterate over the document words\n    for span in document_words:\n        window.append(span)\n        \n        if len(window) < len("
+      },
+      {
+        "student": "I'm glad I was able to implement the `find_quote` function correctly. I'd like to ask, what's the purpose of the `frozen=True` argument in the `@dataclass` decorator for the `Hit` class? Is it to prevent any modifications to the `Hit` object once it's created?"
+      }
+    ]
+  },
+  {
+    "namespace": "closeby.shortlist.Shortlist.offer",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by discussing your understanding of the `Shortlist` class and its purpose. Can you explain what the `Shortlist` class does in your own words?"
+      },
+      {
+        "student": "Hi! I think the `Shortlist` class is used to keep track of the best candidates that match a certain query. It seems to prioritize candidates based on their scores and capacity, and it removes the worst entry if it gets too full."
+      },
+      {
+        "tutor": "That's a great summary! You're correct. The `Shortlist` class maintains a list of the best candidates that match a query, keeping the list ordered and within a specified capacity. If the list gets too long, the worst entry is removed. \n\nLet's dive into the `offer` method. Can you explain what the first step should be when implementing this method?"
+      },
+      {
+        "student": "I think the first step should be to check if the candidate is already on the shortlist, ignoring case. If it is, we should return False because we don't want to add it again. How do we check for this in Python?"
+      },
+      {
+        "tutor": "Exactly! To check if the candidate is already on the shortlist, you can use a loop or a list comprehension to see if any entry in `_entries` has a case-folded form that matches the candidate. Here’s a snippet to get you started:\n\n```python\nif any(entry[0].casefold() == candidate.casefold() for entry in self._entries):\n    return False\n```\n\nThis line checks if the candidate is already in the shortlist and returns `False` if it is. Can you add this to the `offer` method?"
+      },
+      {
+        "student": "Here's the updated `offer` method with the code you provided:\n\n```python\ndef offer(self, candidate: str) -> bool:\n    if any(entry[0].casefold() == candidate.casefold() for entry in self._entries):\n        return False\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks correct! You've added the check for the candidate already being in the shortlist. Great job!\n\nNext, let's move on to the second step: scoring the candidate using the Jaro-Winkler distance. We'll use the `jaro_winkler` function from the `closeby.jaro` module. Here’s how you can do it:\n\n```python\nfrom closeby.jaro import jaro_winkler\n\nscore = jaro_winkler(self._query, candidate.casefold())\n```\n\nCan you add this line to your `offer` method and calculate the score?"
+      },
+      {
+        "student": "Here's the updated `offer` method with the scoring line added:\n\n```python\nfrom closeby.jaro import jaro_winkler\n\ndef offer(self, candidate: str) -> bool:\n    if any(entry[0].casefold() == candidate.casefold() for entry in self._entries):\n        return False\n    score = jaro_winkler(self._query.casefold(), candidate.casefold())\n```\n\nI also added `.casefold()` to the `_query` to match the case-folding in the candidate. Is that correct?"
+      },
+      {
+        "tutor": "That looks perfect! You correctly included the case-folding for both the query and the candidate. Now, let's proceed to the next step: building the candidate's sort key using the `shortlist_key` function.\n\nHere’s how you can do it:\n\n```python\nfrom closeby.ordering import shortlist_key\n\nkey = shortlist_key(candidate, score)\n```\n\nCan you add this line to your `offer` method and then we can move on to the next step?"
+      },
+      {
+        "student": "Here's the updated `offer` method with the `shortlist_key` line added:\n\n```python\nfrom closeby.jaro import jaro_winkler\nfrom closeby.ordering import shortlist_key\n\ndef offer(self, candidate: str) -> bool:\n    if any(entry[0].casefold() == candidate.casefold() for entry in self._entries):\n        return False\n    score = jaro_winkler(self._query.casefold(), candidate.casefold())\n    key = shortlist_key(candidate, score)\n```\n\nNow that we have the key, what's the next step in the `offer` method?"
+      },
+      {
+        "tutor": "Great job! Next, we need to find the correct position for the candidate in the sorted list using `bisect_right`. Here’s how you can do it:\n\n```python\nfrom bisect import bisect_right\n\nposition = bisect_right(self._entries, key, key=lambda entry: shortlist_key(*entry))\n```\n\nThis will give us the position where the candidate should be inserted to maintain the sorted order. Can you add this line to your `offer` method and let me know what’s next?"
+      },
+      {
+        "student": "Here's the updated `offer` method with the `bisect_right` line added:\n\n```python\nfrom closeby.jaro import jaro_winkler\nfrom closeby.ordering import shortlist_key\nfrom bisect import bisect_right\n\ndef offer(self, candidate: str) -> bool:\n    if any(entry[0].casefold() == candidate.casefold() for entry in self._entries):\n        return False\n    score = jaro_winkler(self._query.casefold(), candidate.casefold())\n    key = shortlist_key(candidate, score)\n    position = bisect_right(self._entries, key, key=lambda entry: shortlist_key(*entry))\n```\n\nNow that we have the position, what happens if the candidate is already in the shortlist, but not at the top? Should we replace it or leave it where it is?"
+      },
+      {
+        "tutor": "Great progress so far! Now, if the candidate is already in the shortlist but not at the top, we need to ensure that the candidate is only added if it ranks better than the current entry at the position found by `bisect_right`. \n\nHere’s what you can do next:\n\n1. Check if the position is within the capacity and if the current entry at that position has a lower score.\n2. If so, insert the candidate at that position.\n\nLet's add the insertion logic:\n\n```python\nif position < len(self._entries) and self._entries[position][1] < score:\n    self._entries.insert(position, (candidate, score))\nelse:\n    return False\n```\n\nThis ensures that only better candidates are added and that the list stays within the capacity. Can you add this logic to your `offer` method and then we can move on to the final step?"
+      },
+      {
+        "student": "Here's the updated `offer` method with the insertion logic added:\n\n```python\nfrom closeby.jaro import jaro_winkler\nfrom closeby.ordering import shortlist_key\nfrom bisect import bisect_right\n\ndef offer(self, candidate: str) -> bool:\n    if any(entry[0].casefold() == candidate.casefold() for entry in self._entries):\n        return False\n    score = jaro_winkler(self._query.casefold(), candidate.casefold())\n    key = shortlist_key(candidate, score)\n    position = bisect_right(self._entries, key, key=lambda entry: shortlist_key(*entry))\n    if position < len(self._entries) and self._entries[position][1] < score:\n        self._entries.insert(position, (candidate, score))\n    else:\n        return False\n```\n\nNow that we've added the candidate, should we also remove the worst entry if the shortlist is at capacity?"
+      }
+    ]
+  },
+  {
+    "namespace": "akin.report.render_alignment",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by understanding the `align` function from `akin.align`. Can you explain what it does?"
+      },
+      {
+        "student": "Hi! I'm happy to learn about this function. From what I see, it seems to be related to string alignment, possibly for comparing two strings and showing their differences. But I'm not sure what the `AlignmentRows` type is or what the function is supposed to return. What's the context behind this function?"
+      },
+      {
+        "tutor": "Great question! The `align` function computes the optimal alignment between two strings, showing how they match or differ. It returns a list of tuples indicating the operations (M, S, D, I) and the corresponding characters from each string. \n\nNow, let's move on to the `render_alignment` function. Our goal is to format this alignment into three rows: source, marker, and target. Do you think you can handle the first step, which is to call `align` and prepare the rows?"
+      },
+      {
+        "student": "I think I can handle that. To call the `align` function, I would need to pass the `source` and `target` strings as arguments. But what about the `AlignmentRows` type? Is it a custom class or a library that we need to import?"
+      },
+      {
+        "tutor": "Exactly! `AlignmentRows` is a custom class defined in the same module. You'll need to import it to use it. Let's add the import statement at the top of your file. Then, call `align` with `source` and `target`, and prepare three empty lists for the rows. How do you think we should name these lists?"
+      },
+      {
+        "student": "Let's call the lists `source_row`, `marker_row`, and `target_row`. We'll use these to build the alignment rows. To prepare them, I'll initialize them as empty lists with the same length as the alignment computed by the `align` function. Is that correct?"
+      },
+      {
+        "tutor": "That's a great plan! Let's initialize `source_row`, `marker_row`, and `target_row` as empty lists. We'll also initialize an `edits` counter to 0. Here's a snippet to get you started:\n\n```python\nfrom akin.report import AlignmentRows\n\ndef render_alignment(source: str, target: str) -> AlignmentRows:\n    # Call the align function\n    steps = align.align(source, target)\n    \n    # Initialize rows and edits counter\n    source_row = []\n    marker_row = []\n    target_row = []\n    edits = 0\n    \n    # Length of the rows will be the number of steps\n    for _ in range(len(steps)):\n        source_row.append('-')\n        marker_row.append(' ')\n        target_row.append('-')\n    \n    # Now, let's proceed to the next step.\n```\n\nWhat do you think about continuing with the next steps?"
+      },
+      {
+        "student": "Now that we have the basic structure set up, I think we should iterate through the `steps` list and update the rows accordingly. We can check the type of operation (M, S, D, I) and update the rows and edits counter accordingly. Should we start with the matches (M) and substitutions (S) first?"
+      },
+      {
+        "tutor": "That's a great approach! Let's start by iterating through the `steps` list and handling the matches (M) and substitutions (S). Here’s how you can do it:\n\n```python\nfrom akin.report import AlignmentRows\n\ndef render_alignment(source: str, target: str) -> AlignmentRows:\n    # Call the align function\n    steps = align.align(source, target)\n    \n    # Initialize rows and edits counter\n    source_row = []\n    marker_row = []\n    target_row = []\n    edits = 0\n    \n    # Length of the rows will be the number of steps\n    for _ in range(len(steps)):\n        source_row.append('-')\n        marker_row.append(' ')\n        target_row.append('-')\n    \n    # Iterate over the steps\n    for op, src_char, tgt_char in steps:\n        if op == 'M':\n            source_row.append(src_char)\n            target_row.append(tgt_char)\n            marker_row.append('|')\n        elif op == 'S':\n            source_row.append(src_char)\n            target_row.append(tgt_char)\n            marker_row.append('.')\n            edits += 1\n        # You can add the logic for 'D' and 'I' next.\n    \n    return AlignmentRows(top=''.join(source_row), gutter=''.join(marker_row), bottom=''.join(target_row), edits=edits)\n```\n\nLet's focus on the matches (M) and substitutions (S) first. What do you think about adding"
+      },
+      {
+        "student": "I think we should add the logic for insertions (I) and deletions (D) next. For insertions, we can append the target character to the target row and the marker row, and increment the edits counter. For deletions, we can append the source character to the source row and the marker row, and increment the edits counter. How does that sound?"
+      }
+    ]
+  },
+  {
+    "namespace": "namesake.variants.variant_groups",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing your current understanding of the `variant_groups` function. Have you worked with dictionaries before, and do you know how to use them to keep track of the groups?"
+      },
+      {
+        "student": "Hi! Yeah, I've worked with dictionaries before. We used them in data structures class to store and retrieve data. I think I can use a dictionary to keep track of the groups, like a key-value pair where the key is the phonetic key and the value is a list of spellings that sound alike."
+      },
+      {
+        "tutor": "Great understanding! Let's start by defining the dictionary to keep track of the groups. We'll use the phonetic key as the key and a list of spellings as the value. Here’s how you can initialize it:\n\n```python\ngroups_dict = {}\n```\n\nNext, we'll iterate through each name, process it, and update the dictionary. Do you want to handle the name processing and updating the dictionary together?"
+      },
+      {
+        "student": "How do I process the name? Do I need to strip the whitespace, ignore names with no letters, and generate the phonetic key? And how do I update the dictionary with the processed name and its phonetic key?"
+      },
+      {
+        "tutor": "Exactly! Let's break it down:\n\n1. Strip the whitespace from the name.\n2. Generate the phonetic key using `sound_key`.\n3. If the key is not empty, add the name to the corresponding list in the dictionary.\n\nHere's a code snippet to get you started:\n\n```python\nfor name in names:\n    stripped_name = name.strip()\n    if stripped_name:\n        key = sound_key(stripped_name)\n        if key:\n            if stripped_name not in groups_dict.get(key, []):\n                groups_dict.setdefault(key, []).append(stripped_name)\n```\n\nThis snippet processes each name, generates the key, and updates the dictionary. Do you want to try adding this to your function?"
+      },
+      {
+        "student": "I think I understand what's going on. But I don't see the `sound_key` function defined anywhere. How do I implement that function to generate the phonetic key for each name?"
+      },
+      {
+        "tutor": "Great question! The `sound_key` function is defined in another module (`namesake.phonetic`). We'll import it and use it to generate the phonetic key. Here’s how you can do it:\n\n1. Import the `sound_key` function.\n2. Use it to generate the key for each name.\n\nLet's add the import statement and the key generation part to your function:\n\n```python\nfrom namesake.phonetic import sound_key\n\ndef variant_groups(names: Iterable[str], min_size: int = 2) -> List[List[str]]:\n    if min_size < 1:\n        raise ValueError(\"min_size must be at least 1\")\n    \n    groups_dict = {}\n    \n    for name in names:\n        stripped_name = name.strip()\n        if stripped_name:\n            key = sound_key(stripped_name)\n            if key:\n                if stripped_name not in groups_dict.get(key, []):\n                    groups_dict.setdefault(key, []).append(stripped_name)\n```\n\nNow, let's move on to the next step: filtering and sorting the groups. Do you want to handle that part next?"
+      },
+      {
+        "student": "I think I'm getting the hang of it. To filter and sort the groups, I need to check if the group has at least `min_size` distinct spellings and then sort the spellings in the project's canonical preference order. How do I do that?"
+      },
+      {
+        "tutor": "Great! Let's implement the filtering and sorting of the groups. First, we'll filter out groups that don't meet the `min_size` requirement. Then, we'll sort each group using the `spelling_preference` function.\n\nHere’s how you can do it:\n\n1. Filter groups with at least `min_size` distinct spellings.\n2. Sort each group using `spelling_preference`.\n\nHere’s the code snippet to add to your function:\n\n```python\n    # Filter groups with at least min_size distinct spellings\n    groups = [group for group in groups_dict.values() if len(group) >= min_size]\n    \n    # Sort each group by spelling preference\n    for group in groups:\n        group.sort(key=spelling_preference)\n    \n    return groups\n```\n\nNow, let's put it all together in the `variant_groups` function:\n\n```python\nfrom namesake.phonetic import sound_key\nfrom namesake.spellings import spelling_preference\n\ndef variant_groups(names: Iterable[str], min_size: int = 2) -> List[List[str]]:\n    if min_size < 1:\n        raise ValueError(\"min_size must be at least 1\")\n    \n    groups_dict = {}\n    \n    for name in names:\n        stripped_name = name.strip()\n        if stripped_name:\n            key = sound_key(stripped_name)\n            if key:\n                if stripped_name not in groups_dict.get(key, []):\n                    groups_dict.setdefault(key, [])."
+      },
+      {
+        "student": "I think I've completed the `variant_groups` function. I'll add the rest of the code snippet you provided:\n\n```python\nfrom namesake.phonetic import sound_key\nfrom namesake.spellings import spelling_preference\n\ndef variant_groups(names: Iterable[str], min_size: int = 2) -> List[List[str]]:\n    if min_size < 1:\n        raise ValueError(\"min_size must be at least 1\")\n    \n    groups_dict = {}\n    \n    for name in names:\n        stripped_name = name.strip()\n        if stripped_name:\n            key = sound_key(stripped_name)\n            if key:\n                if stripped_name not in groups_dict.get(key, []):\n                    groups_dict.setdefault(key, []).append(stripped_name)\n    \n    # Filter groups with at least min_size distinct spellings\n    groups = [group for group in groups_dict.values() if len(group) >= min_size]\n    \n    # Sort each group by spelling preference\n    for group in groups:\n        group.sort(key=spelling_preference)\n    \n    return groups\n```\n\nIs that correct?"
+      }
+    ]
+  },
+  {
+    "namespace": "typoscope.confusion.ConfusionModel.observe",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by assessing your current understanding. Can you explain what the `_align` method does in the `ConfusionModel` class?"
+      },
+      {
+        "student": "I don't see any `_align` method in the `ConfusionModel` class. The `observe` method is what's provided. I'm not sure what it does, but I'd like to learn. Can you explain the purpose of the `observe` method?"
+      },
+      {
+        "tutor": "Sure! The `_align` method aligns two strings by finding the best match using a Levenshtein-like approach. It returns pairs of characters from the two strings, helping us identify where the differences are. The `observe` method uses this alignment to learn from user corrections. Let's start by adding the `observe` method to the `ConfusionModel` class. Can you try to define the `observe` method based on the steps I'll provide?"
+      },
+      {
+        "student": "I'll try to define the `observe` method. What are the steps you'd like me to follow?"
+      },
+      {
+        "tutor": "Great! Let's follow these steps:\n\n1. Define the `observe` method in the `ConfusionModel` class.\n2. Check if `typed` equals `intended`. If they are the same, return 0.\n3. Align the `typed` and `intended` strings using the `_align` method.\n4. Count the differences in the aligned pairs.\n5. If the total number of edits exceeds `max_edits`, return 0.\n6. Update the confusion counts with the observed edits.\n7. Clear the memoized distances.\n8. Return the total number of edits.\n\nReady to start with step 1?"
+      },
+      {
+        "student": "Here's my attempt at step 1:\n```python\nclass ConfusionModel:\n    def observe(self, typed: str, intended: str, max_edits: int = 2) -> int:\n        # Step 1: Define the observe method\n        pass\n```\nIs that correct?"
+      },
+      {
+        "tutor": "Close, but not quite! Let's add the implementation details. Here's how you can start:\n\n```python\nclass ConfusionModel:\n    def observe(self, typed: str, intended: str, max_edits: int = 2) -> int:\n        if typed == intended:\n            return 0\n```\n\nThis checks if the `typed` and `intended` strings are the same and returns 0 if they are. Can you continue with the next steps?"
+      },
+      {
+        "student": "Here's my attempt at continuing with the next steps:\n```python\nclass ConfusionModel:\n    def observe(self, typed: str, intended: str, max_edits: int = 2) -> int:\n        if typed == intended:\n            return 0\n        \n        # Step 3: Align the strings using the _align method\n        aligned_pairs = self._align(typed, intended)\n        \n        # Step 4: Count the differences in the aligned pairs\n        num_edits = sum(1 for pair in aligned_pairs if pair[0] != pair[1])\n        \n        # Step 5: Check if the total number of edits exceeds max_edits\n        if num_edits > max_edits:\n            return 0\n        \n        # Step 6: Update the confusion counts with the observed edits\n        # (I'm not sure how to do this, can you help?)\n        \n        # Step 7: Clear the memoized distances\n        # (I'm not sure what this means, can you explain?)\n        \n        # Step 8: Return the total number of edits\n        return num_edits\n```\nI'm stuck on steps 6 and 7. Can you help me with those?"
+      },
+      {
+        "tutor": "Of course! Let's handle those steps one by one.\n\n### Step 6: Update the confusion counts with the observed edits\n\nYou need to count the differences in the aligned pairs and update the `self._confusions` counter. Here's how you can do it:\n\n```python\n        # Step 6: Update the confusion counts with the observed edits\n        edits = Counter(pair for pair in aligned_pairs if pair[0] != pair[1])\n        self._confusions.update(edits)\n```\n\n### Step 7: Clear the memoized distances\n\nYou need to clear the memoized distances stored in `self._cache`. Here's how you can do it:\n\n```python\n        # Step 7: Clear the memoized distances\n        self._cache.clear()\n```\n\nNow, let's put it all together:\n\n```python\nclass ConfusionModel:\n    def observe(self, typed: str, intended: str, max_edits: int = 2) -> int:\n        if typed == intended:\n            return 0\n        \n        # Step 3: Align the strings using the _align method\n        aligned_pairs = self._align(typed, intended)\n        \n        # Step 4: Count the differences in the aligned pairs\n        num_edits = sum(1 for pair in aligned_pairs if pair[0] != pair[1])\n        \n        # Step 5: Check if the total number of edits exceeds max_edits\n        if"
+      },
+      {
+        "student": "Here's the complete `observe` method with all the steps implemented:\n```python\nclass ConfusionModel:\n    def observe(self, typed: str, intended: str, max_edits: int = 2) -> int:\n        if typed == intended:\n            return 0\n        \n        # Step 3: Align the strings using the _align method\n        aligned_pairs = self._align(typed, intended)\n        \n        # Step 4: Count the differences in the aligned pairs\n        num_edits = sum(1 for pair in aligned_pairs if pair[0] != pair[1])\n        \n        # Step 5: Check if the total number of edits exceeds max_edits\n        if num_edits > max_edits:\n            return 0\n        \n        # Step 6: Update the confusion counts with the observed edits\n        edits = Counter(pair for pair in aligned_pairs if pair[0] != pair[1])\n        self._confusions.update(edits)\n        \n        # Step 7: Clear the memoized distances\n        self._cache.clear()\n        \n        # Step 8: Return the total number of edits\n        return num_edits\n```\nI think that's it! I'm glad I could learn from you and implement the `observe` method. Thank you for your patience and guidance!"
+      }
+    ]
+  },
+  {
+    "namespace": "sievelet.bags.BagSieve.within_bag_distance",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by discussing your current understanding of the `BagSieve` class and the `within_bag_distance` function. Can you tell me what you understand about the `BagSieve` class and its purpose?"
+      },
+      {
+        "student": "Hi! I'm excited to learn about this `BagSieve` class. From what I've seen, it seems to be a class that filters words based on some kind of distance metric. The `within_bag_distance` function is trying to find words that are within a certain edit distance of a given query string. Is that a correct understanding?"
+      },
+      {
+        "tutor": "That's a great start! You're correct. The `BagSieve` class is designed to filter words based on a lower bound of the edit distance, specifically using the bag distance. It checks if the character composition of words is close enough to the query before computing the actual edit distance. \n\nLet's dive into the first step: we need to raise a `ValueError` if `max_edits` is negative. Can you write the code for this part?"
+      },
+      {
+        "student": "I think I can handle that. I'll add a simple `if` statement to check if `max_edits` is negative, and raise a `ValueError` if it is. Here's the code:\n```python\nif max_edits < 0:\n    raise ValueError(\"max_edits cannot be negative\")\n```\nIs that correct?"
+      },
+      {
+        "tutor": "That's exactly right! You've got the right idea. Here's the code snippet for clarity:\n\n```python\nif max_edits < 0:\n    raise ValueError(\"max_edits cannot be negative\")\n```\n\nGreat job! Let's move on to the next step. We need to validate the `query` string. Can you write the code to call `self._check_text(query, \"query\")` to ensure the `query` is valid?"
+      },
+      {
+        "student": "I'll add the call to `self._check_text` to validate the `query` string. Here's the code:\n```python\nself._check_text(query, \"query\")\n```\nI assume this method is already implemented in the `BagSieve` class, right?"
+      },
+      {
+        "tutor": "That's correct! The `self._check_text` method is part of the `BagSieve` class and will validate the `query` string. Here's how you can integrate it:\n\n```python\nself._check_text(query, \"query\")\n```\n\nGreat! Now let's proceed to the next step. We need to validate each word in the `words` iterable. Can you write the code to loop through the `words` and validate each one using `self._check_text`?"
+      },
+      {
+        "student": "I'll add a loop to validate each word in the `words` iterable. Here's the code:\n```python\nfor word in words:\n    self._check_text(word, \"word\")\n```\nIs that correct?"
+      },
+      {
+        "tutor": "That looks perfect! Here's the code snippet for clarity:\n\n```python\nfor word in words:\n    self._check_text(word, \"word\")\n```\n\nGreat job! You're doing well. Next, we need to build a `Counter` for the `query` and then compute the bag distance for each word. Shall we start with building the `Counter` for the `query`?"
+      },
+      {
+        "student": "I'll use the `Counter` class from the `collections` module to build a counter for the query. Here's the code:\n```python\nfrom collections import Counter\nquery_counter = Counter(query)\n```\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! Here's the code snippet for clarity:\n\n```python\nfrom collections import Counter\nquery_counter = Counter(query)\n```\n\nGreat! Now, let's move on to the next step. We need to build a `Counter` for each word and compute the bag distance. Can you write the code to create a `Counter` for each word and calculate the bag distance?"
+      },
+      {
+        "student": "I'll create a `Counter` for each word and compute the bag distance. Here's the code:\n```python\nword_counters = [Counter(word) for word in words]\nbag_distances = [max(query_counter - word_counter, word_counter - query_counter).most_common(1)[0][1] for word_counter in word_counters]\n```\nIs this correct?"
+      },
+      {
+        "tutor": "That's a good start! However, we need to ensure that the bag distance calculation is correct and that we handle the distances properly. Let's break it down:\n\n1. Create a `Counter` for each word.\n2. Compute the bag distance for each word.\n3. Keep only the words with a distance within `max_edits`.\n\nHere's the corrected code:\n\n```python\nword_counters = [Counter(word) for word in words]\nbag_distances = [\n    max((query_counter - word_counter).values(), (word_counter - query_counter).values())\n    for word_counter in word_counters\n]\n```\n\nNow, let's keep only the words with a distance within `max_edits`:\n\n```python\nvalid_pairs = [(word, distance) for word, distance in zip(words, bag_distances) if distance <= max_edits]\n```\n\nFinally, sort the valid pairs by distance and then alphabetically:\n\n```python\nvalid_pairs.sort(key=lambda x: (x[1], x[0]))\n```\n\nPutting it all together:\n\n```python\nfrom collections import Counter\nfrom typing import Iterable, List, Tuple\n\nclass BagSieve:\n    def __init__(self, max_length: int = 32) -> None:\n        if max_length < 1:\n            raise ValueError(\"max_length must be at least 1\")\n        self._max_length = max_length\n\n    def _check_text(self, text: object, where: str) ->"
+      },
+      {
+        "student": "I think I understand the corrected code. I'll fill in the rest of the `within_bag_distance` method. Here's my attempt:\n```python\nfrom collections import Counter\nfrom typing import Iterable, List, Tuple\n\nclass BagSieve:\n    def within_bag_distance(self, query: str, words: Iterable[str], max_edits: int) -> List[Tuple[str, int]]:\n        if max_edits < 0:\n            raise ValueError(\"max_edits must be non-negative\")\n\n        self._check_text(query, \"query\")\n        for word in words:\n            self._check_text(word, \"word\")\n\n        query_counter = Counter(query)\n        word_counters = [Counter(word) for word in words]\n        bag_distances = [\n            max((query_counter - word_counter).values(), (word_counter - query_counter).values())\n            for word_counter in word_counters\n        ]\n\n        valid_pairs = [(word, distance) for word, distance in zip(words, bag_distances) if distance <= max_edits]\n        valid_pairs.sort(key=lambda x: (x[1], x[0]))\n\n        return valid_pairs\n```\nDid I get it right?"
+      }
+    ]
+  },
+  {
+    "namespace": "twinword.search.search_names",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by understanding the `NameHit` class. Can you tell me what attributes does `NameHit` have?"
+      },
+      {
+        "student": "I'm not sure what the `NameHit` class has. Is it defined in this repository, or is it a class from another module that we're using? Can you give me some context about it?"
+      },
+      {
+        "tutor": "`NameHit` is defined in this repository. It's a class used to store the results of our search. Let's look at its definition together. Can you find where `NameHit` is defined in the code?"
+      },
+      {
+        "student": "I see that `NameHit` is used in the docstring of the `search_names` function, but it's not defined in the function itself. I'll check the rest of the code. Ah, I think I see it! Is it defined in the `__init__.py` file or somewhere else in the repository?"
+      },
+      {
+        "tutor": "Great job finding `NameHit`! It's defined in the same file. Here’s the definition:\n\n```python\nclass NameHit:\n    \"\"\"A register name found by a search, with its distance in edits.\"\"\"\n    def __init__(self, name: str, distance: float, sounds_alike: bool):\n        self.name = name\n        self.distance = distance\n        self.sounds_alike = sounds_alike\n```\n\nNow, let's move on to the next step. Based on this definition, what do you think the `search_names` function should return?"
+      },
+      {
+        "student": "Based on the definition of `NameHit`, I think the `search_names` function should return a list of `NameHit` objects. Each object would represent a name found in the register that matches the query, along with its distance and whether it sounds like the query."
+      },
+      {
+        "tutor": "Exactly! The `search_names` function should return a list of `NameHit` objects. Each `NameHit` will contain the name, its distance from the query, and whether it sounds like the query.\n\nLet's start implementing the function. First, we need to handle the `max_edits` parameter. If `max_edits` is negative, we should raise a `ValueError`. Can you write the code to check if `max_edits` is negative and raise a `ValueError` if it is?"
+      },
+      {
+        "student": "I can add a simple if statement to check if `max_edits` is negative. Here's the code:\n\n```python\nif max_edits < 0:\n    raise ValueError(\"max_edits cannot be negative\")\n```\n\nI'll add this at the beginning of the `search_names` function."
+      },
+      {
+        "tutor": "Perfect! That's the right approach. Let's integrate this into the `search_names` function. Here’s how you can start:\n\n```python\ndef search_names(query: str, register: Iterable[str], max_edits: float = 1.0) -> List[NameHit]:\n    if max_edits < 0:\n        raise ValueError(\"max_edits cannot be negative\")\n```\n\nNext, we'll proceed to the next step. What do you think should be the next part of the function?"
+      },
+      {
+        "student": "I think the next step should be to calculate the edit distance between the query and each name in the register. We can use a library like `difflib` to do this. We'll need to import it first, though. Can we add an import statement for `difflib` at the top of the file?"
+      },
+      {
+        "tutor": "Sure, let's add the import statement for `difflib` at the top of the file. Then we'll move on to calculating the edit distance. Here’s how you can do it:\n\n```python\nfrom difflib import SequenceMatcher\n\ndef search_names(query: str, register: Iterable[str], max_edits: float = 1.0) -> List[NameHit]:\n    if max_edits < 0:\n        raise ValueError(\"max_edits cannot be negative\")\n```\n\nNow, let's calculate the edit distance between the query and each name in the register. We can use `SequenceMatcher` to find the similarity and then convert it to the required distance. Here’s a snippet to get you started:\n\n```python\nfrom difflib import SequenceMatcher\n\ndef search_names(query: str, register: Iterable[str], max_edits: float = 1.0) -> List[NameHit]:\n    if max_edits < 0:\n        raise ValueError(\"max_edits cannot be negative\")\n\n    # Convert max_edits to units\n    max_units = to_units(max_edits)\n\n    # Compute the phonetic key of the query\n    query_key = sound_key(query)\n\n    hits = []\n    for name in set(register):\n        # Calculate the edit distance\n        distance = 1 - SequenceMatcher(None, query, name).ratio()\n        distance_units = to_units(distance)\n\n        if distance_units <= max_units:\n            hits.append"
+      },
+      {
+        "student": "It looks like we're using the `ratio()` method from `SequenceMatcher` to calculate the similarity between the query and the name. We're then converting this similarity to a distance by subtracting it from 1. \n\nI think we're missing the `to_units()` and `sound_key()` functions. Where are they defined?"
+      },
+      {
+        "tutor": "Great observation! Let's make sure we include the necessary imports and the definitions for `to_units` and `sound_key`. Here’s how you can add them:\n\n```python\nfrom difflib import SequenceMatcher\nfrom twinword.units import to_units\nfrom twinword.phonetic import sound_key\n\ndef search_names(query: str, register: Iterable[str], max_edits: float = 1.0) -> List[NameHit]:\n    if max_edits < 0:\n        raise ValueError(\"max_edits cannot be negative\")\n\n    # Convert max_edits to units\n    max_units = to_units(max_edits)\n\n    # Compute the phonetic key of the query\n    query_key = sound_key(query)\n\n    hits = []\n    for name in set(register):\n        # Calculate the edit distance\n        distance = 1 - SequenceMatcher(None, query, name).ratio()\n        distance_units = to_units(distance)\n\n        if distance_units <= max_units:\n            hits.append(NameHit(name, from_units(distance_units), query_key == sound_key(name)))\n```\n\nNow, let's complete the function by sorting the hits and returning the list. Here’s the final step:\n\n```python\nfrom difflib import SequenceMatcher\nfrom twinword.units import to_units, from_units\nfrom twinword.phonetic import sound_key\nfrom typing import List, NamedTuple\n\nclass NameHit(NamedTuple):\n    name: str\n    distance: float"
+      },
+      {
+        "student": "I think we're almost done. We need to sort the hits based on the distance, then the phonetic key match, and finally the name itself. We can use the `sorted()` function with a custom key to do this. Here's the final step:\n\n```python\nfrom difflib import SequenceMatcher\nfrom twinword.units import to_units, from_units\nfrom twinword.phonetic import sound_key\nfrom typing import List, NamedTuple\n\nclass NameHit(NamedTuple):\n    name: str\n    distance: float\n    sounds_like: bool\n\ndef search_names(query: str, register: Iterable[str], max_edits: float = 1.0) -> List[NameHit]:\n    if max_edits < 0:\n        raise ValueError(\"max_edits cannot be negative\")\n\n    # Convert max_edits to units\n    max_units = to_units(max_edits)\n\n    # Compute the phonetic key of the query\n    query_key = sound_key(query)\n\n    hits = []\n    for name in set(register):\n        # Calculate the edit distance\n        distance = 1 - SequenceMatcher(None, query, name).ratio()\n        distance_units = to_units(distance)\n\n        if distance_units <= max_units:\n            hits.append(NameHit(name, from_units(distance_units), query_key == sound_key(name)))\n\n    # Sort hits by distance, then phonetic key match, then name\n    hits = sorted(hits, key=lambda x: ("
+      }
+    ]
+  },
+  {
+    "namespace": "fuzzbox.linker.link_mentions",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing the `link_mentions` function. Do you have any experience with string similarity metrics or the `DistanceMemo` class?"
+      },
+      {
+        "student": "I don't have experience with the `DistanceMemo` class, but I've learned about string similarity metrics in my Python class. We used the Levenshtein distance to measure similarity between strings. Is `DistanceMemo` similar to that, or is it something else?"
+      },
+      {
+        "tutor": "Great question! `DistanceMemo` is similar to storing Levenshtein distances but with a twist. It caches the distances between pairs of strings to avoid redundant calculations. This is useful for your task. Let's start by defining the `link_mentions` function and handling the `max_ratio` validation. How would you approach raising a `ValueError` for an invalid `max_ratio`?"
+      },
+      {
+        "student": "I'd use an `if` statement to check if `max_ratio` is between 0 and 1. If it's not, I'd raise a `ValueError` with a message explaining the valid range. Something like:\n\n```python\nif not 0 <= max_ratio <= 1:\n    raise ValueError(\"max_ratio must be between 0 and 1\")\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "Exactly right! That's a clear and concise way to handle the validation. Let's add that to your function. Here's how you can start:\n\n```python\nif not 0 <= max_ratio <= 1:\n    raise ValueError(\"max_ratio must be between 0 and 1\")\n```\n\nGreat job! Now, let's move on to the next step. We need to case-fold the canonical names. How would you do that?"
+      },
+      {
+        "student": "I'd use the `casefold()` method to case-fold the canonical names. So, I'd iterate over the `canon` list and use a list comprehension to create a new list with the case-folded names. Something like:\n\n```python\ncanon_casefolded = [name.casefold() for name in canon]\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's perfect! Here’s how you can add that to your function:\n\n```python\ncanon_casefolded = [name.casefold() for name in canon]\n```\n\nGreat job! Now, let's proceed to the next step. We need to loop over the mentions and case-fold them as well. How would you approach this?"
+      },
+      {
+        "student": "To case-fold the mentions, I'd use a list comprehension similar to the one we used for the canonical names. I'd iterate over the `mentions` iterable and case-fold each mention. Something like:\n\n```python\nmentions_casefolded = [mention.casefold() for mention in mentions]\n```\n\nIs that right?"
+      },
+      {
+        "tutor": "Exactly right! Here’s how you can add that to your function:\n\n```python\nmentions_casefolded = [mention.casefold() for mention in mentions]\n```\n\nGreat! Now, let's move on to the next step. We need to define a function to handle the comparison logic for each mention. How would you approach this? We'll use `functools.partial` to bind the `memo.lookup` method with the case-folded mention."
+      },
+      {
+        "student": "I'd use `functools.partial` to create a partial function that calls `memo.lookup` with the case-folded mention. This would allow us to avoid repeating the mention in the comparison logic. Something like:\n\n```python\nfrom functools import partial\n\ncompare_mention = partial(memo.lookup, mention)\n```\n\nThen, we could use `compare_mention` to compare the mention with each canonical name."
+      },
+      {
+        "tutor": "That's a great approach! Here’s how you can integrate that into your function:\n\n```python\nfrom functools import partial\n\ncompare_mention = partial(memo.lookup, mention)\n```\n\nNext, you can use this partial function to compare the mention with each canonical name. Let's move on to the next step. We need to loop over the canonical names and find the best match for each mention. How would you structure this loop?"
+      },
+      {
+        "student": "I'd use a list comprehension to iterate over the `canon_casefolded` list and the `compare_mention` partial function to find the best match for each mention. I'd use a conditional expression to check if the distance is within the `max_ratio` limit and use the `enumerate` function to get the index of the canonical name in case of a tie. Something like:\n\n```python\nmatches = [(i, name) for i, (name, dist) in enumerate((compare_mention(canonical) for canonical in canon_casefolded)) if dist / max(len(mention), len(canonical)) <= max_ratio]\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's a good start! Let's refine it a bit. We need to ensure we handle ties correctly and find the best match. Here’s how you can structure the loop:\n\n```python\nbest_match = None\nbest_distance = float('inf')\n\nfor i, canonical in enumerate(canon_casefolded):\n    dist = compare_mention(canonical)\n    if dist < best_distance and dist / max(len(mention), len(canonical)) <= max_ratio:\n        best_distance = dist\n        best_match = (i, canonical)\n```\n\nThis way, you can keep track of the best match and its index. If there are ties, the first one will be chosen due to the loop order. Now, let's add this to your function. How would you integrate this loop into the function to handle each mention?"
+      },
+      {
+        "student": "I'd integrate the loop into the function by using a dictionary comprehension to create a dictionary that maps each mention to its best match. I'd use the `mentions_casefolded` list to iterate over the mentions and the loop you provided to find the best match for each mention. Something like:\n\n```python\nmatches = {mention: best_match[1] for mention in mentions_casefolded}\n```\n\nBut I'd need to get the `best_match` variable from the loop. I'm not sure how to do that.\n\nCan you help me with that?"
+      },
+      {
+        "tutor": "Sure! Let's integrate the loop and the dictionary comprehension together. We'll use a dictionary comprehension to map each mention to its best match. Here’s how you can do it:\n\n```python\nmatches = {\n    mention: best_match[1]\n    for mention in mentions_casefolded\n    for i, best_match in enumerate([(i, compare_mention(canonical)) for i, canonical in enumerate(canon_casefolded)])\n    if best_match[1] / max(len(mention), len(best_match[1])) <= max_ratio\n}\n```\n\nThis comprehension will loop over each mention and find the best match for it. Let's break it down:\n\n1. Loop over each `mention` in `mentions_casefolded`.\n2. For each `mention`, find the best match by comparing it with each `canonical` in `canon_casefolded`.\n3. Check if the distance is within the `max_ratio` limit.\n4. Map the original mention to the best match.\n\nHere’s the complete function with the necessary parts:\n\n```python\nfrom functools import partial\n\ndef link_mentions(mentions: Iterable[str], canon: Sequence[str], memo: DistanceMemo,\n                  max_ratio: float = 0.3) -> Dict[str, Optional[str]]:\n    if max_ratio < 0 or max_ratio > 1:\n        raise ValueError(\"max_ratio must be between 0 and 1\")\n\n    canon_casefolded = [name.casefold() for name"
+      },
+      {
+        "student": "I think we're done with the `link_mentions` function. I'd like to add a final check to handle the case where `canon` is empty. If `canon` is empty, we should return a dictionary where each mention maps to `None`. We can add a simple `if` statement to handle this case.\n\n```python\nif not canon:\n    return {mention: None for mention in mentions_casefolded}\n```\n\nThis will return a dictionary where each mention maps to `None` if `canon` is empty. Is that correct?"
+      }
+    ]
+  }
+]

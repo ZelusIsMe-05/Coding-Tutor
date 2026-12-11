@@ -1,0 +1,41 @@
+{
+  "task_id": "142",
+  "namespace": "entitled.patterns.PatternChunker.chunk_tags",
+  "type": "method",
+  "class_name": "PatternChunker",
+  "function_name": "chunk_tags",
+  "completion_path": "entitled/patterns.py",
+  "dependencies": {
+    "intra_class": [
+      "entitled.patterns.PatternChunker._tokenize",
+      "entitled.patterns.PatternChunker._rules",
+      "entitled.patterns.PatternChunker._encode_span"
+    ],
+    "intra_file": [
+      "entitled.patterns._match_order"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `chunk_tags` on `PatternChunker` that takes a raw `text` string and returns a list of `(token, tag)` pairs.",
+    "2. Tokenize the text with `self._tokenize(text)`, which returns `(token, start, end)` triples, and build two dictionaries: one from each token's start offset to its index and one from each token's end offset to its index plus one.",
+    "3. Loop over `enumerate(self._rules)`, where each rule is a `(label, compiled_pattern)` pair kept in the order the rules were added, and scan the text with `pattern.finditer(text)`.",
+    "4. Keep a match only if it is non-empty and both its start and its end offsets are keys of those dictionaries, and record it as a candidate tuple `(first_token, stop_token, rule_index, label)`.",
+    "5. Sort the candidates with the module's key function `_match_order`, which prefers the candidate covering the most tokens, then the one with the earlier first token, then the one from the earlier-added rule.",
+    "6. Start with a tag list of \"O\" for every token and a record of which token positions are already claimed.",
+    "7. Walk the sorted candidates and skip any candidate whose token range `first:stop` touches a claimed position.",
+    "8. For an accepted candidate, write `self._encode_span(label, stop - first)` into `tags[first:stop]`, which produces B-/I- tags in the BIO scheme or B-/I-/L-/U- tags in the BILOU scheme according to `self.scheme`, and mark those positions as claimed.",
+    "9. Return the token strings paired with their tags, in text order."
+  ],
+  "tests": [
+    "tests/test_chunk_tags.py::test_tokens_outside_matches_are_tagged_o",
+    "tests/test_chunk_tags.py::test_longer_match_beats_an_earlier_overlapping_one",
+    "tests/test_chunk_tags.py::test_equally_long_overlap_keeps_the_earlier_start",
+    "tests/test_chunk_tags.py::test_identical_spans_go_to_the_rule_added_first",
+    "tests/test_chunk_tags.py::test_bilou_scheme_marks_last_and_unit_tokens",
+    "tests/test_chunk_tags.py::test_matches_that_cut_through_a_token_are_ignored",
+    "tests/test_chunk_tags.py::test_empty_text_and_texts_without_matches"
+  ],
+  "naive_solution": "def chunk_tags(self, text):\n    import re\n\n    tokens = [(m.group(), m.start(), m.end()) for m in re.finditer(r\"\\w+|[^\\w\\s]\", text)]\n    starts = {start: i for i, (_, start, _) in enumerate(tokens)}\n    ends = {end: i + 1 for i, (_, _, end) in enumerate(tokens)}\n    candidates = []\n    for index, (label, pattern) in enumerate(self.rules):\n        for match in re.finditer(pattern, text):\n            if match.end() > match.start() and match.start() in starts and match.end() in ends:\n                candidates.append((starts[match.start()], ends[match.end()], index, label))\n    # leftmost-longest: earliest start, then longest, then first rule\n    candidates.sort(key=lambda c: (c[0], c[0] - c[1], c[2]))\n    tags = [\"O\"] * len(tokens)\n    for first, stop, _, label in candidates:\n        if all(tag == \"O\" for tag in tags[first:stop]):\n            tags[first:stop] = [\"B-\" + label] + [\"I-\" + label] * (stop - first - 1)\n    return [(token, tag) for (token, _, _), tag in zip(tokens, tags)]\n",
+  "knowledge_notes": "Without the repository a student does not know that rules live in `self._rules` as `(label, compiled_pattern)` pairs, that tokens must come from the chunker's own `_tokenize` (which keeps hyphenated and apostrophe words together), that tags must be produced by `_encode_span` so the BILOU scheme gets L- and U- tags, or that competing matches are ordered by the module key `_match_order` (most tokens first, then earliest start, then earliest rule) rather than the usual leftmost-longest or rule-priority order. test_longer_match_beats_an_earlier_overlapping_one catches leftmost-first and rule-priority orderings; test_equally_long_overlap_keeps_the_earlier_start catches rule-priority ordering; test_identical_spans_go_to_the_rule_added_first checks the last tie-break; test_bilou_scheme_marks_last_and_unit_tokens catches a hard-coded BIO encoding; test_matches_that_cut_through_a_token_are_ignored catches mapping partial matches onto overlapping tokens."
+}

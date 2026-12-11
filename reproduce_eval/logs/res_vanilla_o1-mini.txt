@@ -1,0 +1,10 @@
+Post-test Evaluation for output/student_posttest/vanilla/o1-mini ...
+Low Recall: 56.348% ± 4.849%	Low TOR-Recall: 129.462%
+Med Recall: 62.104% ± 4.089%	Med TOR-Recall: 19.319%
+High Recall: 65.347% ± 5.281%	High TOR-Recall: 6.868%
+Avg Recall: 61.266% ± 2.133%	Avg TOR-Recall: 33.427%
+
+Low Pass: 32.166% ± 4.753%	Low TOR-Pass: 159.124%
+Med Pass: 37.800% ± 5.200%	Med TOR-Pass: 101.162%
+High Pass: 37.662% ± 5.534%	High TOR-Pass: 16.554%
+Avg Pass: 35.876% ± 1.433%	Avg TOR-Pass: 69.447%

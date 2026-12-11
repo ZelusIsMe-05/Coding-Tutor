@@ -15,11 +15,15 @@ from .model import Verifier
 
 
 class VerifierTrainer(Trainer):
-    def __init__(self, model, args, tokenizer, train_dataset, eval_dataset):
+    def __init__(self, model, args, tokenizer, train_dataset, eval_dataset, save_trainable_only=False):
         super().__init__(model, args,
                          tokenizer=tokenizer,
                          train_dataset=train_dataset,
                          eval_dataset=eval_dataset)
+        # The base model is frozen, so its weights are the same as a fresh load of the pretrained model:
+        # saving only the trained tensors (LoRA, head) gives the same verifier in a file of a few MB.
+        # load_model() reads both kinds of file (it loads with strict=False on top of the base model).
+        self.save_trainable_only = save_trainable_only
 
     def save_model(self, output_dir: Optional[str] = None, _internal_call: bool = False):
         if output_dir is None:
@@ -29,7 +33,11 @@ class VerifierTrainer(Trainer):
         model_to_save = self.model
 
         output_model_file = os.path.join(output_dir, "pytorch_model.bin")
-        torch.save(model_to_save.state_dict(), output_model_file)
+        state_dict = model_to_save.state_dict()
+        if self.save_trainable_only:
+            trainable = {name for name, p in model_to_save.named_parameters() if p.requires_grad}
+            state_dict = {k: v for k, v in state_dict.items() if k in trainable}
+        torch.save(state_dict, output_model_file)
 
 
 def load_model(

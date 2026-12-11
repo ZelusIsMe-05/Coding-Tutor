@@ -1,0 +1,40 @@
+{
+  "task_id": "109",
+  "namespace": "notator.effort.annotator_effort",
+  "type": "function",
+  "class_name": null,
+  "function_name": "annotator_effort",
+  "completion_path": "notator/effort.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "notator.effort.IDLE_CUTOFF",
+      "notator.effort.WARMUP_CREDIT"
+    ],
+    "cross_file": [
+      "notator.auditlog.parse_entry",
+      "notator.roster.handle_for"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `annotator_effort` that takes an iterable of raw audit-log lines and returns a dict that maps annotator handles to `timedelta` values.",
+    "2. Create a `defaultdict(list)` that will collect the action timestamps of each annotator.",
+    "3. Parse every line with `parse_entry` from `notator.auditlog`, which reads the tab-separated `YYYY-MM-DD HH:MM:SS`, user, doc_id, action format into a `LogEntry`, and skip the line when it returns None (blank lines and `#` comments).",
+    "4. Canonicalize `entry.user` with `handle_for` from `notator.roster` (the part before any `@`, lower-cased, dots removed) and append `entry.when` to that handle's list.",
+    "5. For each handle, sort its timestamps in ascending order and start its total at `WARMUP_CREDIT`, the 90 seconds of reading time credited to the first session.",
+    "6. Walk over consecutive pairs of sorted timestamps, for example with `zip(times, times[1:])`, and compute each gap by subtracting the earlier datetime from the later one.",
+    "7. If the gap is less than or equal to `IDLE_CUTOFF` (12 minutes), add the gap to the total; otherwise the pause opens a new session, so add another `WARMUP_CREDIT` instead of the gap.",
+    "8. Store each total under its handle and return the dict, which is empty when no line held an action."
+  ],
+  "tests": [
+    "tests/test_effort.py::test_short_gaps_are_summed_with_reading_credit",
+    "tests/test_effort.py::test_long_pause_starts_a_new_session",
+    "tests/test_effort.py::test_pause_equal_to_the_cutoff_still_counts",
+    "tests/test_effort.py::test_account_spellings_are_merged_and_lines_sorted_by_time",
+    "tests/test_effort.py::test_gap_across_midnight_is_measured_as_elapsed_time",
+    "tests/test_effort.py::test_comments_and_blank_lines_are_skipped_for_several_annotators",
+    "tests/test_effort.py::test_log_without_actions_gives_empty_report"
+  ],
+  "naive_solution": "def annotator_effort(log_lines):\n    from collections import defaultdict\n    from datetime import datetime, timedelta\n\n    idle_limit = timedelta(minutes=30)\n    reading_time = timedelta(minutes=1)\n    stamps = defaultdict(list)\n    for line in log_lines:\n        line = line.strip()\n        if not line or line.startswith(\"#\"):\n            continue\n        fields = line.split(\"\\t\")\n        when = datetime.fromisoformat(fields[0].strip())\n        user = fields[1].strip().lower()\n        stamps[user].append(when)\n    effort = {}\n    for user, times in stamps.items():\n        times.sort()\n        total = reading_time\n        for earlier, later in zip(times, times[1:]):\n            gap = later - earlier\n            if gap <= idle_limit:\n                total += gap\n            else:\n                total += reading_time\n        effort[user] = total\n    return effort\n",
+  "knowledge_notes": "Without the repository a student must guess the idle cutoff that splits sessions (the project uses 12 minutes in `IDLE_CUTOFF`, not the usual 30 or 15), the per-session reading credit (90 seconds in `WARMUP_CREDIT`), the log line format handled by `parse_entry`, and how account names are canonicalized by `handle_for` (drop the `@domain` part and the dots, then lower-case). test_long_pause_starts_a_new_session (a 14-minute gap) catches a guessed cutoff of 15 or 30 minutes and test_pause_equal_to_the_cutoff_still_counts catches a cutoff of 10 minutes or a strict comparison; test_short_gaps_are_summed_with_reading_credit and test_gap_across_midnight_is_measured_as_elapsed_time catch a wrong reading credit; test_account_spellings_are_merged_and_lines_sorted_by_time catches plain `.lower()` instead of `handle_for`."
+}

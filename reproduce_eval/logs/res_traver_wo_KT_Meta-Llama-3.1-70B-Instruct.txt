@@ -1,0 +1,10 @@
+Post-test Evaluation for output/student_posttest/traver_wo_KT/Meta-Llama-3.1-70B-Instruct ...
+Low Recall: 62.131% ± 6.074%	Low TOR-Recall: 153.010%
+Med Recall: 63.866% ± 2.599%	Med TOR-Recall: 22.705%
+High Recall: 72.200% ± 3.777%	High TOR-Recall: 18.076%
+Avg Recall: 66.066% ± 3.419%	Avg TOR-Recall: 43.880%
+
+Low Pass: 37.791% ± 8.700%	Low TOR-Pass: 204.442%
+Med Pass: 29.707% ± 3.664%	Med TOR-Pass: 58.091%
+High Pass: 39.985% ± 3.343%	High TOR-Pass: 23.742%
+Avg Pass: 35.827% ± 3.804%	Avg TOR-Pass: 69.218%

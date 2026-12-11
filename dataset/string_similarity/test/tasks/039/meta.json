@@ -1,0 +1,38 @@
+{
+  "task_id": "039",
+  "namespace": "typoscope.confusion.ConfusionModel.observe",
+  "type": "method",
+  "class_name": "ConfusionModel",
+  "function_name": "observe",
+  "completion_path": "typoscope/confusion.py",
+  "dependencies": {
+    "intra_class": [
+      "typoscope.confusion.ConfusionModel._align",
+      "typoscope.confusion.ConfusionModel._confusions",
+      "typoscope.confusion.ConfusionModel._cache"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `observe` on `ConfusionModel` that takes the `typed` string, the `intended` string and an optional `max_edits` (default 2) and returns the number of edits it recorded.",
+    "2. If `typed` equals `intended`, return 0 right away without touching any state.",
+    "3. Align the two strings with `self._align(typed, intended)`, which returns `(typed_char, intended_char)` pairs in order, uses \"\" on the missing side of an insertion or deletion, and prefers substitutions over deletions over insertions on ties.",
+    "4. Build a `collections.Counter` of the aligned pairs whose two sides differ; these are the edits of this correction.",
+    "5. Sum the counter's values; if the total is larger than `max_edits`, return 0 without changing the model.",
+    "6. Add the edits to the learned confusion counts with `self._confusions.update(edits)`; `edit_cost` reads these counts to make observed confusions cheaper.",
+    "7. Clear the memoized distances with `self._cache.clear()`, because `distance` otherwise keeps returning values computed with the old costs.",
+    "8. Return the total number of edits."
+  ],
+  "tests": [
+    "tests/test_observe.py::test_observed_substitution_lowers_an_already_computed_distance",
+    "tests/test_observe.py::test_learned_costs_change_the_closest_candidate",
+    "tests/test_observe.py::test_swapped_letters_are_recorded_as_two_substitutions",
+    "tests/test_observe.py::test_missing_letter_is_learned_as_an_insertion",
+    "tests/test_observe.py::test_repeated_observations_accumulate_down_to_the_floor",
+    "tests/test_observe.py::test_identical_strings_teach_nothing",
+    "tests/test_observe.py::test_corrections_beyond_max_edits_are_ignored"
+  ],
+  "naive_solution": "def observe(self, typed, intended, max_edits=2):\n    from collections import Counter\n\n    if typed == intended:\n        return 0\n    n, m = len(typed), len(intended)\n    d = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(n + 1):\n        d[i][0] = i\n    for j in range(m + 1):\n        d[0][j] = j\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1,\n                          d[i - 1][j - 1] + (typed[i - 1] != intended[j - 1]))\n    edits = Counter()\n    i, j = n, m\n    while i > 0 or j > 0:\n        if i > 0 and j > 0 and d[i][j] == d[i - 1][j - 1] + (typed[i - 1] != intended[j - 1]):\n            if typed[i - 1] != intended[j - 1]:\n                edits[(typed[i - 1], intended[j - 1])] += 1\n            i, j = i - 1, j - 1\n        elif i > 0 and d[i][j] == d[i - 1][j] + 1:\n            edits[(typed[i - 1], \"\")] += 1\n            i -= 1\n        else:\n            edits[(\"\", intended[j - 1])] += 1\n            j -= 1\n    total = sum(edits.values())\n    if total > max_edits:\n        return 0\n    self.confusions.update(edits)\n    return total\n",
+  "knowledge_notes": "The method's whole effect is on private state that a student cannot see: the learned counts live in the Counter `self._confusions`, the alignment is `self._align` (with gaps as \"\" and substitution-first tie-breaking), and `distance` memoizes results in `self._cache`, which must be cleared. Guessing an attribute name such as `self.confusions` breaks every learning test. A student who updates the right counter but forgets the cache fails test_observed_substitution_lowers_an_already_computed_distance, test_learned_costs_change_the_closest_candidate, test_repeated_observations_accumulate_down_to_the_floor and test_corrections_beyond_max_edits_are_ignored, which all compare strings before and after observing."
+}

@@ -1,0 +1,35 @@
+{
+  "task_id": "135",
+  "namespace": "markable.agreement.category_agreement",
+  "type": "function",
+  "class_name": null,
+  "function_name": "category_agreement",
+  "completion_path": "markable/agreement.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "markable.tagset.ENTITY_TYPES"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `category_agreement` that takes the spans of two annotators, each an iterable of `(doc_id, start, end, label)` tuples, and returns a dict from coarse category to agreement score.",
+    "2. Build a label-to-category lookup with a dict comprehension over `ENTITY_TYPES` from `markable.tagset`, whose values are `(export_code, category)` tuples, so the category is the second element of each value and not the short code.",
+    "3. Materialize both inputs as lists (they may be generators) and collect every label they use with a set comprehension.",
+    "4. If any collected label is not a key of the lookup, raise `ValueError` whose message lists the unknown labels sorted and joined with `\", \"`.",
+    "5. Turn each annotator's spans into a set of `(doc_id, start, end, category)` tuples with a set comprehension, so different labels of one category on the same offsets collapse into one item.",
+    "6. Collect the categories present in either set with another set comprehension.",
+    "7. For each category, gather each annotator's `(doc_id, start, end)` triples of that category and compute the Dice coefficient `2 * |A & B| / (|A| + |B|)`, which is 0.0 when only one annotator used the category.",
+    "8. Return the per-category scores built with a dict comprehension; when both inputs are empty there are no categories and the dict is empty."
+  ],
+  "tests": [
+    "tests/test_category_agreement.py::test_different_labels_of_one_category_agree",
+    "tests/test_category_agreement.py::test_partial_agreement_is_dice_per_category",
+    "tests/test_category_agreement.py::test_category_marked_by_one_annotator_scores_zero",
+    "tests/test_category_agreement.py::test_duplicates_collapsing_to_one_category_count_once",
+    "tests/test_category_agreement.py::test_labels_outside_the_tag_set_are_rejected",
+    "tests/test_category_agreement.py::test_empty_inputs_give_empty_result"
+  ],
+  "naive_solution": "def category_agreement(first, second):\n    def category(label):\n        return label.split(\":\")[0].lower()\n\n    left = {(doc, start, end, category(label)) for doc, start, end, label in first}\n    right = {(doc, start, end, category(label)) for doc, start, end, label in second}\n    categories = {span[3] for span in left | right}\n    scores = {}\n    for cat in categories:\n        a = {span[:3] for span in left if span[3] == cat}\n        b = {span[:3] for span in right if span[3] == cat}\n        scores[cat] = 2 * len(a & b) / (len(a) + len(b))\n    return scores\n",
+  "knowledge_notes": "The coarse category of a label is only known from the tag set `ENTITY_TYPES` in `markable.tagset`, whose values are laid out as (export code, category). A student without the repository has to guess a category from the label itself, so 'person' and 'organization' never agree (test_different_labels_of_one_category_agree, test_partial_agreement_is_dice_per_category), result keys are labels instead of 'agent'/'place'/'time' (test_category_marked_by_one_annotator_scores_zero) and 'city'/'country'/'facility' do not collapse (test_duplicates_collapsing_to_one_category_count_once); nor can they reject labels outside the tag set (test_labels_outside_the_tag_set_are_rejected). A student who finds `ENTITY_TYPES` but reads the first tuple element gets export codes: 'PER' vs 'ORG' disagree and 'LOC' vs 'FAC' disagree, failing the same tests."
+}

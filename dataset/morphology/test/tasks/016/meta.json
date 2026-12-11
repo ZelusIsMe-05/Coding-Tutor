@@ -1,0 +1,40 @@
+{
+  "task_id": "016",
+  "namespace": "paradigma.table.Paradigm.from_rows",
+  "type": "method",
+  "class_name": "Paradigm",
+  "function_name": "from_rows",
+  "completion_path": "paradigma/table.py",
+  "dependencies": {
+    "intra_class": [
+      "paradigma.table.Paradigm._split_row"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "paradigma.features.normalize_features",
+      "paradigma.errors.TableFormatError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a classmethod named `from_rows` on `Paradigm` that takes an iterable of table lines `rows` and returns a new `Paradigm`.",
+    "2. Start with `lemma = None` and an empty dict `forms` that will map normalized feature bundles to inflected forms.",
+    "3. Loop over `enumerate(rows, start=1)` so that every line keeps its 1-based physical line number, including blank and comment lines.",
+    "4. Skip a line if it is empty after stripping or if its stripped text starts with `#`.",
+    "5. Split the line into cells with `cls._split_row(row)`, which strips the line and separates cells on a tab or on a run of two or more spaces, so a form like `will walk` stays one cell.",
+    "6. If there are not exactly three cells, raise `TableFormatError(lineno, reason)` from `paradigma.errors`; the error stores the line number in its `lineno` attribute.",
+    "7. Unpack the cells into the row's lemma, the form and the feature string; remember the first data line's lemma and raise `TableFormatError(lineno, ...)` when a later line has a different lemma.",
+    "8. Canonicalize the feature string with `normalize_features` from `paradigma.features`, which splits on `;` or `+`, upper-cases, maps aliases such as PRES -> PRS, SING -> SG and PTCP -> V.PTCP, removes duplicates, and sorts the tags.",
+    "9. If the normalized bundle is already a key of `forms`, raise `TableFormatError(lineno, ...)`; otherwise store the form under that bundle.",
+    "10. After the loop, raise `TableFormatError(0, ...)` if no data line was seen (`lemma` is still None); otherwise return `cls(lemma, forms)`."
+  ],
+  "tests": [
+    "tests/test_from_rows.py::test_rows_are_keyed_by_canonical_bundles",
+    "tests/test_from_rows.py::test_cells_may_be_aligned_with_spaces",
+    "tests/test_from_rows.py::test_bundles_spelled_differently_are_duplicates",
+    "tests/test_from_rows.py::test_wrong_cell_count_reports_physical_line_number",
+    "tests/test_from_rows.py::test_rows_must_share_one_lemma",
+    "tests/test_from_rows.py::test_table_without_data_lines_is_rejected"
+  ],
+  "naive_solution": "def from_rows(cls, rows):\n    lemma = None\n    forms = {}\n    for lineno, row in enumerate(rows, start=1):\n        line = row.strip()\n        if not line or line.startswith(\"#\"):\n            continue\n        cells = [cell.strip() for cell in line.split(\"\\t\")]\n        if len(cells) != 3:\n            raise ValueError(f\"line {lineno}: expected 3 cells, found {len(cells)}\")\n        row_lemma, form, features = cells\n        if lemma is None:\n            lemma = row_lemma\n        elif row_lemma != lemma:\n            raise ValueError(f\"line {lineno}: lemma {row_lemma!r} differs from {lemma!r}\")\n        tags = sorted({tag.strip().upper() for tag in features.split(\";\") if tag.strip()})\n        bundle = \";\".join(tags)\n        if bundle in forms:\n            raise ValueError(f\"line {lineno}: duplicate feature bundle {bundle}\")\n        forms[bundle] = form\n    if lemma is None:\n        raise ValueError(\"line 0: the table has no data lines\")\n    return cls(lemma, forms)\n",
+  "knowledge_notes": "Without the repository a student does not know that (a) cells are separated by tabs or by runs of two or more spaces (`Paradigm._split_row`), so splitting on tabs breaks the column-aligned table in test_cells_may_be_aligned_with_spaces while splitting on any whitespace breaks the multiword form 'will walk' in test_rows_are_keyed_by_canonical_bundles; (b) bundles must be canonicalized with `normalize_features`, which also accepts '+' and maps aliases (PRES->PRS, SING->SG, PTCP->V.PTCP), so a sort-and-uppercase guess produces keys that lookups never hit (test_rows_are_keyed_by_canonical_bundles, test_cells_may_be_aligned_with_spaces) and misses the alias duplicate in test_bundles_spelled_differently_are_duplicates; (c) errors must be `TableFormatError(lineno, reason)` exposing `.lineno`, which a ValueError guess fails in every error test."
+}

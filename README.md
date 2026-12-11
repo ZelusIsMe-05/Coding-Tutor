@@ -1,3 +1,12 @@
+> **Bản fork của Nhóm 7** (môn Statistics Linguistics and Applications), từ [iwangjian/Coding-Tutor](https://github.com/iwangjian/Coding-Tutor) (Apache-2.0).
+> Nhóm tái hiện TRAVER/DICT trên bộ task tổng hợp về NLP của nhóm. Phần thêm vào và đã sửa:
+> - [datagen/](datagen/): sinh task;
+> - [dataset/](dataset/): task chia train/test và 5 fold;
+> - [freerun/](freerun/): hội thoại, post-test và train verifier trên Colab/Kaggle;
+> - vài sửa nhỏ trong [traver/](traver/), liệt kê trong `freerun/README.md`.
+>
+> Quy tắc làm việc chung (cả cho Claude Code) nằm ở [.claude/CLAUDE.md](.claude/CLAUDE.md). README gốc của tác giả ở bên dưới.
+
 <h2 align="center"> Training Turn-by-Turn Verifiers for Dialogue Tutoring Agents: <br> The Curious Case of LLMs as Your Coding Tutors </h2>
 
 

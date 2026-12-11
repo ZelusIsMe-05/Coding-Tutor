@@ -1,0 +1,38 @@
+{
+  "task_id": "101",
+  "namespace": "pigeonhole.splits.stratified_holdout",
+  "type": "function",
+  "class_name": null,
+  "function_name": "stratified_holdout",
+  "completion_path": "pigeonhole/splits.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "pigeonhole.splits.MIN_EXAMPLES_PER_LABEL",
+      "pigeonhole.splits.holdout_size"
+    ],
+    "cross_file": [
+      "pigeonhole.labels.canonical_label",
+      "pigeonhole.errors.SparseLabelError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `stratified_holdout` that takes a sequence of `(text, label)` examples and an optional `test_fraction` (default 0.2) and returns a `(train, test)` tuple of lists.",
+    "2. Raise a `ValueError` unless `test_fraction` is strictly between 0 and 1.",
+    "3. Rebuild every example as `(text, canonical_label(label))` using `canonical_label` from `pigeonhole.labels`, which strips and lower-cases the label and turns inner spaces and hyphens into underscores.",
+    "4. Group the positions of the normalized examples by label in a dict, keeping each group's positions in input order.",
+    "5. For each group, raise `SparseLabelError(label, count)` from `pigeonhole.errors` when it has fewer than `MIN_EXAMPLES_PER_LABEL` (3) examples.",
+    "6. Otherwise compute the group's test size with `holdout_size(len(positions), test_fraction)`, which rounds half up and keeps at least one example on each side, and mark the last that many positions of the group as held out.",
+    "7. Walk the normalized examples in input order, sending held-out positions to the test list and the rest to the train list, and return `(train, test)`."
+  ],
+  "tests": [
+    "tests/test_holdout.py::test_labels_are_normalized_before_grouping",
+    "tests/test_holdout.py::test_half_example_shares_are_rounded_up",
+    "tests/test_holdout.py::test_every_label_keeps_one_example_on_each_side",
+    "tests/test_holdout.py::test_label_with_too_few_examples_raises_sparse_label_error",
+    "tests/test_holdout.py::test_fraction_outside_open_interval_is_rejected",
+    "tests/test_holdout.py::test_empty_input_gives_two_empty_lists"
+  ],
+  "naive_solution": "def stratified_holdout(examples, test_fraction=0.2):\n    if not 0 < test_fraction < 1:\n        raise ValueError(\"test_fraction must be between 0 and 1\")\n    normalized = [(text, label.strip().lower()) for text, label in examples]\n    groups = {}\n    for i, (_, label) in enumerate(normalized):\n        groups.setdefault(label, []).append(i)\n    test_idx = set()\n    for label, idxs in groups.items():\n        if len(idxs) < 2:\n            raise ValueError(f\"label {label!r} needs at least 2 examples to be split\")\n        n_test = max(1, min(len(idxs) - 1, round(len(idxs) * test_fraction)))\n        test_idx.update(idxs[-n_test:])\n    train = [ex for i, ex in enumerate(normalized) if i not in test_idx]\n    test = [ex for i, ex in enumerate(normalized) if i in test_idx]\n    return train, test\n",
+  "knowledge_notes": "Without the repository a student normalizes labels with strip().lower(), so 'Sci Fi', 'sci-fi' and 'sci_fi' stay separate groups and the output labels are wrong (test_labels_are_normalized_before_grouping needs canonical_label). They size the holdout with round(), whose banker's rounding gives 2 instead of 3 for 5 * 0.5 (test_half_example_shares_are_rounded_up needs holdout_size). They guess a minimum of 2 examples per label and raise ValueError, while the project requires MIN_EXAMPLES_PER_LABEL = 3 and raises SparseLabelError carrying the label and count (test_label_with_too_few_examples_raises_sparse_label_error)."
+}

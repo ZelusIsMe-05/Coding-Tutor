@@ -1,0 +1,41 @@
+{
+  "task_id": "120",
+  "namespace": "spanner.markup.LabeledSentence.bracketed",
+  "type": "method",
+  "class_name": "LabeledSentence",
+  "function_name": "bracketed",
+  "completion_path": "spanner/markup.py",
+  "dependencies": {
+    "intra_class": [
+      "spanner.markup.LabeledSentence._tokens",
+      "spanner.markup.LabeledSentence._tags"
+    ],
+    "intra_file": [
+      "spanner.markup.MARKUP_STYLES",
+      "spanner.markup.join_tokens"
+    ],
+    "cross_file": [
+      "spanner.scheme.validate_bio",
+      "spanner.scheme.split_tag"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `bracketed` on `LabeledSentence` that takes an optional `style` name (default \"square\") and returns the marked-up sentence as a string.",
+    "2. Fetch the `string.Template` for the style from the module dict `MARKUP_STYLES` (\"square\" is \"[$text|$label]\", \"xml\" is \"<$label>$text</$label>\"; an unknown name raises KeyError), then call `validate_bio(self._tags)` from `spanner.scheme`, which raises `TagSchemeError` with code \"E101\" for a malformed tag or \"E102\" for an I- tag that does not continue an entity of the same canonical label, together with the token index and a formatted message.",
+    "3. Walk over `zip(self._tokens, self._tags)` and split each tag with `split_tag(tag)`, which returns the prefix (\"B\", \"I\" or \"O\") and the canonical label, folding legacy names such as PERSON and GPE into PER and LOC.",
+    "4. Whenever the prefix is not \"I\" and an entity is open, close it by appending `template.substitute(text=join_tokens(entity_tokens), label=label)` to the output pieces; then append an \"O\" token to the pieces as it is, or add a \"B\"/\"I\" token to the open entity and remember its label.",
+    "5. After the loop, close the entity that is still open in the same way.",
+    "6. Return `join_tokens(pieces)`, which joins with single spaces but attaches closing punctuation and the clitics \"'s\" and \"n't\" to the token before them and \"(\", \"[\" and \"$\" to the token after them."
+  ],
+  "tests": [
+    "tests/test_bracketed.py::test_entities_are_wrapped_in_square_markup",
+    "tests/test_bracketed.py::test_legacy_labels_are_folded_and_clitics_attach",
+    "tests/test_bracketed.py::test_xml_style_detokenizes_inside_and_outside_entities",
+    "tests/test_bracketed.py::test_adjacent_beginnings_are_separate_entities",
+    "tests/test_bracketed.py::test_inside_tag_that_continues_nothing_reports_code_and_position",
+    "tests/test_bracketed.py::test_malformed_tag_reports_code_and_message",
+    "tests/test_bracketed.py::test_unknown_style_raises_key_error"
+  ],
+  "naive_solution": "def bracketed(self, style=\"square\"):\n    templates = {\"square\": \"[{label} {text}]\", \"xml\": \"<{label}>{text}</{label}>\"}\n    if style not in templates:\n        raise KeyError(style)\n    template = templates[style]\n    pieces, entity, label = [], [], None\n    for index, (token, tag) in enumerate(zip(self.tokens, self.tags)):\n        if tag == \"O\":\n            prefix, name = \"O\", None\n        elif len(tag) > 2 and tag[0] in \"BI\" and tag[1] == \"-\":\n            prefix, name = tag[0], tag[2:]\n        else:\n            raise ValueError(f\"malformed tag {tag!r} at position {index}\")\n        if prefix == \"I\" and (not entity or name != label):\n            raise ValueError(f\"{tag} at position {index} does not continue an entity\")\n        if prefix != \"I\" and entity:\n            pieces.append(template.format(label=label, text=\" \".join(entity)))\n            entity = []\n        if prefix == \"O\":\n            pieces.append(token)\n        else:\n            entity.append(token)\n            label = name\n    if entity:\n        pieces.append(template.format(label=label, text=\" \".join(entity)))\n    return \" \".join(pieces)\n",
+  "knowledge_notes": "The docstring mentions 'the project's BIO rules', 'the project's tagging-scheme error', 'canonical' labels, the style's template and the project's detokenization, but none of them can be guessed. Without the repository a student does not know the templates in `MARKUP_STYLES` ('[$text|$label]' and '<$label>$text</$label>'), that `split_tag` folds PERSON and GPE into PER and LOC (test_legacy_labels_are_folded_and_clitics_attach), that `join_tokens` glues '.', '%', ')' and \"'s\" to the left and '(' to the right (test_xml_style_detokenizes_inside_and_outside_entities), or that `validate_bio` raises `TagSchemeError` with codes E101/E102, the token index and an exact message such as 'E102 at token 2: I-PER does not continue an entity' (test_inside_tag_that_continues_nothing_reports_code_and_position, test_malformed_tag_reports_code_and_message). A plain ValueError, a '[PER Ada Lovelace]' format or space-joined tokens fail these tests, and guessed attributes such as `self.tokens` fail every rendering test."
+}

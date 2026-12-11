@@ -1,0 +1,40 @@
+{
+  "task_id": "075",
+  "namespace": "kindred.matching.reconcile",
+  "type": "function",
+  "class_name": null,
+  "function_name": "reconcile",
+  "completion_path": "kindred/matching.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "kindred.matching.dice_similarity",
+      "kindred.matching.AmbiguousMatch"
+    ],
+    "cross_file": [
+      "kindred.validation.require_fraction"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `reconcile` that takes an iterable of raw `names`, a sequence of `canonical` entries and an optional `cutoff` (default 0.75), and returns a dict that maps each name to a canonical entry or None.",
+    "2. Validate the cutoff first by calling `require_fraction(\"cutoff\", cutoff)` from `kindred.validation` and keep the float it returns; it raises `ParameterError` with code `E_TYPE` for non-numbers and booleans and code `E_RANGE` for values outside (0, 1], with a message that starts with the parameter name.",
+    "3. Remove repeated canonical entries while keeping their first-seen order, for example with `list(dict.fromkeys(canonical))`, and create an empty result dict.",
+    "4. For each name, build a dict that maps every canonical entry to `dice_similarity(name, entry)`, the Dice coefficient of the '#'-padded character bigrams of the two order-insensitive name keys.",
+    "5. Take the best score with `max(..., default=0.0)`; if it is strictly below the validated cutoff (which also covers an empty canonical list), map the name to None and continue with the next name.",
+    "6. Otherwise collect, in canonical order, every entry whose score equals the best score.",
+    "7. If more than one entry is tied, raise `AmbiguousMatch(name, tied_entries)`, the module's `KindredError` subclass with code `E_AMBIGUOUS` that stores the name and the tied entries as a tuple in `candidates`.",
+    "8. Otherwise map the name to the single best entry, and after the loop return the result dict."
+  ],
+  "tests": [
+    "tests/test_reconcile.py::test_names_resolve_to_closest_entry_ignoring_case_order_and_punctuation",
+    "tests/test_reconcile.py::test_score_equal_to_cutoff_is_accepted",
+    "tests/test_reconcile.py::test_single_letter_slip_on_short_name_falls_below_cutoff",
+    "tests/test_reconcile.py::test_tied_entries_raise_ambiguity_error_with_candidates",
+    "tests/test_reconcile.py::test_repeated_canonical_entries_count_once",
+    "tests/test_reconcile.py::test_out_of_range_cutoff_raises_parameter_error_with_range_code",
+    "tests/test_reconcile.py::test_non_numeric_cutoff_raises_parameter_error_with_type_code",
+    "tests/test_reconcile.py::test_no_canonical_entries_maps_every_name_to_none"
+  ],
+  "naive_solution": "def reconcile(names, canonical, cutoff=0.75):\n    import difflib\n    import re\n\n    if not 0 < cutoff <= 1:\n        raise ValueError(\"cutoff must be in (0, 1]\")\n\n    def key(text):\n        return \" \".join(sorted(re.findall(r\"[a-z0-9]+\", text.lower())))\n\n    entries = list(dict.fromkeys(canonical))\n    result = {}\n    for name in names:\n        scored = [(difflib.SequenceMatcher(None, key(name), key(e)).ratio(), e) for e in entries]\n        if not scored:\n            result[name] = None\n            continue\n        best = max(score for score, _ in scored)\n        if best < cutoff:\n            result[name] = None\n            continue\n        tied = [e for score, e in scored if score == best]\n        if len(tied) > 1:\n            raise ValueError(f\"ambiguous name {name!r}: {tied}\")\n        result[name] = tied[0]\n    return result\n",
+  "knowledge_notes": "Without the repository a student cannot know the similarity measure is a Dice coefficient over '#'-padded bigrams (`dice_similarity`), that ties must raise the module's `AmbiguousMatch` with a `candidates` tuple, or that cutoffs go through `require_fraction`, which raises `ParameterError` with the codes E_RANGE / E_TYPE and rejects booleans. A difflib, Levenshtein or Jaro-Winkler guess scores 'Grace Hoper' below 0.96 or 'Jon Ash' above 0.85 (test_score_equal_to_cutoff_is_accepted, test_single_letter_slip_on_short_name_falls_below_cutoff); raising ValueError fails test_tied_entries_raise_ambiguity_error_with_candidates and both cutoff tests, and `cutoff=True` slips through a plain range check."
+}

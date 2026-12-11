@@ -1,0 +1,38 @@
+{
+  "task_id": "059",
+  "namespace": "freshet.index.RecencyIndex.fresh_matches",
+  "type": "method",
+  "class_name": "RecencyIndex",
+  "function_name": "fresh_matches",
+  "completion_path": "freshet/index.py",
+  "dependencies": {
+    "intra_class": [
+      "freshet.index.RecencyIndex._dated_postings"
+    ],
+    "intra_file": [
+      "freshet.index.ClockSkewError"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `fresh_matches` on `RecencyIndex` that takes a `term`, the caller's `now` and an optional `window` (default `timedelta(days=7)`) and returns a list of document ids.",
+    "2. Raise a `ValueError` if `window` is less than or equal to `timedelta(0)`.",
+    "3. Compute the oldest accepted publication time as `now - window`.",
+    "4. Get the candidate documents with `self._dated_postings(term)`, which folds the term like indexed text (case and accents removed, so 'CAFÉ' finds 'café') and returns `(doc_id, published)` pairs for every document containing it.",
+    "5. For each pair, if `published` is later than `now`, raise `ClockSkewError` (a `RuntimeError` subclass defined in the same module); this is the only situation that raises it.",
+    "6. Otherwise keep the pair if `published >= oldest`, storing the age `now - published` together with the id.",
+    "7. Sort the kept `(age, doc_id)` tuples, which puts the newest documents first and breaks equal publication times by id.",
+    "8. Return the ids from the sorted tuples."
+  ],
+  "tests": [
+    "tests/test_fresh_matches.py::test_matches_are_newest_first_with_ties_by_id",
+    "tests/test_fresh_matches.py::test_query_term_is_folded_like_indexed_text",
+    "tests/test_fresh_matches.py::test_window_start_is_inclusive",
+    "tests/test_fresh_matches.py::test_matching_document_dated_after_now_raises_clock_skew",
+    "tests/test_fresh_matches.py::test_future_documents_without_the_term_are_not_checked",
+    "tests/test_fresh_matches.py::test_non_positive_window_raises_value_error",
+    "tests/test_fresh_matches.py::test_unknown_term_gives_empty_list"
+  ],
+  "naive_solution": "def fresh_matches(self, term, now, window=timedelta(days=7)):\n    if window <= timedelta(0):\n        raise ValueError(\"window must be positive\")\n    oldest = now - window\n    hits = []\n    for doc_id in self.postings.get(term.lower(), ()):\n        published = self.published[doc_id]\n        if published > now:\n            raise RuntimeError(f\"document {doc_id} is dated after {now}\")\n        if published >= oldest:\n            hits.append((now - published, doc_id))\n    hits.sort()\n    return [doc_id for _, doc_id in hits]\n",
+  "knowledge_notes": "Without the repository a student does not know that the postings live behind `self._dated_postings`, which folds the term (case and accents) and pairs each document id with its publication time, nor that the clock-skew situation must raise the project's `ClockSkewError` instead of a built-in exception. Guessing `self.postings`/`self.published` and `str.lower` breaks every lookup test (test_matches_are_newest_first_with_ties_by_id, test_query_term_is_folded_like_indexed_text with 'CAFÉ', test_window_start_is_inclusive, ...), and raising RuntimeError or ValueError fails test_matching_document_dated_after_now_raises_clock_skew. The exception is declared as one extra intra_file dependency because the trap requires the target to raise a project-defined exception."
+}

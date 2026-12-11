@@ -1,0 +1,35 @@
+{
+  "task_id": "111",
+  "namespace": "holdback.corpus.LabeledCorpus.withhold",
+  "type": "method",
+  "class_name": "LabeledCorpus",
+  "function_name": "withhold",
+  "completion_path": "holdback/corpus.py",
+  "dependencies": {
+    "intra_class": [
+      "holdback.corpus.LabeledCorpus._examples"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "holdback.splitting.split_key"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a generator method named `withhold` on `LabeledCorpus` (it is decorated with `contextmanager`, so it becomes a context manager) that takes a `count` and yields the list of withheld examples.",
+    "2. Collect the candidates, the `Example` objects in `self._examples` whose `held_out` flag is False, and raise a `ValueError` if `count` is negative or larger than the number of candidates.",
+    "3. Sort the candidates by `split_key(example.text)` from `holdback.splitting`, the SHA-1 hex digest of the case-folded, whitespace-collapsed text, keep the first `count` of them, and set `held_out = True` on each kept example.",
+    "4. Yield the list of chosen examples inside a `try` block.",
+    "5. In the matching `finally` block, set `held_out` back to False on exactly the chosen examples, so they rejoin training even when the `with` block raised, while examples withheld by an enclosing block stay withheld."
+  ],
+  "tests": [
+    "tests/test_withhold.py::test_withheld_examples_follow_the_stable_split_order",
+    "tests/test_withhold.py::test_withheld_examples_leave_the_training_view_inside_the_block",
+    "tests/test_withhold.py::test_examples_return_to_training_after_the_block",
+    "tests/test_withhold.py::test_examples_return_even_when_the_block_raises",
+    "tests/test_withhold.py::test_choice_ignores_insertion_order_case_and_spacing",
+    "tests/test_withhold.py::test_nested_block_withholds_only_remaining_training_examples",
+    "tests/test_withhold.py::test_count_outside_the_training_size_is_rejected"
+  ],
+  "naive_solution": "def withhold(self, count):\n    import hashlib\n\n    training = list(self.examples)\n    if count < 0 or count > len(training):\n        raise ValueError(f\"cannot withhold {count} of {len(training)} examples\")\n    ranked = sorted(training, key=lambda ex: hashlib.md5(ex.text.encode(\"utf-8\")).hexdigest())\n    chosen = ranked[:count]\n    self.examples = [ex for ex in training if ex not in chosen]\n    try:\n        yield chosen\n    finally:\n        self.examples = training\n",
+  "knowledge_notes": "The docstring only says the choice follows 'the project's stable split order'. Without the repository a student cannot know that the order is `split_key` (SHA-1 of the case-folded, whitespace-collapsed text), that the examples live in `self._examples`, or that being withheld is the `held_out` flag of each `Example`, which the training view filters on. A guessed attribute such as `self.examples` fails every test that enters the block. A guessed order (insertion order, last-n, MD5 or SHA-1 of the raw text) fails test_withheld_examples_follow_the_stable_split_order and test_choice_ignores_insertion_order_case_and_spacing. Choosing among all examples instead of only those not yet `held_out` picks the outer block's examples again in test_nested_block_withholds_only_remaining_training_examples."
+}

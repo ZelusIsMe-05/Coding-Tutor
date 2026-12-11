@@ -1,0 +1,37 @@
+{
+  "task_id": "033",
+  "namespace": "namesake.variants.variant_groups",
+  "type": "function",
+  "class_name": null,
+  "function_name": "variant_groups",
+  "completion_path": "namesake/variants.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "namesake.variants.spelling_preference"
+    ],
+    "cross_file": [
+      "namesake.phonetic.sound_key"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `variant_groups` that takes an iterable of `names` and an optional `min_size` (default 2) and returns a list of groups, each group being a list of spellings.",
+    "2. Raise a `ValueError` if `min_size` is smaller than 1.",
+    "3. Create a plain dict that maps a phonetic key to the list of distinct spellings seen with that key; the dict remembers the order in which each key first appeared.",
+    "4. For each name, strip surrounding whitespace and compute its key with `sound_key` from `namesake.phonetic`, which folds accents and applies the regex spelling rules (KN- to N, WR- to R, PH to F, CH to K, ...), drops vowels and H, W, Y after the first letter and collapses repeated letters; skip the name when the key is empty.",
+    "5. Append the stripped spelling to the list of its key unless that exact spelling is already in the list.",
+    "6. Keep only the lists that hold at least `min_size` spellings and sort each of them with `key=spelling_preference`, which orders by the number of characters that are not plain ASCII letters, then by length, then alphabetically ignoring case.",
+    "7. Return the sorted groups as a list, in the insertion order of the dict."
+  ],
+  "tests": [
+    "tests/test_variant_groups.py::test_spellings_that_sound_alike_form_one_group",
+    "tests/test_variant_groups.py::test_silent_initial_letters_follow_the_surname_rules",
+    "tests/test_variant_groups.py::test_plain_spelling_is_preferred_over_accented_one",
+    "tests/test_variant_groups.py::test_punctuation_counts_against_a_spelling",
+    "tests/test_variant_groups.py::test_repeats_blanks_and_singletons_are_dropped",
+    "tests/test_variant_groups.py::test_min_size_one_keeps_every_sound_in_first_seen_order",
+    "tests/test_variant_groups.py::test_min_size_below_one_is_rejected"
+  ],
+  "naive_solution": "def variant_groups(names, min_size=2):\n    if min_size < 1:\n        raise ValueError(\"min_size must be at least 1\")\n\n    codes = {}\n    for letters, digit in ((\"BFPV\", \"1\"), (\"CGJKQSXZ\", \"2\"), (\"DT\", \"3\"),\n                           (\"L\", \"4\"), (\"MN\", \"5\"), (\"R\", \"6\")):\n        for ch in letters:\n            codes[ch] = digit\n\n    def soundex(name):\n        letters = [ch for ch in name.upper() if ch.isalpha()]\n        if not letters:\n            return \"\"\n        key = letters[0]\n        previous = codes.get(letters[0], \"\")\n        for ch in letters[1:]:\n            code = codes.get(ch, \"\")\n            if code and code != previous:\n                key += code\n            if ch not in \"HW\":\n                previous = code\n        return (key + \"000\")[:4]\n\n    groups = {}\n    for raw in names:\n        name = raw.strip()\n        key = soundex(name)\n        if not key:\n            continue\n        bucket = groups.setdefault(key, [])\n        if name not in bucket:\n            bucket.append(name)\n    return [sorted(bucket, key=str.casefold) for bucket in groups.values() if len(bucket) >= min_size]\n",
+  "knowledge_notes": "Without the repository a student reaches for classic Soundex, which keeps the first letter (so 'Christoph'/'Kristof' and 'Knight'/'Night' land in different groups) and has no KN-/WR-/PH/CH rules; only the project's `sound_key` groups them, caught by test_spellings_that_sound_alike_form_one_group and test_silent_initial_letters_follow_the_surname_rules. The display order inside a group comes from `spelling_preference` (fewest non-ASCII-letter characters, then shortest, then case-insensitive A-Z), not from plain alphabetical order: test_plain_spelling_is_preferred_over_accented_one ('Müller' last, 'Muller' before 'Mueller') and test_punctuation_counts_against_a_spelling (\"O'Neill\" last) catch a student who sorts alphabetically."
+}

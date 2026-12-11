@@ -1,0 +1,43 @@
+{
+  "task_id": "086",
+  "namespace": "markovia.evaluate.heldout_perplexity",
+  "type": "function",
+  "class_name": null,
+  "function_name": "heldout_perplexity",
+  "completion_path": "markovia/evaluate.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "markovia.evaluate.EmptyHeldout"
+    ],
+    "cross_file": [
+      "markovia.smoothing.smoother_for",
+      "markovia.text.pad_tokens",
+      "markovia.errors.ZeroProbability",
+      "markovia.counts.NgramCounts.order"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `heldout_perplexity` that takes `counts` (an `NgramCounts`), an iterable of tokenized `sentences` and an optional `smoothing` name (default \"laplace\") and returns a float.",
+    "2. Resolve the smoothing method with `smoother_for(smoothing)` from `markovia.smoothing`; it ignores case, accepts '_' or ' ' for '-', knows aliases such as \"add-one\", \"unsmoothed\" or \"add-half\", raises `UnknownSmoother` for unknown names, and returns an estimator function called as `estimator(counts, context, word)`.",
+    "3. Read the n-gram order from `counts.order` and start a running sum of log2 probabilities and a counter of predicted tokens at zero.",
+    "4. For each sentence, build the token list with `pad_tokens(sentence, order)` from `markovia.text`, which adds order - 1 `<bos>` markers in front and one `<eos>` marker at the end, exactly as the training counts were built.",
+    "5. For every position `i` from `order - 1` to the end of the padded list, take the context `tuple(tokens[i - order + 1:i])` and the predicted token `tokens[i]`.",
+    "6. Get the probability with `estimator(counts, context, tokens[i])`.",
+    "7. If the probability is zero or less, raise `ZeroProbability(context + (tokens[i],))` from `markovia.errors`; otherwise add `math.log2(prob)` to the sum and count the prediction.",
+    "8. After all sentences, raise this module's `EmptyHeldout` error if no token was predicted.",
+    "9. Return `2.0 ** (-log_sum / predicted)`, the perplexity pooled over every predicted token."
+  ],
+  "tests": [
+    "tests/test_heldout_perplexity.py::test_laplace_is_the_default_smoothing",
+    "tests/test_heldout_perplexity.py::test_registered_aliases_and_spellings_are_accepted",
+    "tests/test_heldout_perplexity.py::test_lidstone_uses_the_registered_estimator",
+    "tests/test_heldout_perplexity.py::test_order_of_the_counts_drives_padding_and_contexts",
+    "tests/test_heldout_perplexity.py::test_perplexity_is_pooled_over_all_predicted_tokens",
+    "tests/test_heldout_perplexity.py::test_zero_probability_reports_the_ngram",
+    "tests/test_heldout_perplexity.py::test_unknown_smoothing_name_raises_registry_error",
+    "tests/test_heldout_perplexity.py::test_empty_heldout_set_is_rejected"
+  ],
+  "naive_solution": "def heldout_perplexity(counts, sentences, smoothing=\"laplace\"):\n    import math\n\n    method = smoothing.lower()\n    if method not in (\"laplace\", \"add-one\", \"mle\"):\n        raise ValueError(f\"unknown smoothing method {smoothing!r}\")\n    n = counts.order\n    vocab = {ngram[-1] for ngram in counts.ngrams}\n    log_sum = 0.0\n    predicted = 0\n    for sentence in sentences:\n        tokens = [\"<s>\"] * (n - 1) + list(sentence) + [\"</s>\"]\n        for i in range(n - 1, len(tokens)):\n            context = tuple(tokens[i - n + 1:i])\n            ngram = context + (tokens[i],)\n            c_ngram = counts.ngrams.get(ngram, 0)\n            c_context = sum(c for g, c in counts.ngrams.items() if g[:-1] == context)\n            if method == \"mle\":\n                prob = c_ngram / c_context if c_context else 0.0\n            else:\n                prob = (c_ngram + 1) / (c_context + len(vocab))\n            if prob == 0:\n                raise ValueError(f\"zero probability for {ngram}\")\n            log_sum += math.log2(prob)\n            predicted += 1\n    if predicted == 0:\n        raise ValueError(\"empty held-out set\")\n    return 2 ** (-log_sum / predicted)\n",
+  "knowledge_notes": "Smoothing methods are not hard-coded: they are resolved by name through the registry helper `smoother_for`, which normalizes spelling ('Add_One'), knows aliases ('unsmoothed', 'add-half') and the Lidstone k = 0.5 estimator, and raises `UnknownSmoother`; a student who writes an if/else over a few names fails test_registered_aliases_and_spellings_are_accepted, test_lidstone_uses_the_registered_estimator and test_unknown_smoothing_name_raises_registry_error. Padding must use `pad_tokens` with the counts' `order` (markers '<bos>'/'<eos>', order - 1 start markers), otherwise the predicted contexts do not match the training counts (test_laplace_is_the_default_smoothing, test_order_of_the_counts_drives_padding_and_contexts). Errors are the project's custom exceptions: `ZeroProbability` carrying the n-gram tuple (test_zero_probability_reports_the_ngram) and the module's `EmptyHeldout` (test_empty_heldout_set_is_rejected), not ValueError."
+}

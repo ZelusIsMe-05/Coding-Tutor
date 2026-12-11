@@ -1,0 +1,39 @@
+{
+  "task_id": "126",
+  "namespace": "tallyho.tally.SpanTally.from_sentence",
+  "type": "method",
+  "class_name": "SpanTally",
+  "function_name": "from_sentence",
+  "completion_path": "tallyho/tally.py",
+  "dependencies": {
+    "intra_class": [
+      "tallyho.tally.SpanTally.UNSCORED_LABELS"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "tallyho.normalize.canonical_mention"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a classmethod named `from_sentence` on `SpanTally` that takes the `gold` and `predicted` lists of `(label, text)` mentions of one sentence and returns a `SpanTally`.",
+    "2. Inside it, write a small local helper that turns an iterable of mentions into a `collections.Counter` of comparison keys.",
+    "3. In the helper, upper-case each label and skip the mention when the label is in the class constant `cls.UNSCORED_LABELS` (the labels `MISC` and `O`, which are never scored).",
+    "4. Canonicalize the mention text with `canonical_mention` from `tallyho.normalize`, which applies NFKC, case-folds, drops periods, turns hyphens into spaces, collapses whitespace, removes a leading 'the'/'a'/'an' and strips a trailing possessive 's.",
+    "5. Skip the mention if its canonical text is empty; otherwise add one to the counter for the key `(label, canonical_text)`.",
+    "6. Build the gold counter and the predicted counter with the helper.",
+    "7. Compute the true positives as the total of the multiset intersection `gold_keys & predicted_keys`.",
+    "8. Compute the false positives as the total number of predicted keys minus the true positives.",
+    "9. Compute the false negatives as the total number of gold keys minus the true positives.",
+    "10. Return `cls(tp=tp, fp=fp, fn=fn)`."
+  ],
+  "tests": [
+    "tests/test_from_sentence.py::test_matching_label_and_text_is_a_true_positive",
+    "tests/test_from_sentence.py::test_mentions_are_compared_in_canonical_form",
+    "tests/test_from_sentence.py::test_unscored_labels_are_ignored_on_both_sides",
+    "tests/test_from_sentence.py::test_repeated_mentions_must_be_matched_repeatedly",
+    "tests/test_from_sentence.py::test_mentions_that_canonicalize_to_nothing_are_dropped",
+    "tests/test_from_sentence.py::test_empty_sentence_tallies_add_up_to_corpus_counts"
+  ],
+  "naive_solution": "def from_sentence(cls, gold, predicted):\n    def keyed(mentions):\n        keys = Counter()\n        for label, text in mentions:\n            label = label.upper()\n            text = \" \".join(text.lower().split())\n            if label == \"O\" or not text:\n                continue\n            keys[(label, text)] += 1\n        return keys\n\n    gold_counts = keyed(gold)\n    predicted_counts = keyed(predicted)\n    matched = sum((gold_counts & predicted_counts).values())\n    return cls(matched, sum(predicted_counts.values()) - matched, sum(gold_counts.values()) - matched)\n",
+  "knowledge_notes": "The docstring only speaks of 'the project's canonical mention form' and of labels 'the tally class leaves out of scoring'. Without the repository a student lower-cases and collapses whitespace, but `canonical_mention` also drops periods, treats hyphens as spaces, removes a leading article and a trailing possessive 's, so 'the U.S.'/'US', 'Coca-Cola'/'coca  cola', 'barack obama's', 'N.A.S.A.' and 'ada.' no longer match and 'The' or ' - ' are not dropped (test_mentions_are_compared_in_canonical_form, test_mentions_that_canonicalize_to_nothing_are_dropped, test_empty_sentence_tallies_add_up_to_corpus_counts). The excluded labels live in the class constant `SpanTally.UNSCORED_LABELS`, which contains MISC as well as O; a student who only skips the outside tag 'O' counts the MISC mentions as errors (test_unscored_labels_are_ignored_on_both_sides)."
+}

@@ -1,0 +1,10 @@
+Post-test Evaluation for output/student_posttest/tree_instruct/gpt-4o ...
+Low Recall: 62.565% ± 2.774%	Low TOR-Recall: 154.779%
+Med Recall: 63.417% ± 4.325%	Med TOR-Recall: 21.842%
+High Recall: 67.048% ± 4.533%	High TOR-Recall: 9.650%
+Avg Recall: 64.343% ± 2.805%	Avg TOR-Recall: 40.128%
+
+Low Pass: 38.664% ± 4.295%	Low TOR-Pass: 211.472%
+Med Pass: 37.646% ± 3.535%	Med TOR-Pass: 100.344%
+High Pass: 43.157% ± 5.638%	High TOR-Pass: 33.558%
+Avg Pass: 39.822% ± 1.501%	Avg TOR-Pass: 88.086%

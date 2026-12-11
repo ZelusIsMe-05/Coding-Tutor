@@ -1,0 +1,36 @@
+{
+  "task_id": "134",
+  "namespace": "rubricate.scores.standings",
+  "type": "function",
+  "class_name": null,
+  "function_name": "standings",
+  "completion_path": "rubricate/scores.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "rubricate.scores.score_type"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a function named `standings` that takes a `metric` name, a mapping `results` from system name to raw metric value and an optional `top` (default None), and returns a list of `(rank, system, value)` tuples.",
+    "2. Resolve the metric's score class with `score_type(metric)`; it ignores case, reads '-' and ' ' as '_', follows aliases such as `word_error_rate` -> `wer` or `entity_f1` -> `span_f1`, and raises `UnknownMetric` for unknown names, which must propagate.",
+    "3. Raise `ValueError` when `top` is given and is smaller than 1.",
+    "4. Sort the `(system, value)` items of `results` alphabetically by system name.",
+    "5. Sort them again best first with a stable sort keyed on the wrapped score (`key=lambda item: score_cls(item[1])`, `reverse=True`); the score class overloads `<` so that it means 'worse than' for both higher- and lower-is-better metrics and compares values rounded to the metric's reported precision, so tied systems keep their alphabetical order.",
+    "6. Walk the sorted items with a 1-based position and give each system its position as rank, except when its wrapped score `==` the previous system's wrapped score, in which case it reuses the previous rank.",
+    "7. Collect `(rank, system, value)` tuples that keep the original, unrounded raw value.",
+    "8. If `top` is not None, keep only the tuples whose rank is at most `top` (so ties at the cut-off all survive) and return the list."
+  ],
+  "tests": [
+    "tests/test_standings.py::test_higher_scores_rank_first",
+    "tests/test_standings.py::test_alias_resolves_to_lower_is_better_metric",
+    "tests/test_standings.py::test_scores_equal_at_reported_precision_share_a_rank",
+    "tests/test_standings.py::test_error_rate_ties_keep_raw_values_and_alphabetical_order",
+    "tests/test_standings.py::test_top_keeps_every_system_tied_at_the_cutoff",
+    "tests/test_standings.py::test_unknown_metric_raises_registry_error",
+    "tests/test_standings.py::test_top_below_one_is_rejected_and_empty_results_give_no_rows"
+  ],
+  "naive_solution": "def standings(metric, results, top=None):\n    if top is not None and top < 1:\n        raise ValueError(\"top must be at least 1\")\n    lower_is_better = metric.strip().lower() in {\"wer\", \"cer\", \"ter\"}\n    if lower_is_better:\n        ordered = sorted(results.items(), key=lambda item: (item[1], item[0]))\n    else:\n        ordered = sorted(results.items(), key=lambda item: (-item[1], item[0]))\n    rows = []\n    for position, (system, value) in enumerate(ordered, start=1):\n        if rows and value == rows[-1][2]:\n            rank = rows[-1][0]\n        else:\n            rank = position\n        rows.append((rank, system, value))\n    if top is not None:\n        rows = [row for row in rows if row[0] <= top]\n    return rows\n",
+  "knowledge_notes": "The only dependency is the registry helper `score_type`, but it carries most of the project knowledge: the accepted aliases and spellings ('Word-Error-Rate', 'entity_f1'), the `UnknownMetric` error for unregistered names, and the score classes whose overloaded `<`/`==` are direction-aware and compare at each metric's reported precision (one decimal for BLEU, three for error rates and F1). A student who guesses a hard-coded set of lower-is-better names and compares raw floats ranks 'Word-Error-Rate' backwards (test_alias_resolves_to_lower_is_better_metric), splits ties such as 27.43 vs 27.38 BLEU or 0.0838 vs 0.0841 CER (test_scores_equal_at_reported_precision_share_a_rank, test_error_rate_ties_keep_raw_values_and_alphabetical_order), drops a system tied at the top cut-off (test_top_keeps_every_system_tied_at_the_cutoff) and never raises `UnknownMetric` (test_unknown_metric_raises_registry_error)."
+}

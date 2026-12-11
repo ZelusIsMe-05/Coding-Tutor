@@ -1,0 +1,34 @@
+{
+  "task_id": "020",
+  "namespace": "trigrove.generate.fill_blanks",
+  "type": "function",
+  "class_name": null,
+  "function_name": "fill_blanks",
+  "completion_path": "trigrove/generate.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "trigrove.cleaning.clean_tokens",
+      "trigrove.model.NgramModel.best_next"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `fill_blanks` that takes a fitted `model` and a cloze `text` and returns the text with every `string.Template` placeholder replaced by a predicted word.",
+    "2. Wrap the text in a `string.Template`, start an empty dict of filled names, and walk the placeholders from left to right with `template.pattern.finditer(text)`, taking the name from the `named` or `braced` group and skipping `$$` escapes (no name) and names that are already filled.",
+    "3. Take the text before the placeholder (`text[:match.start()]`), put in the words filled so far with `Template(...).safe_substitute(filled)` (this also turns `$$` into `$`), and turn it into a token history with `clean_tokens` from `trigrove.cleaning`, which lower-cases, replaces numbers with `<num>`, splits a possessive `'s` into its own token and drops other punctuation.",
+    "4. Ask `model.best_next(history)` for the word; it pads the history with `<s>` markers, uses the longest context it has seen, breaks ties alphabetically and returns None when even the last token is unknown.",
+    "5. If the prediction is None, raise `KeyError(name)`; otherwise store the word in the dict under the placeholder's name.",
+    "6. After the loop, return `template.substitute(filled)` so that every occurrence of each name receives its word and `$$` becomes `$`."
+  ],
+  "tests": [
+    "tests/test_fill_blanks.py::test_numbers_before_a_blank_are_read_like_the_training_text",
+    "tests/test_fill_blanks.py::test_possessive_before_a_blank_is_a_token_of_its_own",
+    "tests/test_fill_blanks.py::test_blanks_fill_left_to_right_and_repeated_names_are_reused",
+    "tests/test_fill_blanks.py::test_escaped_dollars_stay_literal_and_money_counts_as_a_number",
+    "tests/test_fill_blanks.py::test_text_without_blanks_only_unescapes_dollars",
+    "tests/test_fill_blanks.py::test_unpredictable_blank_raises_key_error_with_its_name"
+  ],
+  "naive_solution": "def fill_blanks(model, text):\n    import re\n    from string import Template\n\n    template = Template(text)\n    filled = {}\n    for match in template.pattern.finditer(text):\n        name = match.group(\"named\") or match.group(\"braced\")\n        if name is None or name in filled:\n            continue\n        before = Template(text[:match.start()]).safe_substitute(filled)\n        history = re.findall(r\"[a-z0-9']+\", before.lower())\n        word = model.predict(history)\n        if word is None:\n            raise KeyError(name)\n        filled[name] = word\n    return template.substitute(filled)\n",
+  "knowledge_notes": "The docstring explains the Template mechanics, but the history has to be read 'the same way the training text was read', and that depends on the project's cleaner `clean_tokens`. It replaces every number with `<num>` and splits a possessive 's into its own token. With a `lower().split()` or `[a-z0-9']+` tokenizer, '1987' stays a raw number, so the model backs off from ('<num>', 'the') to ('the',) and predicts 'cat' instead of 'dog' (test_numbers_before_a_blank_are_read_like_the_training_text, test_escaped_dollars_stay_literal_and_money_counts_as_a_number). \"cat's\" stays one unknown token, so no prediction is found and KeyError is raised instead of returning 'toy' (test_possessive_before_a_blank_is_a_token_of_its_own). The prediction itself comes from the model's `best_next` (padding with <s>, longest-context backoff, alphabetical ties, None for unknown contexts). The naive solution guesses `model.predict`, which does not exist. test_blanks_fill_left_to_right_and_repeated_names_are_reused checks the sentence-start prediction and that later blanks see the words filled before them."
+}

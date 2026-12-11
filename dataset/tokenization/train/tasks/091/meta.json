@@ -1,0 +1,41 @@
+{
+  "task_id": "091",
+  "namespace": "cleaver.words.cleave",
+  "type": "function",
+  "class_name": null,
+  "function_name": "cleave",
+  "completion_path": "cleaver/words.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "cleaver.words.peel_punctuation",
+      "cleaver.words._URL_RE"
+    ],
+    "cross_file": [
+      "cleaver.special.SPECIAL_CASES",
+      "cleaver.errors.TokenLimitError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `cleave` that takes the raw `text` and an optional `max_tokens` (default None) and returns a list of `(surface, norm)` tuples.",
+    "2. Walk over the whitespace-separated chunks together with their start offsets, for example with `re.finditer(r\"\\S+\", text)`, and build each chunk's pairs in a small list before adding them to the result.",
+    "3. Split each chunk with `peel_punctuation`, which returns `(leading, core, trailing)`: opening and closing marks are peeled one character at a time, but a trailing run of periods stays a single `...` piece. Every leading mark becomes a pair whose norm is the mark itself.",
+    "4. If the core matches `_URL_RE` (any `scheme://` prefix or a bare `www.` address, case-insensitive), add it as one pair whose norm is the core unchanged.",
+    "5. Otherwise, if `core.lower()` is a key of `SPECIAL_CASES` from `cleaver.special`, walk its list of piece dicts: take the next `len(piece[\"orth\"])` characters of the core as the surface (so the original casing survives) and `piece.get(\"norm\", piece[\"orth\"])` as the norm.",
+    "6. Otherwise, if the core is not empty, add `(core, core.lower())`; then add every trailing mark as a pair whose norm is the mark itself.",
+    "7. If `max_tokens` is not None and the pairs collected so far plus this chunk's pairs exceed it, raise `TokenLimitError(max_tokens, offset)` from `cleaver.errors`, where `offset` is the chunk's start offset; otherwise extend the result with the chunk's pairs.",
+    "8. Return the list of pairs after the last chunk."
+  ],
+  "tests": [
+    "tests/test_cleave.py::test_plain_words_get_lowercased_norms",
+    "tests/test_cleave.py::test_contractions_split_into_registered_pieces",
+    "tests/test_cleave.py::test_special_pieces_keep_the_original_casing",
+    "tests/test_cleave.py::test_urls_stay_whole_and_keep_their_case",
+    "tests/test_cleave.py::test_ellipsis_stays_one_token_and_quotes_are_peeled",
+    "tests/test_cleave.py::test_token_limit_raises_project_error_with_offset",
+    "tests/test_cleave.py::test_limit_counts_every_piece_of_a_chunk",
+    "tests/test_cleave.py::test_blank_text_gives_no_pairs"
+  ],
+  "naive_solution": "def cleave(text, max_tokens=None):\n    pairs = []\n    for match in re.finditer(r\"\\S+\", text):\n        chunk = match.group()\n        start, end = 0, len(chunk)\n        leading, trailing = [], []\n        while start < end and chunk[start] in \"([{'\\\"\":\n            leading.append(chunk[start])\n            start += 1\n        while end > start and chunk[end - 1] in \")]}'\\\".,;:!?\":\n            trailing.insert(0, chunk[end - 1])\n            end -= 1\n        core = chunk[start:end]\n        pieces = [(mark, mark) for mark in leading]\n        if re.match(r\"https?://\", core, re.IGNORECASE):\n            pieces.append((core, core))\n        elif core.lower().endswith(\"n't\") and len(core) > 3:\n            pieces.append((core[:-3], core[:-3].lower()))\n            pieces.append((core[-3:], \"not\"))\n        elif \"'\" in core:\n            head, _, tail = core.partition(\"'\")\n            pieces.append((head, head.lower()))\n            pieces.append((\"'\" + tail, (\"'\" + tail).lower()))\n        elif core:\n            pieces.append((core, core.lower()))\n        pieces.extend((mark, mark) for mark in trailing)\n        if max_tokens is not None and len(pairs) + len(pieces) > max_tokens:\n            raise ValueError(f\"text has more than {max_tokens} tokens\")\n        pairs.extend(pieces)\n    return pairs\n",
+  "knowledge_notes": "Without the repository a student cannot know that contractions are split by the `SPECIAL_CASES` table, whose entries are lists of dicts keyed 'orth' and optionally 'norm' (so \"can't\" gives ('ca', 'can'), (\"n't\", 'not') and 'GONNA' gives ('GON', 'going'), ('NA', 'to')); test_contractions_split_into_registered_pieces and test_special_pieces_keep_the_original_casing catch a generic clitic splitter. `peel_punctuation` keeps a trailing run of periods as one '...' token, which test_ellipsis_stays_one_token_and_quotes_are_peeled checks. `_URL_RE` accepts any scheme and bare 'www.' addresses, unlike the usual http(s) guess (test_urls_stay_whole_and_keep_their_case). The budget error is the custom `TokenLimitError(limit, offset)` carrying the chunk's start offset, not a ValueError (test_token_limit_raises_project_error_with_offset, test_limit_counts_every_piece_of_a_chunk)."
+}

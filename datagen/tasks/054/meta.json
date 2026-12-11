@@ -1,0 +1,40 @@
+{
+  "task_id": "054",
+  "namespace": "stratum.align.anchor_spans",
+  "type": "function",
+  "class_name": null,
+  "function_name": "anchor_spans",
+  "completion_path": "stratum/align.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "stratum.align.snap_to_edge",
+      "stratum.align.TokenSpan"
+    ],
+    "cross_file": [
+      "stratum.tagsets.get_tagset",
+      "stratum.tagsets.TagSet.resolve",
+      "stratum.errors.MisalignedSpan"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `anchor_spans` that takes `token_offsets`, `annotations` and a tag-set name `scheme`, and returns a list of `TokenSpan` objects.",
+    "2. Look up the tag set once with `get_tagset(scheme)` from `stratum.tagsets`, the registry lookup that ignores case and surrounding spaces and raises `UnknownTagSet` for names that are not registered.",
+    "3. Build the list `starts` of token start offsets and the list `ends` of token end offsets from the `(start, end)` pairs in `token_offsets`.",
+    "4. For each `(begin, end, code)` annotation, compute `first = snap_to_edge(starts, begin)` and `last = snap_to_edge(ends, end)`; `snap_to_edge` bisects the sorted edges and returns the index of the closest edge at most `SNAP_TOLERANCE` (one character) away, or None.",
+    "5. If `first` or `last` is None, or `last < first`, raise `MisalignedSpan(begin, end)` from `stratum.errors`; otherwise append `TokenSpan(first, last + 1, tagset.resolve(code))`, where `TagSet.resolve` maps a case-insensitive code or legacy alias such as 'GPE' to its canonical `Tag` and raises `UnknownLabel` for anything else.",
+    "6. Sort the spans by `(start, stop)` and return the list."
+  ],
+  "tests": [
+    "tests/test_anchor_spans.py::test_exact_spans_map_to_token_ranges",
+    "tests/test_anchor_spans.py::test_aliases_and_case_resolve_through_the_named_tag_set",
+    "tests/test_anchor_spans.py::test_boundaries_one_character_off_are_snapped",
+    "tests/test_anchor_spans.py::test_unsnappable_or_empty_spans_raise_misaligned_span",
+    "tests/test_anchor_spans.py::test_unknown_label_raises_the_registry_error",
+    "tests/test_anchor_spans.py::test_unknown_tag_set_raises_the_registry_error",
+    "tests/test_anchor_spans.py::test_results_are_ordered_by_start_then_stop",
+    "tests/test_anchor_spans.py::test_codes_resolve_in_another_registered_tag_set"
+  ],
+  "naive_solution": "def anchor_spans(token_offsets, annotations, scheme):\n    tagset = TAG_SETS[scheme.strip().lower()]\n    starts = [start for start, _ in token_offsets]\n    ends = [end for _, end in token_offsets]\n    tolerance = 2\n\n    def nearest(edges, offset):\n        best = None\n        for i, edge in enumerate(edges):\n            gap = abs(edge - offset)\n            if gap <= tolerance and (best is None or gap < abs(edges[best] - offset)):\n                best = i\n        return best\n\n    spans = []\n    for begin, end, code in annotations:\n        first = nearest(starts, begin)\n        last = nearest(ends, end)\n        if first is None or last is None or last < first:\n            raise ValueError(f\"span {begin}-{end} does not line up with token boundaries\")\n        spans.append(TokenSpan(first, last + 1, tagset[code.strip().upper()]))\n    spans.sort(key=lambda span: (span.start, span.stop))\n    return spans\n",
+  "knowledge_notes": "Without the repository a student has to guess how a tag-set name becomes an object: the project uses the registry function `get_tagset` (case- and space-insensitive, raises `UnknownTagSet`) and the tag set's `resolve` method, which also maps legacy aliases such as 'gpe' -> LOC and 'verb_phrase' -> VP and raises `UnknownLabel`; a guessed dict lookup fails every test, and even a correct dict of codes misses the aliases in test_aliases_and_case_resolve_through_the_named_tag_set and test_codes_resolve_in_another_registered_tag_set. The snapping tolerance is one character (`snap_to_edge` / `SNAP_TOLERANCE`): exact matching fails test_boundaries_one_character_off_are_snapped, and a looser guess such as two characters accepts 'Lovela' in test_unsnappable_or_empty_spans_raise_misaligned_span. Raising ValueError instead of `MisalignedSpan` also fails that test."
+}

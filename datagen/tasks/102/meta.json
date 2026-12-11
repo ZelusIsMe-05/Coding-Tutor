@@ -1,0 +1,33 @@
+{
+  "task_id": "102",
+  "namespace": "trellis.transitions.transition_table",
+  "type": "function",
+  "class_name": null,
+  "function_name": "transition_table",
+  "completion_path": "trellis/transitions.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "trellis.transitions.transition_weight"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a function named `transition_table` that takes a sequence of tagged sentences (lists of `(word, tag)` pairs) and an optional `digits` (default 3) and returns a string.",
+    "2. Collect the distinct tags of all tokens into an alphabetically sorted list, and return an empty string if there is none.",
+    "3. Count transitions in a `Counter` keyed by `(previous, tag)`: for each sentence start with `previous = \"<s>\"`, and for every token add one to `(previous, tag)` and then set `previous` to that tag.",
+    "4. Start the list of output lines with the header, made of an empty cell followed by the sorted tags, joined by tabs.",
+    "5. For each row label in `[\"<s>\"] + tags`, compute the row total as the sum of the counts of the transitions from that label to every tag.",
+    "6. For each column tag, compute `transition_weight(count, row_total, len(tags))`, which gives 0.9 of the relative frequency plus 0.1 of a uniform share and the plain uniform share 1 / n_tags for an empty row, and format it with `f\"{weight:.{digits}f}\"`.",
+    "7. Join the row label and its cells with tabs, append the line, and finally return all lines joined with newlines."
+  ],
+  "tests": [
+    "tests/test_transition_table.py::test_table_holds_smoothed_transition_probabilities",
+    "tests/test_transition_table.py::test_digits_controls_decimal_places",
+    "tests/test_transition_table.py::test_columns_are_sorted_alphabetically",
+    "tests/test_transition_table.py::test_row_without_outgoing_transitions_is_uniform",
+    "tests/test_transition_table.py::test_no_tokens_gives_empty_string"
+  ],
+  "naive_solution": "def transition_table(sentences, digits=3):\n    tags = sorted({tag for sentence in sentences for _, tag in sentence})\n    if not tags:\n        return \"\"\n    counts = {}\n    for sentence in sentences:\n        prev = \"<s>\"\n        for _, tag in sentence:\n            counts[(prev, tag)] = counts.get((prev, tag), 0) + 1\n            prev = tag\n    lines = [\"\\t\".join([\"\"] + tags)]\n    for row in [\"<s>\"] + tags:\n        total = sum(counts.get((row, t), 0) for t in tags)\n        cells = [row]\n        for t in tags:\n            # add-one (Laplace) smoothing over the tag set\n            prob = (counts.get((row, t), 0) + 1) / (total + len(tags))\n            cells.append(f\"{prob:.{digits}f}\")\n        lines.append(\"\\t\".join(cells))\n    return \"\\n\".join(lines)\n",
+  "knowledge_notes": "The docstring only says the probabilities use the project's smoothed transition weighting. A student guesses add-one (Laplace) smoothing or the raw relative frequency, but the project's transition_weight interpolates 0.9 of the relative frequency with 0.1 of a uniform share and falls back to 1 / n_tags for empty rows. Every value test (main table, digits, alphabetical columns, uniform empty row) checks exact cells such as 0.633 / 0.933 / 0.033 that only this weighting produces; e.g. Laplace gives 0.500 instead of 0.633 for <s> -> DET."
+}

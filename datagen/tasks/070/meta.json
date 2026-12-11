@@ -1,0 +1,39 @@
+{
+  "task_id": "070",
+  "namespace": "comparo.degrees.DegreeInflector.comparative",
+  "type": "method",
+  "class_name": "DegreeInflector",
+  "function_name": "comparative",
+  "completion_path": "comparo/degrees.py",
+  "dependencies": {
+    "intra_class": [
+      "comparo.degrees.DegreeInflector.periphrastic"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "comparo.phonology.syllables",
+      "comparo.settings.SYNTHETIC_LIMIT"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `comparative` on `DegreeInflector` that takes an `adjective` string and returns its comparative form as a string.",
+    "2. Trim and lower-case the adjective, and raise `ValueError` if nothing is left.",
+    "3. If the word is in the `self.periphrastic` property (the trimmed, lower-cased adjectives that always take more/most, replaceable through its setter), return \"more \" followed by the word.",
+    "4. Count the word's syllables with `syllables` from `comparo.phonology`, which counts vowel groups with \"y\" as a vowel after a consonant and drops a final silent \"e\" after a consonant except in consonant + \"le\" endings.",
+    "5. If the count is greater than `SYNTHETIC_LIMIT` from `comparo.settings`, return \"more \" followed by the word.",
+    "6. If the word ends in \"e\", return the word plus \"r\".",
+    "7. If the word ends in \"y\" and the letter before it is not one of a, e, i, o, u, return the word without its \"y\" plus \"ier\".",
+    "8. If the word has one syllable and its last three letters are consonant, vowel, consonant with a last letter other than \"w\", \"x\" or \"y\", return the word plus its last letter again plus \"er\".",
+    "9. Otherwise return the word plus \"er\"."
+  ],
+  "tests": [
+    "tests/test_comparative.py::test_two_syllable_adjectives_still_take_er",
+    "tests/test_comparative.py::test_longer_adjectives_take_more",
+    "tests/test_comparative.py::test_syllables_are_counted_with_the_project_rules",
+    "tests/test_comparative.py::test_spelling_changes_when_adding_er",
+    "tests/test_comparative.py::test_listed_adjectives_take_more_and_the_list_can_be_replaced",
+    "tests/test_comparative.py::test_input_is_normalized_and_empty_input_rejected"
+  ],
+  "naive_solution": "def comparative(self, adjective):\n    word = adjective.strip().lower()\n    if not word:\n        raise ValueError(\"adjective must not be empty\")\n    vowels = \"aeiou\"\n    count, previous = 0, False\n    for ch in word:\n        current = ch in vowels + \"y\"\n        if current and not previous:\n            count += 1\n        previous = current\n    if word.endswith(\"e\") and count > 1:\n        count -= 1\n    if count > 2 or (count == 2 and not word.endswith(\"y\")):\n        return \"more \" + word\n    if word.endswith(\"e\"):\n        return word + \"r\"\n    if word.endswith(\"y\") and word[-2] not in vowels:\n        return word[:-1] + \"ier\"\n    if count == 1 and len(word) >= 3 and word[-1] not in vowels + \"wxy\" \\\n            and word[-2] in vowels and word[-3] not in vowels:\n        return word + word[-1] + \"er\"\n    return word + \"er\"\n",
+  "knowledge_notes": "The docstring hides the syllable limit: the project's `SYNTHETIC_LIMIT` is 2, so a student who applies the textbook rule (one syllable, or two ending in -y) writes 'more clever' and fails test_two_syllable_adjectives_still_take_er, while a guess of 3 turns 'beautiful' into 'beautifuler' in test_longer_adjectives_take_more. The project's `syllables` rules (silent final e, syllabic consonant + 'le', 'y' as a vowel only after a consonant) decide 'politer', 'more terrible' and 'more slippery'; a typical home-made vowel-group counter, without the silent-e or the syllabic-le rule, gets one of them wrong. The always-'more' list lives in the `periphrastic` property (defaults 'fun', 'real', ... from settings), so 'more fun' and the replaced list in test_listed_adjectives_take_more_and_the_list_can_be_replaced cannot be guessed."
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "027",
+  "namespace": "akin.report.render_alignment",
+  "type": "function",
+  "class_name": null,
+  "function_name": "render_alignment",
+  "completion_path": "akin/report.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "akin.report.AlignmentRows"
+    ],
+    "cross_file": [
+      "akin.align.align"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `render_alignment` that takes a `source` and a `target` string and returns an `AlignmentRows`.",
+    "2. Call `align(source, target)` from `akin.align`; it returns the optimal case-insensitive alignment as a left-to-right list of `(op, source_char, target_char)` tuples, where `op` is \"M\" (equal up to case), \"S\" (substitution), \"D\" (`target_char` is \"\") or \"I\" (`source_char` is \"\").",
+    "3. Prepare three empty lists of characters for the top, gutter and bottom rows and an edit counter set to 0.",
+    "4. Loop over the steps, unpacking each tuple in that order, and append `source_char` to the top row, or \"-\" when it is the empty string.",
+    "5. Append `target_char` to the bottom row, or \"-\" when it is the empty string.",
+    "6. Append \"|\" to the gutter for an \"M\" step, \".\" for an \"S\" step and a space for \"I\" and \"D\" steps.",
+    "7. Increment the edit counter for every step whose op is not \"M\".",
+    "8. Return `AlignmentRows(top=..., gutter=..., bottom=..., edits=...)`, the frozen dataclass defined in the same module, with each row joined into a string."
+  ],
+  "tests": [
+    "tests/test_render_alignment.py::test_substitutions_and_a_trailing_insertion",
+    "tests/test_render_alignment.py::test_letters_differing_only_in_case_are_matches",
+    "tests/test_render_alignment.py::test_deleted_character_leaves_a_gap_in_the_bottom_row",
+    "tests/test_render_alignment.py::test_insertion_next_to_a_case_only_difference",
+    "tests/test_render_alignment.py::test_empty_source_is_all_insertions",
+    "tests/test_render_alignment.py::test_two_empty_strings_give_empty_rows"
+  ],
+  "naive_solution": "def render_alignment(source, target):\n    n, m = len(source), len(target)\n    dp = [[0] * (m + 1) for _ in range(n + 1)]\n    for i in range(n + 1):\n        dp[i][0] = i\n    for j in range(m + 1):\n        dp[0][j] = j\n    for i in range(1, n + 1):\n        for j in range(1, m + 1):\n            cost = 0 if source[i - 1] == target[j - 1] else 1\n            dp[i][j] = min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost)\n    top, marks, bottom = [], [], []\n    i, j = n, m\n    while i > 0 or j > 0:\n        if i > 0 and j > 0 and dp[i][j] == dp[i - 1][j - 1] + (source[i - 1] != target[j - 1]):\n            top.append(source[i - 1])\n            bottom.append(target[j - 1])\n            marks.append(\"|\" if source[i - 1] == target[j - 1] else \".\")\n            i, j = i - 1, j - 1\n        elif i > 0 and dp[i][j] == dp[i - 1][j] + 1:\n            top.append(source[i - 1])\n            bottom.append(\"-\")\n            marks.append(\" \")\n            i -= 1\n        else:\n            top.append(\"-\")\n            bottom.append(target[j - 1])\n            marks.append(\" \")\n            j -= 1\n    return AlignmentRows(\"\".join(reversed(top)), \"\".join(reversed(marks)), \"\".join(reversed(bottom)), dp[n][m])\n",
+  "knowledge_notes": "The docstring only refers to 'the aligner of the project' and the columns it 'treats as matching'. The repository's `align` is case-insensitive and returns `(op, source_char, target_char)` tuples with op codes M/S/D/I and the empty string (not '-') on the missing side; a student who reimplements plain Levenshtein, or who calls `align` but assumes `(source_char, target_char)` pairs or ready-made '-' gap characters, gets the wrong rows. test_letters_differing_only_in_case_are_matches (Paris/paris) and test_insertion_next_to_a_case_only_difference (McDonald/Macdonald, where D/d is a match and only the inserted 'a' is an edit) catch the case rule. The result must be the module's `AlignmentRows` dataclass with fields top, gutter, bottom and edits; the equality tests fail for tuples, dicts or other field names."
+}

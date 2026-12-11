@@ -1,0 +1,41 @@
+{
+  "task_id": "143",
+  "namespace": "gauger.benchmark.judge_similarity",
+  "type": "function",
+  "class_name": null,
+  "function_name": "judge_similarity",
+  "completion_path": "gauger/benchmark.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "gauger.benchmark.evaluation_mode",
+      "gauger.benchmark._spearman"
+    ],
+    "cross_file": [
+      "gauger.space.WordSpace.cosine"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `judge_similarity` that takes a `WordSpace`, a sequence of `(word, word, rating)` pairs and an optional `min_coverage` (default 0.5), and returns a `(correlation, coverage)` tuple.",
+    "2. Raise a `ValueError` if `pairs` is empty.",
+    "3. Prepare two empty lists, one for the human ratings and one for the cosine similarities of the covered pairs.",
+    "4. Open a `with evaluation_mode(space):` block; this context manager from the same module switches `space.recording` off so that lookups are not added to `space.usage` or `space.misses`, and restores the previous value of `space.recording` on exit, even if it was already off or an error escapes.",
+    "5. Inside the block, loop over each `(left, right, rating)` triple in `pairs`.",
+    "6. Compute the similarity with `space.cosine(left, right)` from `gauger.space.WordSpace`, which looks up both vectors and returns 0.0 when either vector is all zeros.",
+    "7. Wrap that call in `try`/`except KeyError`, because `cosine` raises `OutOfVocabulary` (a `KeyError` subclass) for an unknown word, and skip the pair in that case.",
+    "8. Otherwise append the rating and the similarity to their lists.",
+    "9. After the `with` block, compute the coverage as the number of covered pairs divided by `len(pairs)`, and raise a `ValueError` if it is below `min_coverage`.",
+    "10. Return `(_spearman(ratings, similarities), coverage)`, where `_spearman` is the module's Spearman helper that uses average ranks for ties and returns 0.0 for fewer than two items or a constant side."
+  ],
+  "tests": [
+    "tests/test_judge_similarity.py::test_rank_correlation_of_ratings_and_cosines",
+    "tests/test_judge_similarity.py::test_tied_values_share_their_average_rank",
+    "tests/test_judge_similarity.py::test_pairs_with_unknown_words_are_skipped",
+    "tests/test_judge_similarity.py::test_benchmark_leaves_lookup_statistics_untouched",
+    "tests/test_judge_similarity.py::test_a_paused_space_stays_paused",
+    "tests/test_judge_similarity.py::test_low_coverage_raises_and_restores_recording",
+    "tests/test_judge_similarity.py::test_constant_similarities_give_zero_and_empty_benchmark_is_rejected"
+  ],
+  "naive_solution": "def judge_similarity(space, pairs, min_coverage=0.5):\n    import math\n\n    if not pairs:\n        raise ValueError(\"no pairs\")\n    ratings, sims = [], []\n    for left, right, rating in pairs:\n        if left not in space or right not in space:\n            continue\n        ratings.append(rating)\n        sims.append(space.similarity(left, right))\n    coverage = len(ratings) / len(pairs)\n    if coverage < min_coverage:\n        raise ValueError(\"coverage too low\")\n\n    def ranks(values):\n        order = sorted(range(len(values)), key=lambda i: values[i])\n        result = [0.0] * len(values)\n        i = 0\n        while i < len(order):\n            j = i\n            while j + 1 < len(order) and values[order[j + 1]] == values[order[i]]:\n                j += 1\n            for k in range(i, j + 1):\n                result[order[k]] = (i + j) / 2 + 1\n            i = j + 1\n        return result\n\n    if len(ratings) < 2:\n        return 0.0, coverage\n    rx, ry = ranks(ratings), ranks(sims)\n    mx, my = sum(rx) / len(rx), sum(ry) / len(ry)\n    cov = sum((a - mx) * (b - my) for a, b in zip(rx, ry))\n    vx = sum((a - mx) ** 2 for a in rx)\n    vy = sum((b - my) ** 2 for b in ry)\n    if vx == 0 or vy == 0:\n        return 0.0, coverage\n    return cov / math.sqrt(vx * vy), coverage\n",
+  "knowledge_notes": "A student who sees only the signature and docstring does not know that the space's similarity method is `cosine` (a natural guess is `similarity`), that every `cosine` call adds both words to the public `usage` counter and unknown words to `misses` while `space.recording` is on, or that the benchmark module already provides the `evaluation_mode` context manager that suspends recording and restores the previous setting. Even a student who guesses `cosine` and handles misses with `in` fails test_benchmark_leaves_lookup_statistics_untouched (usage grows), while one who sets `recording` to False and then back to True fails test_a_paused_space_stays_paused; test_low_coverage_raises_and_restores_recording checks the restore on the error path. test_tied_values_share_their_average_rank (18/19) catches ordinal ranks or the no-ties shortcut formula 1 - 6*sum(d^2)/(n(n^2-1)) instead of the module's `_spearman`, and test_constant_similarities_give_zero_and_empty_benchmark_is_rejected catches `statistics.correlation`, which raises on constant input."
+}

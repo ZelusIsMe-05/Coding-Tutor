@@ -1,0 +1,41 @@
+{
+  "task_id": "046",
+  "namespace": "harmonica.morphotactics.Agglutinator.surface",
+  "type": "method",
+  "class_name": "Agglutinator",
+  "function_name": "surface",
+  "completion_path": "harmonica/morphotactics.py",
+  "dependencies": {
+    "intra_class": [
+      "harmonica.morphotactics.Agglutinator._by_tag"
+    ],
+    "intra_file": [
+      "harmonica.morphotactics.harmonize",
+      "harmonica.morphotactics.MorphotacticsError"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `surface` on `Agglutinator` that takes a `stem` and a dot-separated `gloss` string and returns a tuple of the inflected word and its list of morphs.",
+    "2. Split the gloss on \".\", strip each part, drop the empty parts and upper-case the rest to get the list of tags.",
+    "3. Start with `word = stem`, a morph list that contains only the stem, and `last_slot = 0`.",
+    "4. For each tag, look up its `Suffix` dataclass in the inventory dict `self._by_tag`, letting a missing tag raise `KeyError`.",
+    "5. If the suffix's `slot` is not strictly greater than `last_slot`, raise `MorphotacticsError`; this is the only situation that uses this exception, because each position class may be filled once and only in increasing order.",
+    "6. Spell out the suffix with `harmonize(word, suffix.template)`, which turns A into a/e and I into ı/i/u/ü after the last vowel of the word built so far, turns D into t after a voiceless consonant, and adds a 'y' buffer or drops the first vowel of the template after a vowel-final word.",
+    "7. Append the spelled-out piece to the morph list.",
+    "8. Extend `word` with the piece, so that the next suffix harmonizes with the word including this suffix.",
+    "9. Set `last_slot` to the suffix's `slot`.",
+    "10. After the loop, return the tuple `(word, morphs)`."
+  ],
+  "tests": [
+    "tests/test_surface.py::test_suffix_vowels_follow_front_and_back_harmony",
+    "tests/test_surface.py::test_high_vowel_suffixes_also_follow_rounding",
+    "tests/test_surface.py::test_vowel_final_stems_take_a_buffer_or_drop_the_suffix_vowel",
+    "tests/test_surface.py::test_each_suffix_harmonizes_with_the_word_built_so_far",
+    "tests/test_surface.py::test_out_of_order_or_repeated_position_class_is_a_morphotactic_error",
+    "tests/test_surface.py::test_unknown_tag_raises_key_error",
+    "tests/test_surface.py::test_custom_inventory_and_empty_gloss"
+  ],
+  "naive_solution": "def surface(self, stem, gloss):\n    tags = [part.strip().upper() for part in gloss.split(\".\") if part.strip()]\n    word = stem\n    morphs = [stem]\n    last_position = 0\n    for tag in tags:\n        if tag not in self.suffixes:\n            raise KeyError(tag)\n        suffix = self.suffixes[tag]\n        if suffix.slot <= last_position:\n            raise ValueError(f\"suffix {tag} is out of order\")\n        last_vowel = next((ch for ch in reversed(word) if ch in \"aeıioöuü\"), \"e\")\n        if last_vowel in \"aıou\":\n            piece = suffix.form.replace(\"A\", \"a\").replace(\"I\", \"ı\")\n        else:\n            piece = suffix.form.replace(\"A\", \"e\").replace(\"I\", \"i\")\n        morphs.append(piece)\n        word += piece\n        last_position = suffix.slot\n    return word, morphs\n",
+  "knowledge_notes": "Without the repository a student cannot know that the inventory is the dict `self._by_tag` of `Suffix` dataclasses whose spelling lives in `template`, that templates use the archiphonemes A, I and D, or the exact rules of `harmonize`: four-way I harmony with rounding (gözü, kuşu, gülün), D hardening to t after voiceless consonants (kitapta vs kitaplarda), and the 'y' buffer versus vowel drop after vowel-final words (arabaya, kedim, arabamda). They also raise a built-in ValueError for an out-of-order gloss, while the project requires `MorphotacticsError` exactly for that case (and a plain KeyError for unknown tags). test_high_vowel_suffixes_also_follow_rounding, test_vowel_final_stems_take_a_buffer_or_drop_the_suffix_vowel and test_each_suffix_harmonizes_with_the_word_built_so_far catch a guessed harmony; test_out_of_order_or_repeated_position_class_is_a_morphotactic_error catches the wrong exception; test_custom_inventory_and_empty_gloss catches a guessed inventory attribute."
+}

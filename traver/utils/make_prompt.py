@@ -1,7 +1,10 @@
 import json
 import os
 import re
-from utils import load_json_data
+try:
+    from utils import load_json_data        # run as a script: traver/utils is on sys.path
+except ImportError:
+    from utils.utils import load_json_data  # imported as utils.make_prompt (run_base.py, run_traver.py)
 from tqdm import tqdm
 from argparse import ArgumentParser
 import tiktoken

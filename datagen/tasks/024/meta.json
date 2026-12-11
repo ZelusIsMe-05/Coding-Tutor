@@ -1,0 +1,37 @@
+{
+  "task_id": "024",
+  "namespace": "markwell.layer.SpanLayer.markup",
+  "type": "method",
+  "class_name": "SpanLayer",
+  "function_name": "markup",
+  "completion_path": "markwell/layer.py",
+  "dependencies": {
+    "intra_class": [
+      "markwell.layer.SpanLayer._reading_order"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `markup` on `SpanLayer` that takes the document `text` and returns a string.",
+    "2. Get the spans by calling `self._reading_order()`, which returns `Span(start, end, label)` tuples sorted by start offset, longer spans first, and, for spans with identical offsets, by the position of their label in the layer's tag set, so the label listed earlier in the tag set becomes the outer bracket.",
+    "3. If any span's end offset is greater than `len(text)`, raise a `ValueError`.",
+    "4. Create an empty list of output pieces, an empty stack holding the end offsets of the spans that are currently open, and a cursor at position 0.",
+    "5. For each `(start, end, label)` in that order, first close every open span whose end offset is less than or equal to `start`: pop its end from the stack, append the text from the cursor up to that end followed by `]`, and move the cursor to that end.",
+    "6. Then append the text from the cursor up to `start` followed by `[`, the label and a space, move the cursor to `start`, and push `end` onto the stack.",
+    "7. After the loop, close the spans that are still open, innermost first, by popping the stack the same way (text up to the popped end, then `]`, then move the cursor).",
+    "8. Append the rest of the text from the cursor to the end of the string.",
+    "9. Join the pieces into one string and return it."
+  ],
+  "tests": [
+    "tests/test_markup.py::test_single_span_is_wrapped_with_its_label",
+    "tests/test_markup.py::test_longer_span_at_same_start_is_the_outer_one",
+    "tests/test_markup.py::test_identical_extents_are_nested_in_tag_set_order",
+    "tests/test_markup.py::test_adjacent_spans_close_before_the_next_one_opens",
+    "tests/test_markup.py::test_layer_read_from_standoff_renders_inner_ties_by_tag_set",
+    "tests/test_markup.py::test_layer_without_spans_returns_text_unchanged",
+    "tests/test_markup.py::test_span_beyond_end_of_text_is_rejected"
+  ],
+  "naive_solution": "def markup(self, text):\n    spans = sorted(self.spans, key=lambda s: (s[0], -s[1], s[2]))\n    for _, end, _ in spans:\n        if end > len(text):\n            raise ValueError(\"span ends beyond the text\")\n    out = []\n    stack = []\n    pos = 0\n    for start, end, label in spans:\n        while stack and stack[-1] <= start:\n            close = stack.pop()\n            out.append(text[pos:close] + \"]\")\n            pos = close\n        out.append(text[pos:start] + \"[\" + label + \" \")\n        pos = start\n        stack.append(end)\n    while stack:\n        close = stack.pop()\n        out.append(text[pos:close] + \"]\")\n        pos = close\n    out.append(text[pos:])\n    return \"\".join(out)\n",
+  "knowledge_notes": "The spans live in a dict of Span tuples keyed by id (`self._spans`), not in a public list, and the canonical order is defined by `_reading_order`: start ascending, longer first, and, for identical offsets, the position of the label in the layer's tag set. The docstring only says such an order exists. A student who guesses a storage attribute fails everywhere; a student who finds the spans but breaks ties alphabetically or by insertion order fails test_identical_extents_are_nested_in_tag_set_order (tag set ORG, LOC, GPE, PER puts LOC outside GPE outside PER, unlike alphabetical, reverse-alphabetical or insertion order) and test_layer_read_from_standoff_renders_inner_ties_by_tag_set (LOC must enclose GPE although GPE sorts first alphabetically and was read first)."
+}

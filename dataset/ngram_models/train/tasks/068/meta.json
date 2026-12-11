@@ -1,0 +1,38 @@
+{
+  "task_id": "068",
+  "namespace": "glottal.profile.CharProfile.out_of_place",
+  "type": "method",
+  "class_name": "CharProfile",
+  "function_name": "out_of_place",
+  "completion_path": "glottal/profile.py",
+  "dependencies": {
+    "intra_class": [
+      "glottal.profile.CharProfile.ranked",
+      "glottal.profile.CharProfile.EmptyProfile"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `out_of_place` on `CharProfile` that takes another profile `other` (the document) and returns an integer distance.",
+    "2. Read this reference profile's ranking from the `self.ranked` property, which lists the n-grams by descending count with ties in alphabetical order and is cut to the profile's current `size`.",
+    "3. Read the document's ranking from `other.ranked` in the same way.",
+    "4. If either ranking is empty, raise the nested exception `self.EmptyProfile` rather than a built-in error or a default value.",
+    "5. Build a dictionary that maps every n-gram of this profile's ranking to its position, using `enumerate`.",
+    "6. Set the penalty for unknown n-grams to the length of this profile's ranking.",
+    "7. Start a running total at 0 and loop over the document's ranking with `enumerate` to get each n-gram and its position there.",
+    "8. When the n-gram is in the dictionary, add the absolute difference between its position in this profile's ranking and its position in the document's ranking.",
+    "9. When the n-gram is not in the dictionary, add the penalty instead.",
+    "10. Return the total after the loop."
+  ],
+  "tests": [
+    "tests/test_out_of_place.py::test_distance_adds_rank_shifts_and_penalties",
+    "tests/test_out_of_place.py::test_document_ranking_follows_its_current_size",
+    "tests/test_out_of_place.py::test_penalty_is_the_length_of_the_reference_ranking",
+    "tests/test_out_of_place.py::test_distance_is_measured_from_the_reference_side",
+    "tests/test_out_of_place.py::test_same_ranking_gives_zero_whatever_the_word_order",
+    "tests/test_out_of_place.py::test_empty_profiles_raise_the_dedicated_error"
+  ],
+  "naive_solution": "def out_of_place(self, other):\n    def ranking(profile):\n        return [gram for gram, _ in profile.counts.most_common(profile.size)]\n\n    mine = ranking(self)\n    theirs = ranking(other)\n    if not mine or not theirs:\n        raise ValueError(\"cannot compare an empty profile\")\n    position = {gram: i for i, gram in enumerate(mine)}\n    total = 0\n    for i, gram in enumerate(theirs):\n        if gram in position:\n            total += abs(position[gram] - i)\n        else:\n            total += len(mine)\n    return total\n",
+  "knowledge_notes": "A student without the repository does not know that the ranking is exposed by the `ranked` property (which already breaks count ties alphabetically and applies the `size` setter), so they guess a counts attribute and rebuild the ranking, usually with `most_common`, whose insertion-order ties change the result (13 becomes 9 on the main fixture). They also cannot know the nested `CharProfile.EmptyProfile` exception and would raise ValueError or return 0 for an empty profile, which test_empty_profiles_raise_the_dedicated_error rejects. The size tests (15 and 7) check that both rankings and the penalty follow the current sizes, and the reverse-direction test (17) checks which profile is the reference."
+}

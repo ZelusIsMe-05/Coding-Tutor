@@ -1,0 +1,38 @@
+{
+  "task_id": "095",
+  "namespace": "cuepoint.track.SubtitleTrack.jump_points",
+  "type": "method",
+  "class_name": "SubtitleTrack",
+  "function_name": "jump_points",
+  "completion_path": "cuepoint/track.py",
+  "dependencies": {
+    "intra_class": [
+      "cuepoint.track.SubtitleTrack._word_index"
+    ],
+    "intra_file": [
+      "cuepoint.track.frames_to_clock"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `jump_points` on `SubtitleTrack` that takes a `query` string and an optional `limit` (default 5) and returns a list of seek-label strings.",
+    "2. Raise a `ValueError` if `limit` is smaller than 1.",
+    "3. Lower-case the query, split it on whitespace and drop repeated words while keeping their order (for example with `dict.fromkeys`); return an empty list if no word remains.",
+    "4. Look up every word in `self._word_index`, the cached inverted index that maps a word to a dict `{cue start frame: occurrences of the word in that cue}` and is rebuilt automatically after `add_cue` or `shift`; if any word is missing, return an empty list.",
+    "5. Intersect the start-frame keys of all the words' postings, so that only cues containing every query word remain.",
+    "6. Score each remaining start frame by summing the occurrence counts of all query words at that start.",
+    "7. Sort the start frames by score descending and then by start frame ascending, and keep the first `limit` of them.",
+    "8. Convert each kept start frame with `frames_to_clock`, which divides by the project frame rate of 25 frames per second, drops partial seconds and writes \"M:SS\" (or \"H:MM:SS\" from one hour on), and return the labels."
+  ],
+  "tests": [
+    "tests/test_jump_points.py::test_cues_are_ranked_by_occurrences_and_labelled_with_the_player_clock",
+    "tests/test_jump_points.py::test_every_query_word_must_occur_in_the_same_cue",
+    "tests/test_jump_points.py::test_query_is_case_folded_and_ties_go_to_the_earlier_cue",
+    "tests/test_jump_points.py::test_limit_keeps_only_the_best_results",
+    "tests/test_jump_points.py::test_missing_word_or_empty_query_gives_nothing",
+    "tests/test_jump_points.py::test_changes_to_the_track_are_searched",
+    "tests/test_jump_points.py::test_non_positive_limit_is_rejected"
+  ],
+  "naive_solution": "def jump_points(self, query, limit=5):\n    if limit < 1:\n        raise ValueError(\"limit must be at least 1\")\n    words = list(dict.fromkeys(query.lower().split()))\n    if not words:\n        return []\n    scored = []\n    for cue in self.cues:\n        tokens = re.findall(r\"[a-z0-9']+\", cue.text.lower())\n        if all(word in tokens for word in words):\n            hits = sum(tokens.count(word) for word in words)\n            scored.append((-hits, cue.start))\n    scored.sort()\n    labels = []\n    for _, start in scored[:limit]:\n        minutes, seconds = divmod(int(round(start)), 60)\n        labels.append(f\"{minutes:02d}:{seconds:02d}\")\n    return labels\n",
+  "knowledge_notes": "Without the repository a student does not know that the searchable postings live in the cached property `self._word_index` (word -> {start frame: count}), that cue times are MicroDVD frame numbers rather than seconds, or how the player writes its labels. `frames_to_clock` divides by the project frame rate of 25, truncates partial seconds and uses \"M:SS\" / \"H:MM:SS\" without zero-padding the leading field. Frame 1647 must become \"1:05\" (seconds would give \"27:27\", 30 fps \"0:54\", rounding \"1:06\") and frame 93099 must become \"1:02:03\"; the ranking, tie, limit and update tests all compare these labels. The update test also checks that the student reads the live index, which the decorator invalidates after `add_cue` and `shift`."
+}

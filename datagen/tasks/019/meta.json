@@ -1,0 +1,43 @@
+{
+  "task_id": "019",
+  "namespace": "chirptok.hashtags.expand_hashtags",
+  "type": "function",
+  "class_name": null,
+  "function_name": "expand_hashtags",
+  "completion_path": "chirptok/hashtags.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "chirptok.hashtags.HASHTAG_RE",
+      "chirptok.hashtags._camel_chunks",
+      "chirptok.hashtags.Segment",
+      "chirptok.hashtags.SegmentKind"
+    ],
+    "cross_file": [
+      "chirptok.scoring.piece_score"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `expand_hashtags` that takes the post text and a mapping of lexicon counts and returns a dict from hashtag text to a list of `Segment` objects.",
+    "2. Start an empty dict and iterate over `HASHTAG_RE.finditer(post)`; the pattern only accepts a '#' that is not preceded by a word character and whose body contains at least one letter. Use `match.group(0)` (with '#') as the key and skip hashtags that are already in the dict.",
+    "3. Cut the body `match.group(1)` with `_camel_chunks`, which splits at case changes (keeping an acronym such as NYC apart from a following capitalized word), digit runs and underscores, and lower-cases every chunk.",
+    "4. For a chunk made only of digits, append `Segment(chunk, SegmentKind.NUMBER)` and continue with the next chunk.",
+    "5. For a letter chunk of length n, prepare a dynamic program that maximizes the total score: `best = [0.0] + [float('-inf')] * n` and a back-pointer list of n + 1 zeros.",
+    "6. For every end position from 1 to n and every start before it, compute `best[start] + piece_score(chunk[start:end], counts)` with `piece_score` from `chirptok.scoring` (known word: len ** 2 + log10(count); unknown piece: -1 - 2 per character) and keep it, with its start, when it is strictly greater than `best[end]`.",
+    "7. Follow the back-pointers from n down to 0 to collect the pieces, then reverse them into reading order.",
+    "8. Append each piece as `Segment(piece, SegmentKind.WORD)` when `counts.get(piece, 0) > 0`, and as `Segment(piece, SegmentKind.UNKNOWN)` otherwise.",
+    "9. Store the hashtag's segment list in the dict under its key.",
+    "10. Return the dict; it keeps first-appearance order and is empty when the post has no hashtag."
+  ],
+  "tests": [
+    "tests/test_expand_hashtags.py::test_case_changes_and_digits_cut_the_body",
+    "tests/test_expand_hashtags.py::test_acronym_stays_together_before_capitalized_word",
+    "tests/test_expand_hashtags.py::test_lowercase_run_prefers_one_long_known_word",
+    "tests/test_expand_hashtags.py::test_unknown_letters_stay_in_one_piece",
+    "tests/test_expand_hashtags.py::test_only_real_hashtags_are_expanded",
+    "tests/test_expand_hashtags.py::test_each_hashtag_is_expanded_once_in_order",
+    "tests/test_expand_hashtags.py::test_post_without_hashtags_gives_empty_dict"
+  ],
+  "naive_solution": "def expand_hashtags(post, counts):\n    import math\n\n    total = sum(counts.values()) or 1\n\n    def cost(piece):\n        count = counts.get(piece, 0)\n        if count > 0:\n            return -math.log(count / total)\n        return 10.0 * len(piece)\n\n    result = {}\n    for tag in re.findall(r\"#\\w+\", post):\n        if tag in result:\n            continue\n        segments = []\n        for chunk in re.findall(r\"[A-Z]?[a-z]+|[A-Z]+|\\d+\", tag[1:]):\n            if chunk.isdigit():\n                segments.append(Segment(chunk, SegmentKind.NUMBER))\n                continue\n            chunk = chunk.lower()\n            n = len(chunk)\n            best = [0.0] + [math.inf] * n\n            back = [0] * (n + 1)\n            for end in range(1, n + 1):\n                for start in range(end):\n                    c = best[start] + cost(chunk[start:end])\n                    if c < best[end]:\n                        best[end], back[end] = c, start\n            pieces = []\n            end = n\n            while end > 0:\n                pieces.append(chunk[back[end]:end])\n                end = back[end]\n            for piece in reversed(pieces):\n                kind = SegmentKind.WORD if counts.get(piece, 0) > 0 else SegmentKind.UNKNOWN\n                segments.append(Segment(piece, kind))\n        result[tag] = segments\n    return result\n",
+  "knowledge_notes": "The weighting trap is `piece_score`: the project scores a segmentation MMSEG-style (known word = len**2 + log10(count), unknown piece = -1 - 2 per character), whereas the textbook guess is a unigram log-probability, which prefers 'now here' or 'no where' over 'nowhere' and fails test_lowercase_run_prefers_one_long_known_word. `HASHTAG_RE` rejects all-digit tags and a '#' glued to a preceding word, so a '#\\w+' guess fails test_only_real_hashtags_are_expanded and test_post_without_hashtags_gives_empty_dict. `_camel_chunks` keeps an acronym apart from the next capitalized word ('NYCMarathon' -> nyc, marathon), which a simple camel-case regex gets wrong in test_acronym_stays_together_before_capitalized_word. `Segment` and `SegmentKind` fix the output shape that every expected value is built from."
+}

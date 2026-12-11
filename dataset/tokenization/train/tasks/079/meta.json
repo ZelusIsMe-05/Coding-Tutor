@@ -1,0 +1,44 @@
+{
+  "task_id": "079",
+  "namespace": "punctum.document.Document.excerpt",
+  "type": "method",
+  "class_name": "Document",
+  "function_name": "excerpt",
+  "completion_path": "punctum/document.py",
+  "dependencies": {
+    "intra_class": [
+      "punctum.document.Document._tokens",
+      "punctum.document.Document._starts",
+      "punctum.document.Document._ends"
+    ],
+    "intra_file": [
+      "punctum.document.Token.is_atomic"
+    ],
+    "cross_file": [
+      "punctum.errors.AtomicSplitError",
+      "punctum.normalize.canonical_form"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `excerpt` on `Document` that takes the character offsets `start` and `end` and returns a list of strings.",
+    "2. Raise a `ValueError` if `start` is negative or if `end` is smaller than `start`.",
+    "3. Call `bisect_left(self._starts, start)` on the sorted list of token start offsets to get `first`, the index of the first token that starts at or after `start`.",
+    "4. Call `bisect_right(self._ends, end)` on the sorted list of token end offsets to get `stop`, the number of tokens that end at or before `end`; this also clamps an `end` that lies past the text.",
+    "5. Only the token just before `first` (index `first - 1`) and the token at index `stop` can straddle a span boundary, so for each of these two indices that is valid for `self._tokens`, take that token.",
+    "6. For each such token and each boundary (`start`, then `end`), check whether the boundary lies strictly between the token's `start` and `end` offsets.",
+    "7. If it does and the token's `is_atomic` property is true (URLs, e-mail addresses and @/# handles), raise `AtomicSplitError(token.text, boundary)` from `punctum.errors`; a partly covered ordinary token is simply skipped.",
+    "8. Take the fully covered tokens as the slice `self._tokens[first:stop]`.",
+    "9. Return the list of `canonical_form(token.text)` for those tokens, in order, using `canonical_form` from `punctum.normalize` (NFKC, typographic quotes folded to ASCII, case-folded)."
+  ],
+  "tests": [
+    "tests/test_excerpt.py::test_fully_covered_tokens_come_back_in_canonical_form",
+    "tests/test_excerpt.py::test_partly_covered_ordinary_tokens_are_left_out",
+    "tests/test_excerpt.py::test_end_past_the_text_is_clamped",
+    "tests/test_excerpt.py::test_cutting_a_url_raises_atomic_split_error",
+    "tests/test_excerpt.py::test_cutting_a_handle_is_refused_too",
+    "tests/test_excerpt.py::test_boundaries_on_atomic_token_edges_cut_nothing",
+    "tests/test_excerpt.py::test_invalid_span_raises_value_error"
+  ],
+  "naive_solution": "def excerpt(self, start, end):\n    if start < 0 or end < start:\n        raise ValueError(f\"invalid span [{start}, {end})\")\n    end = min(end, len(self.text))\n    result = []\n    for token in self.tokens:\n        if token.start >= start and token.end <= end:\n            result.append(token.text.lower())\n        elif token.start < end and token.end > start:\n            if token.kind in (\"url\", \"email\"):\n                raise ValueError(f\"span [{start}, {end}) would split {token.text!r}\")\n    return result\n",
+  "knowledge_notes": "Without the repository a student does not know that tokens live in `self._tokens` with sorted offset tables `self._starts`/`self._ends` meant for bisect, that the lookup form is `canonical_form` (NFKC + typographic apostrophe folding + casefold, so 'n’t' -> \"n't\" and 'Straße' -> 'strasse', caught by test_fully_covered_tokens_come_back_in_canonical_form and test_partly_covered_ordinary_tokens_are_left_out), that atomicity is decided by `Token.is_atomic` and includes @/# handles (test_cutting_a_handle_is_refused_too), or that a cut atomic token must raise the custom `AtomicSplitError(token, offset)` rather than ValueError, while a reversed span still raises ValueError (test_cutting_a_url_raises_atomic_split_error, test_invalid_span_raises_value_error)."
+}

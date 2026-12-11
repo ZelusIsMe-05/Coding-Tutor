@@ -1,0 +1,9 @@
+task_id,fold,namespace,kind
+061,0,parsnip.tokenizer.Tokenizer.annotate,method
+067,1,quillet.tokenizer.render_sheet,function
+073,2,quipu.tokenizer.Tokenizer.locate_tokens,method
+079,3,punctum.document.Document.excerpt,method
+085,4,whittle.lines.analyze_line,function
+091,0,cleaver.words.cleave,function
+097,1,kerf.terms.index_terms,function
+118,2,wringer.scrub.Scrubber.mask_urls,method

@@ -1,0 +1,42 @@
+{
+  "task_id": "083",
+  "namespace": "lantern.index.InvertedIndex.top_documents",
+  "type": "method",
+  "class_name": "InvertedIndex",
+  "function_name": "top_documents",
+  "completion_path": "lantern/index.py",
+  "dependencies": {
+    "intra_class": [
+      "lantern.index.InvertedIndex._postings",
+      "lantern.index.InvertedIndex._doc_lengths"
+    ],
+    "intra_file": [
+      "lantern.index.Hit"
+    ],
+    "cross_file": [
+      "lantern.weighting.bm25_weight"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `top_documents` on `InvertedIndex` that takes a sequence of already-analyzed query `terms` and an optional `k` (default 10) and returns a list of `Hit` objects.",
+    "2. Raise a `ValueError` if `k` is smaller than 1.",
+    "3. Take the number of indexed documents from `len(self._doc_lengths)`; return an empty list when it is zero, otherwise compute the average document length as the sum of the values of `self._doc_lengths` divided by that number.",
+    "4. Loop over the distinct query terms in first-seen order (for example `dict.fromkeys(terms)`) and skip every term that has no entry in `self._postings`.",
+    "5. For a known term, read its postings dict `self._postings[term]`, which maps a document id to the term's count in that document, and use the number of entries as the document frequency `df`.",
+    "6. For every `(doc_id, tf)` pair in the postings, compute the score contribution with `bm25_weight(tf, df, self._doc_lengths[doc_id], avg_len, n_docs)` from `lantern.weighting`, which uses the project's k1=1.5, b=0.6 and the smoothed idf ln((N + 1) / (df + 0.5)).",
+    "7. Wrap the contribution in `Hit(doc_id, weight, frozenset({term}))` and merge it into a dict keyed by document id with the `+` operator, which adds the scores and unites the matched terms of two hits of the same document.",
+    "8. Sort the merged hits with `sorted()`, which relies on `Hit.__lt__` (higher score first, then smaller document id), and return the first `k` of them."
+  ],
+  "tests": [
+    "tests/test_top_documents.py::test_single_term_uses_project_bm25_weighting",
+    "tests/test_top_documents.py::test_document_matching_several_terms_sums_weights_and_records_terms",
+    "tests/test_top_documents.py::test_repeated_and_unknown_query_terms_do_not_change_the_ranking",
+    "tests/test_top_documents.py::test_k_keeps_only_the_best_hits",
+    "tests/test_top_documents.py::test_equal_scores_are_ordered_by_document_id",
+    "tests/test_top_documents.py::test_search_ranks_free_text_queries",
+    "tests/test_top_documents.py::test_no_match_or_empty_index_gives_no_hits",
+    "tests/test_top_documents.py::test_k_below_one_is_rejected"
+  ],
+  "naive_solution": "def top_documents(self, terms, k=10):\n    import math\n\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    n_docs = len(self.doc_lengths)\n    if n_docs == 0:\n        return []\n    avg_len = sum(self.doc_lengths.values()) / n_docs\n    k1, b = 1.2, 0.75\n    scores = {}\n    matched = {}\n    for term in set(terms):\n        postings = self.postings.get(term, {})\n        df = len(postings)\n        if df == 0:\n            continue\n        idf = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))\n        for doc_id, tf in postings.items():\n            length = self.doc_lengths[doc_id]\n            weight = idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * length / avg_len))\n            scores[doc_id] = scores.get(doc_id, 0.0) + weight\n            matched.setdefault(doc_id, set()).add(term)\n    ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))\n    return [Hit(doc_id, score, matched[doc_id]) for doc_id, score in ranked[:k]]\n",
+  "knowledge_notes": "Without the repository a student does not know that postings live in `self._postings` (term -> {doc_id: tf}) and lengths in `self._doc_lengths`, and will write textbook BM25 (k1=1.2, b=0.75, Lucene idf). The project's `bm25_weight` uses k1=1.5, b=0.6 and idf ln((N+1)/(df+0.5)), so the exact scores in test_single_term_uses_project_bm25_weighting, test_document_matching_several_terms_sums_weights_and_records_terms, test_repeated_and_unknown_query_terms_do_not_change_the_ranking and test_search_ranks_free_text_queries fail with any guessed weighting. The `Hit` class must be built with the matched terms and its `+`/`<` operators give the per-document merge and the tie order checked by test_equal_scores_are_ordered_by_document_id."
+}

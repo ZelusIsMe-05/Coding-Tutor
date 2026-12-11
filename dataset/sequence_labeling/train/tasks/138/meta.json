@@ -1,0 +1,36 @@
+{
+  "task_id": "138",
+  "namespace": "mentionist.spans.SpanResolver.resolve",
+  "type": "method",
+  "class_name": "SpanResolver",
+  "function_name": "resolve",
+  "completion_path": "mentionist/spans.py",
+  "dependencies": {
+    "intra_class": [
+      "mentionist.spans.SpanResolver._precedence"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `resolve` on `SpanResolver` that takes an iterable of `Span` proposals and returns a list of `Span` objects.",
+    "2. Start an empty list `pooled` that will hold one entry per distinct mention.",
+    "3. For each incoming span, look for a pooled span that is equal to it; `Span.__eq__` compares only start, end and label, so proposals with different scores still match.",
+    "4. If a match is found, replace it with `seen + span` (`Span.__add__` returns the same mention with the two scores summed); otherwise append the span to `pooled`.",
+    "5. Sort the pooled spans with `key=self._precedence`, which puts labels from the configured priority list first in their listed order (unlisted labels after them), then longer spans, then higher pooled scores, then earlier starts, then the label.",
+    "6. Walk the sorted candidates while keeping a list `chosen` of accepted spans.",
+    "7. Accept a candidate only if it overlaps no chosen span, where two spans do not overlap when one ends at or before the other starts (`candidate.end <= kept.start or kept.end <= candidate.start`).",
+    "8. Return `sorted(chosen)`, which uses `Span.__lt__` to put the kept mentions in text order."
+  ],
+  "tests": [
+    "tests/test_resolve.py::test_priority_labels_win_over_higher_scores",
+    "tests/test_resolve.py::test_longer_mentions_win_when_labels_rank_equally",
+    "tests/test_resolve.py::test_agreeing_proposals_pool_their_scores",
+    "tests/test_resolve.py::test_touching_mentions_are_all_kept_in_text_order",
+    "tests/test_resolve.py::test_full_tie_prefers_the_earlier_mention",
+    "tests/test_resolve.py::test_bio_taggings_are_resolved_with_the_same_precedence",
+    "tests/test_resolve.py::test_empty_input_gives_empty_list"
+  ],
+  "naive_solution": "def resolve(self, spans):\n    pooled = {}\n    for span in spans:\n        key = (span.start, span.end, span.label)\n        if key in pooled:\n            pooled[key] = Span(span.start, span.end, span.label, pooled[key].score + span.score)\n        else:\n            pooled[key] = span\n    candidates = sorted(pooled.values(), key=lambda s: (-s.score, -(s.end - s.start), s.start))\n    chosen = []\n    for cand in candidates:\n        if all(cand.end <= kept.start or kept.end <= cand.start for kept in chosen):\n            chosen.append(cand)\n    return sorted(chosen, key=lambda s: s.start)\n",
+  "knowledge_notes": "The docstring only says that mentions compete in the resolver's precedence order; the rule itself lives in the key method `_precedence`: labels from the configured priority list win first, then longer spans, and only then the pooled score. A student without the repository ranks candidates by score, which fails test_priority_labels_win_over_higher_scores (a 0.4 PER beats a 0.9 ORG and an unlisted 0.99 LOC loses to a listed ORG), test_longer_mentions_win_when_labels_rank_equally (a longer GPE beats a higher-scoring LOC) and test_bio_taggings_are_resolved_with_the_same_precedence (one tagger's longer ORG beats a PER that two taggers agreed on). The operator overloads of `Span` (`==` ignoring scores, `+` summing votes, `<` for text order) are what the reference uses to pool and order the mentions."
+}

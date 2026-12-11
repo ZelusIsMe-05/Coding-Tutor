@@ -1,0 +1,43 @@
+{
+  "task_id": "015",
+  "namespace": "verbatim.locate.find_quote",
+  "type": "function",
+  "class_name": null,
+  "function_name": "find_quote",
+  "completion_path": "verbatim/locate.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "verbatim.locate.Hit"
+    ],
+    "cross_file": [
+      "verbatim.text.word_spans",
+      "verbatim.weights.token_weight",
+      "verbatim.ocr.soft_equal"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `find_quote` that takes a `quote`, a `document` and an optional `threshold` (default 0.8) and returns a `Hit` or None.",
+    "2. Raise `ValueError` unless `0 < threshold <= 1`.",
+    "3. Split the quotation with `word_spans` from `verbatim.text` and keep the `.text` of every span, which is the folded word (lower-cased, accents stripped, curly apostrophes straightened); raise `ValueError` if this list is empty.",
+    "4. Compute the evidence weight of each quotation word with `token_weight` from `verbatim.weights` (numbers 2.0, stopwords such as \"the\", \"of\" or \"at\" 0.25, every other word 1.0) and the total of these weights.",
+    "5. Create a sliding window `window = deque(maxlen=len(query))` and set `best = None`.",
+    "6. Loop over the spans of `word_spans(document)` and append each one to the window; the deque drops the oldest span by itself. Skip to the next span while the window is not yet full.",
+    "7. For a full window, add up the weights of the positions where `soft_equal(query_word, span.text)` from `verbatim.ocr` is true; it also accepts the OCR confusions 'rn'/'m', 'vv'/'w', '0'/'o' and '1'/'l'.",
+    "8. Divide that sum by the total weight to get the window's score.",
+    "9. If the score is at least `threshold` and strictly greater than the score of `best` (so the earliest window wins ties), set `best = Hit(window[0].start, window[-1].end, score)`, where `Hit` is the frozen dataclass defined in this module with fields `start`, `end` and `score`.",
+    "10. After the loop, return `best`, which stays None when no window qualifies or the document has fewer words than the quotation."
+  ],
+  "tests": [
+    "tests/test_find_quote.py::test_exact_passage_is_found_with_document_offsets",
+    "tests/test_find_quote.py::test_differing_function_words_cost_little",
+    "tests/test_find_quote.py::test_a_differing_number_costs_more_than_a_word",
+    "tests/test_find_quote.py::test_ocr_misreadings_still_match",
+    "tests/test_find_quote.py::test_case_and_accents_are_folded_but_offsets_are_original",
+    "tests/test_find_quote.py::test_earliest_of_equally_good_passages_wins",
+    "tests/test_find_quote.py::test_no_qualifying_passage_gives_none",
+    "tests/test_find_quote.py::test_bad_threshold_or_empty_quotation_is_rejected"
+  ],
+  "naive_solution": "def find_quote(quote, document, threshold=0.8):\n    if not 0 < threshold <= 1:\n        raise ValueError(\"threshold must be in (0, 1]\")\n    query = [word.lower() for word in re.findall(r\"\\w+\", quote)]\n    if not query:\n        raise ValueError(\"the quotation contains no words\")\n    words = [(m.group().lower(), m.start(), m.end()) for m in re.finditer(r\"\\w+\", document)]\n    window = deque(maxlen=len(query))\n    best = None\n    for item in words:\n        window.append(item)\n        if len(window) < len(query):\n            continue\n        matches = sum(1 for q, (w, _, _) in zip(query, window) if q == w)\n        score = matches / len(query)\n        if score >= threshold and (best is None or score > best.score):\n            best = Hit(window[0][1], window[-1][2], score)\n    return best\n",
+  "knowledge_notes": "The docstring says that words count 'according to how much they reveal about a match' but not how, and that OCR misreadings are tolerated but not which ones. Both rules are project code: `token_weight` gives numbers 2.0, stopwords 0.25 and other words 1.0, and `soft_equal` treats 'rn'/'m', 'vv'/'w', '0'/'o' and '1'/'l' as the same characters. The project's `word_spans` also folds accents while keeping the original offsets. A good-faith attempt with unweighted overlap, `==` and `\\w+` plus `.lower()` (the naive solution) fails test_differing_function_words_cost_little, where 'a battle at Hastings' must score 0.8, not 0.5. It also fails test_a_differing_number_costs_more_than_a_word, where 1067 for 1066 must drop the score to 1.25/3.25 = 0.38, below 0.6, while unweighted overlap gives 0.67. It fails test_ocr_misreadings_still_match ('rnodern', 'lO66') and test_case_and_accents_are_folded_but_offsets_are_original ('na\u00efve Caf\u00e9'). Returning a tuple instead of the module's `Hit` dataclass fails every positive test, because they read `.start`, `.end`, `.score` and call `excerpt`."
+}

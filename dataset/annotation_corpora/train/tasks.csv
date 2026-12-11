@@ -1,0 +1,9 @@
+task_id,fold,namespace,kind
+066,0,annotary.corpus.Document.import_bio,method
+072,1,umpire.review.review_queue,function
+078,2,scholia.corpus.AnnotatedCorpus.amend,method
+084,3,scrivener.layers.SpanLayer.relabel,method
+090,4,corpuscle.readers.read_standoff,function
+096,0,exemplar.tagged.collect_examples,function
+109,1,notator.effort.annotator_effort,function
+135,2,markable.agreement.category_agreement,function

@@ -1,0 +1,5 @@
+task_id,fold,namespace,kind
+107,0,colloca.space.PPMISpace.from_count_file,method
+121,1,vicinal.ingest.absorb_lines,function
+129,2,sememe.weights.ppmi_weights,function
+139,3,semfield.store.VectorStore.nearest,method

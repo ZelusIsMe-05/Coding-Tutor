@@ -38,6 +38,9 @@ class DataArguments:
     lora_target_modules: List[str] = field(
         default_factory=lambda: ["q_proj", "v_proj"]
     )
+    save_trainable_only: bool = field(
+        default=False, metadata={"help": "Save only the trained tensors (LoRA, head): a few MB instead of the whole model."}
+    )
     do_inference: bool = False
 
 
@@ -73,7 +76,8 @@ class FinetuningArguments(TrainingArguments):
 
 
 def rank0_print(*args):
-    if dist.get_rank() == 0:
+    # also works in a single plain process (no deepspeed/torchrun launcher, --local_rank -1)
+    if not dist.is_available() or not dist.is_initialized() or dist.get_rank() == 0:
         print(*args)
 
 def read_jsonl(source):
@@ -127,8 +131,15 @@ def main():
         gradient_checkpointing=training_args.gradient_checkpointing
     )
 
+    if training_args.deepspeed is None and training_args.fp16:
+        # Without DeepSpeed, the Trainer's fp16 loss scaler refuses fp16 gradients ("Attempting to
+        # unscale FP16 gradients"): keep the trained tensors in fp32; the 4-bit base model is unchanged.
+        for p in verifier_model.parameters():
+            if p.requires_grad:
+                p.data = p.data.float()
+
     if training_args.deepspeed is not None and training_args.local_rank == 0:
-        verifier_model.print_trainable_parameters()    
+        verifier_model.print_trainable_parameters()
     
     rank0_print(f"Tokenizer special tokens: {tokenizer.special_tokens_map}")
     rank0_print(f"Tokenizer bos_token_id: {tokenizer.bos_token_id}")
@@ -155,7 +166,8 @@ def main():
         verifier_model, training_args,
         tokenizer=tokenizer,
         train_dataset=train_dataset,
-        eval_dataset=val_dataset
+        eval_dataset=val_dataset,
+        save_trainable_only=data_args.save_trainable_only
     )
 
     if list(pathlib.Path(training_args.output_dir).glob("checkpoint-*")):
@@ -163,7 +175,7 @@ def main():
     else:
         trainer.train()
 
-    if training_args.local_rank == 0:
+    if training_args.local_rank in (-1, 0):  # -1: single plain process
         trainer.save_model()
     
     print("Training complete!")

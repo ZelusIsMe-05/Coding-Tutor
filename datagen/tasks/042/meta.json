@@ -1,0 +1,42 @@
+{
+  "task_id": "042",
+  "namespace": "spanbank.gazetteer.harvest_gazetteer",
+  "type": "function",
+  "class_name": null,
+  "function_name": "harvest_gazetteer",
+  "completion_path": "spanbank/gazetteer.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "spanbank.gazetteer._surface"
+    ],
+    "cross_file": [
+      "spanbank.readers.CorpusReader.annotations",
+      "spanbank.readers.CorpusReader.text",
+      "spanbank.tagset.TagSet.canonical"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `harvest_gazetteer` that takes a `reader` (any `CorpusReader`), a `tagset` and an optional `min_count` (default 1), and returns a dictionary from tag to a list of `(form, count)` pairs.",
+    "2. Raise a `ValueError` if `min_count` is smaller than 1.",
+    "3. Create an empty set `seen` for mentions that were already counted and a `defaultdict(Counter)` that will count forms per tag.",
+    "4. Loop over `reader.annotations()` and unpack every item in the layout documented on `CorpusReader.annotations`: `(doc_id, label, start, end, annotator)`, with the label before the offsets and `end` exclusive.",
+    "5. Map the raw label with `tagset.canonical(label)`, which upper-cases it, drops a `.subtype` suffix and resolves aliases; skip the annotation when it returns `None`.",
+    "6. Build the mention key `(doc_id, start, end, tag)` without the annotator; skip the annotation if the key is already in `seen`, otherwise add it.",
+    "7. Take the covered text with `reader.text(doc_id)[start:end]` and normalize it with the module helper `_surface`, which collapses whitespace and line breaks to single spaces and strips quotes and brackets at both ends.",
+    "8. Increment the counter of that form under its canonical tag.",
+    "9. For every tag, keep only the `(form, count)` pairs whose count is at least `min_count` and sort them with the key `(-count, form)`.",
+    "10. Return a dictionary that contains only the tags whose kept list is not empty."
+  ],
+  "tests": [
+    "tests/test_gazetteer.py::test_forms_are_counted_per_canonical_tag",
+    "tests/test_gazetteer.py::test_min_count_drops_rare_forms_and_empty_tags",
+    "tests/test_gazetteer.py::test_quotes_and_line_breaks_are_normalized_and_agreeing_annotators_count_once",
+    "tests/test_gazetteer.py::test_same_span_with_different_tags_counts_for_each_tag",
+    "tests/test_gazetteer.py::test_labels_outside_the_tagset_are_ignored",
+    "tests/test_gazetteer.py::test_works_with_any_corpus_reader",
+    "tests/test_gazetteer.py::test_min_count_below_one_is_rejected"
+  ],
+  "naive_solution": "def harvest_gazetteer(reader, tagset, min_count=1):\n    if min_count < 1:\n        raise ValueError(\"min_count must be at least 1\")\n    seen = set()\n    counts = {}\n    for ann in reader.annotations():\n        doc_id, start, end, label = ann.doc_id, ann.start, ann.end, ann.label\n        tag = label.upper()\n        if tag not in tagset:\n            continue\n        key = (doc_id, start, end, tag)\n        if key in seen:\n            continue\n        seen.add(key)\n        form = \" \".join(reader.text(doc_id)[start:end].split())\n        forms = counts.setdefault(tag, {})\n        forms[form] = forms.get(form, 0) + 1\n    result = {}\n    for tag, forms in counts.items():\n        kept = [(form, n) for form, n in forms.items() if n >= min_count]\n        kept.sort(key=lambda pair: (-pair[1], pair[0]))\n        if kept:\n            result[tag] = kept\n    return result\n",
+  "knowledge_notes": "The annotation layout is defined on `CorpusReader.annotations` in readers.py: plain `(doc_id, label, start, end, annotator)` tuples with the label before the offsets, so a student who expects record objects or `(doc_id, start, end, label)` tuples reads the wrong fields (every counting test). A student who checks `label.upper() in tagset` instead of `TagSet.canonical` loses aliases and '.subtype' labels ('person', 'LOC.city', 'Person', 'ORGANIZATION'), which breaks test_forms_are_counted_per_canonical_tag, test_quotes_and_line_breaks_... and test_same_span_with_different_tags_.... Without `_surface` the quotes around '\"Acme Works\"' survive (test_quotes_and_line_breaks_...). Deduplicating per annotator instead of per (document, span, tag) double-counts 'Ada Lovelace' and 'London'."
+}

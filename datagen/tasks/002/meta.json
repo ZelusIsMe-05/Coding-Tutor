@@ -1,0 +1,36 @@
+{
+  "task_id": "002",
+  "namespace": "wordcast.backoff.BackoffModel.iter_predictions",
+  "type": "method",
+  "class_name": "BackoffModel",
+  "function_name": "iter_predictions",
+  "completion_path": "wordcast/backoff.py",
+  "dependencies": {
+    "intra_class": [
+      "wordcast.backoff.BackoffModel.continuations"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a generator method named `iter_predictions` on `BackoffModel` that takes a tokenized sentence `words` and an optional `k` (default 3) and yields `(position, guesses, hit)` triples.",
+    "2. Raise `ValueError` if `k` is smaller than 1; since the method is a generator (it contains `yield`), the error only surfaces when iteration starts.",
+    "3. Create an empty list `history` for the words of the sentence that have already been typed.",
+    "4. Loop over `words` with `enumerate` to get each position and the word actually typed there.",
+    "5. Call `self.continuations(history)` to get a dict that maps every known word to its stupid-backoff score after that history; it pads the history with sentence-start markers, keeps only the last order-1 words, and multiplies by the model's alpha (0.4 by default) for every order it backs off, so do not recompute any of this yourself.",
+    "6. Rank the candidate words by score from highest to lowest and then alphabetically, for example by sorting the dict keys with the key `(-scores[word], word)`.",
+    "7. Keep the first `k` ranked words as the list of guesses.",
+    "8. Yield the tuple `(position, guesses, word in guesses)`.",
+    "9. Append the typed word to `history` before moving on, so the next position is predicted from the true words rather than from the guesses."
+  ],
+  "tests": [
+    "tests/test_predictions.py::test_guesses_follow_the_sentence_history",
+    "tests/test_predictions.py::test_backed_off_words_fill_the_remaining_guesses",
+    "tests/test_predictions.py::test_unseen_words_are_misses_and_unseen_history_backs_off",
+    "tests/test_predictions.py::test_backoff_penalty_is_the_models_own",
+    "tests/test_predictions.py::test_k_below_one_is_rejected_when_iteration_starts",
+    "tests/test_predictions.py::test_empty_sentence_yields_nothing"
+  ],
+  "naive_solution": "def iter_predictions(self, words, k=3):\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    history = []\n    for position, word in enumerate(words):\n        context = tuple(history[-(self.order - 1):]) if self.order > 1 and history else ()\n        scores = {}\n        for candidate in self.vocab:\n            ctx = context\n            weight = 1.0\n            while True:\n                count = self.counts.get(ctx + (candidate,), 0)\n                if ctx:\n                    denom = self.counts.get(ctx, 0)\n                else:\n                    denom = sum(self.counts.get((w,), 0) for w in self.vocab)\n                if count and denom:\n                    scores[candidate] = weight * count / denom\n                    break\n                if not ctx:\n                    scores[candidate] = 0.0\n                    break\n                ctx = ctx[1:]\n                weight *= 0.4\n        ranked = sorted(scores, key=lambda w: (-scores[w], w))\n        guesses = ranked[:k]\n        yield position, guesses, word in guesses\n        history.append(word)\n",
+  "knowledge_notes": "The whole difficulty sits in the model's scoring: a student who sees only the docstring does not know that the class already offers `continuations`, a per-history dict of stupid-backoff scores over the vocabulary. Re-implementing it requires knowing the private count tables (`_ngrams`, `_contexts`, `_total`), that histories are padded with '<s>' markers (so the first word is predicted from the sentence start, test_guesses_follow_the_sentence_history), that the denominator is how often the history was followed by a word, and that the backoff penalty is the model's own alpha rather than a hard-coded 0.4 (test_backoff_penalty_is_the_models_own, where alpha=1.0 lets the frequent word 'want' outrank seen continuations). Backed-off words filling the remaining guesses and unseen histories are checked by test_backed_off_words_fill_the_remaining_guesses and test_unseen_words_are_misses_and_unseen_history_backs_off. The naive attempt guesses `self.vocab`/`self.counts`, omits the start padding and hard-codes 0.4."
+}

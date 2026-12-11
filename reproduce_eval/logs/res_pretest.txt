@@ -1,0 +1,10 @@
+Pre-test Evaluation:
+Low Recall: 24.557% ± 4.244%
+Med Recall: 52.049% ± 6.362%
+High Recall: 61.147% ± 1.552%
+Avg Recall: 45.917% ± 2.753%
+
+Low Pass: 12.413% ± 3.963%
+Med Pass: 18.791% ± 3.386%
+High Pass: 32.313% ± 1.706%
+Avg Pass: 21.172% ± 2.090%

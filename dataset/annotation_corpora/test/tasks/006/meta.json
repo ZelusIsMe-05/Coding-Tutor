@@ -1,0 +1,43 @@
+{
+  "task_id": "006",
+  "namespace": "tagloom.corpus.SpanCorpus.merge_json",
+  "type": "method",
+  "class_name": "SpanCorpus",
+  "function_name": "merge_json",
+  "completion_path": "tagloom/corpus.py",
+  "dependencies": {
+    "intra_class": [
+      "tagloom.corpus.SpanCorpus.FORMAT",
+      "tagloom.corpus.SpanCorpus._texts",
+      "tagloom.corpus.SpanCorpus._canonical_label",
+      "tagloom.corpus.SpanCorpus._spans",
+      "tagloom.corpus.SpanCorpus._order_key"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `merge_json` on `SpanCorpus` that takes a JSON string `payload` and returns the number of spans it added.",
+    "2. Decode the payload with `json.loads` into a dict.",
+    "3. Raise `ValueError` unless the dict's \"format\" entry (read with `.get`, so a missing key also fails) equals the class attribute `self.FORMAT`.",
+    "4. Create an empty `pending` list, then loop over the \"documents\" entries and fetch the stored text with `self._texts[doc_id]`, letting the lookup raise `KeyError` for an unknown id; raise `ValueError` if the entry's \"text\" differs from the stored text.",
+    "5. For each span dict of the document, read \"start\" and \"end\" and raise `ValueError` unless `0 <= start < end <= len(text)`.",
+    "6. Resolve the span's \"label\" with `self._canonical_label`, which strips and upper-cases it, maps aliases such as \"per\" to their tag and raises `UnknownLabel` (a `KeyError` subclass) for anything outside the tag set.",
+    "7. Append `(doc_id, (start, end, label, annotator))` to `pending` instead of storing it, so that an error in any later span leaves the corpus untouched.",
+    "8. After the whole payload has been validated, loop over `pending` and append each span tuple to the list `self._spans[doc_id]` only if an identical tuple is not already in it, counting the spans actually appended.",
+    "9. Re-sort the span list of every document that appeared in `pending` with `sort(key=self._order_key)`, the canonical order: start ascending, longer spans first (negated end), then the label's position in the tag set (not alphabetical), then annotator.",
+    "10. Return the number of spans appended."
+  ],
+  "tests": [
+    "tests/test_merge_json.py::test_spans_are_stored_in_canonical_order",
+    "tests/test_merge_json.py::test_labels_are_resolved_through_aliases_and_case",
+    "tests/test_merge_json.py::test_duplicates_are_added_once_and_new_spans_interleave",
+    "tests/test_merge_json.py::test_unknown_label_rejects_the_whole_payload",
+    "tests/test_merge_json.py::test_foreign_or_missing_format_is_rejected",
+    "tests/test_merge_json.py::test_documents_must_exist_with_the_same_text",
+    "tests/test_merge_json.py::test_offsets_must_lie_inside_the_text",
+    "tests/test_merge_json.py::test_export_of_another_copy_merges_back"
+  ],
+  "naive_solution": "def merge_json(self, payload):\n    data = json.loads(payload)\n    if not isinstance(data, dict) or \"documents\" not in data:\n        raise ValueError(\"payload is not an interchange document\")\n    pending = []\n    for entry in data[\"documents\"]:\n        doc_id = entry[\"id\"]\n        if doc_id not in self.documents:\n            raise KeyError(doc_id)\n        text = self.documents[doc_id]\n        if entry[\"text\"] != text:\n            raise ValueError(f\"text of {doc_id!r} differs\")\n        for item in entry[\"spans\"]:\n            start, end = item[\"start\"], item[\"end\"]\n            if not 0 <= start < end <= len(text):\n                raise ValueError(\"span outside the document\")\n            label = item[\"label\"].strip().upper()\n            if label not in self.tagset:\n                raise KeyError(f\"unknown label {label!r}\")\n            pending.append((doc_id, (start, end, label, item[\"annotator\"])))\n    added = 0\n    for doc_id, span in pending:\n        stored = self.annotations.setdefault(doc_id, [])\n        if span not in stored:\n            stored.append(span)\n            added += 1\n    for doc_id in {doc_id for doc_id, _ in pending}:\n        self.annotations[doc_id].sort(key=lambda s: (s[0], s[1], s[2], s[3]))\n    return added\n",
+  "knowledge_notes": "From the docstring alone a student cannot know the interchange format string (`SpanCorpus.FORMAT`), where texts and spans are stored (`_texts`, `_spans`), that labels go through `_canonical_label` (aliases such as 'per' and 'Gpe', and the `UnknownLabel` exception rather than a plain KeyError), or the canonical order defined by `_order_key`: longer spans first at the same start, and the tag set's own order (PERSON, ORG, LOC) rather than alphabetical order to break ties between labels. test_spans_are_stored_in_canonical_order catches any guessed sort key: (start, end) puts 'Ada' before 'Ada Lovelace', and alphabetical labels put LOC before ORG. test_labels_are_resolved_through_aliases_and_case catches upper-casing without alias resolution, test_unknown_label_rejects_the_whole_payload catches raising KeyError instead of `UnknownLabel` (and non-atomic merges), and test_foreign_or_missing_format_is_rejected catches a missing or guessed format check. The naive solution also guesses `self.documents`, `self.tagset` and `self.annotations`."
+}

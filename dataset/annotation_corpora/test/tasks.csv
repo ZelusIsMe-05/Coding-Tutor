@@ -1,0 +1,11 @@
+task_id,fold,namespace,kind
+006,0,tagloom.corpus.SpanCorpus.merge_json,method
+012,1,tierline.segments.collect_tier,function
+018,2,kwicly.concordance.concordance,function
+024,3,markwell.layer.SpanLayer.markup,method
+030,4,concordia.agreement.match_annotators,function
+036,0,tagtally.report.tag_frequency_table,function
+042,1,spanbank.gazetteer.harvest_gazetteer,function
+048,2,glossbook.corpus.read_example,function
+054,3,stratum.align.anchor_spans,function
+060,4,inlay.inline.iter_inline_spans,function

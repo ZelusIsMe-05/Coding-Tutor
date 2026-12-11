@@ -1,0 +1,37 @@
+{
+  "task_id": "057",
+  "namespace": "fuzzbox.linker.link_mentions",
+  "type": "function",
+  "class_name": null,
+  "function_name": "link_mentions",
+  "completion_path": "fuzzbox/linker.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "fuzzbox.memo.DistanceMemo.lookup"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `link_mentions` that takes `mentions`, `canon`, a `memo` and an optional `max_ratio` (default 0.3) and returns a dict that maps each mention to a canonical name or None.",
+    "2. Raise a `ValueError` if `max_ratio` is below 0 or above 1.",
+    "3. Case-fold every canonical name once with `str.casefold`, keeping the folded list aligned with `canon` by position.",
+    "4. Loop over the mentions; for each one, case-fold it and bind it as the first argument of `memo.lookup` with `functools.partial`. `DistanceMemo.lookup` from `fuzzbox.memo` returns the optimal-string-alignment distance (swapping two adjacent letters, as in 'jhon'/'john', costs 1), stores it under the unordered pair, and adds one to `memo.hits` or `memo.misses`.",
+    "5. Call the bound lookup on every folded canonical name in order, without skipping duplicates or caching anything yourself, so that every comparison is counted by the memo.",
+    "6. Keep the index and distance of the best canonical name, replacing it only on a strictly smaller distance so that the earliest name wins ties.",
+    "7. If `canon` is empty (no best index), map the mention to None and continue with the next mention.",
+    "8. Otherwise divide the best distance by the length of the longer of the folded mention and the folded winning name (at least 1), and accept the winner only if this ratio is at most `max_ratio`.",
+    "9. Store the canonical name as written in `canon` (or None if rejected) under the original mention string, and return the dict once every mention has been processed."
+  ],
+  "tests": [
+    "tests/test_link_mentions.py::test_adjacent_swap_counts_as_a_single_edit",
+    "tests/test_link_mentions.py::test_every_comparison_is_counted_by_the_memo",
+    "tests/test_link_mentions.py::test_memo_is_reused_across_calls_in_either_order",
+    "tests/test_link_mentions.py::test_ties_go_to_the_earliest_canonical_name",
+    "tests/test_link_mentions.py::test_ratio_is_taken_over_the_longer_string",
+    "tests/test_link_mentions.py::test_unmatched_mentions_and_empty_canon_give_none",
+    "tests/test_link_mentions.py::test_ratio_outside_unit_interval_is_rejected"
+  ],
+  "naive_solution": "def link_mentions(mentions, canon, memo, max_ratio=0.3):\n    if not 0 <= max_ratio <= 1:\n        raise ValueError(\"max_ratio must be between 0 and 1\")\n    links = {}\n    for mention in mentions:\n        key = mention.casefold()\n        best, best_distance = None, None\n        for name in canon:\n            distance = memo.distance(key, name.casefold())\n            if best_distance is None or distance < best_distance:\n                best, best_distance = name, distance\n        if best is None:\n            links[mention] = None\n            continue\n        longest = max(len(key), len(best.casefold()), 1)\n        links[mention] = best if best_distance / longest <= max_ratio else None\n    return links\n",
+  "knowledge_notes": "Without the repository a student cannot know that the memo's API is `DistanceMemo.lookup`, that it computes the optimal-string-alignment distance (an adjacent swap costs 1, not 2 as in plain Levenshtein), that it keys entries by the unordered pair, or that it keeps `hits`/`misses` counters which only move when every comparison goes through it. A plain Levenshtein distance links 'Jhon' to nothing (2/4 > 0.3), failing test_adjacent_swap_counts_as_a_single_edit; computing distances locally or deduplicating comparisons leaves the counters wrong in test_every_comparison_is_counted_by_the_memo, test_memo_is_reused_across_calls_in_either_order and test_unmatched_mentions_and_empty_canon_give_none."
+}

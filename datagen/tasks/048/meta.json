@@ -1,0 +1,39 @@
+{
+  "task_id": "048",
+  "namespace": "glossbook.corpus.read_example",
+  "type": "function",
+  "class_name": null,
+  "function_name": "read_example",
+  "completion_path": "glossbook/corpus.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "glossbook.validation.check_glossing"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `read_example` that takes the raw text of one example `block` and returns a dict with the keys \"id\", \"words\" and \"translation\".",
+    "2. Split the block into lines, strip every line and drop the blank ones.",
+    "3. If the first remaining line starts with \"#\", remove it and use the text after the \"#\" (stripped) as the example id; otherwise the id is None.",
+    "4. Raise a plain `ValueError` unless exactly three lines remain, and unpack them into the object-language line, the gloss line and the translation.",
+    "5. If the translation starts and ends with a matching pair of straight (') or curly (‘ ’) single quotes, remove that one pair.",
+    "6. Split the object-language line and the gloss line on whitespace into a list of words and a list of glosses.",
+    "7. Call `check_glossing(words, glosses)` from `glossbook.validation` before aligning anything; it raises `GlossError` with `code` 'IGT-WORDS' (and `word` 0) when the counts differ, and otherwise with the 1-based word position and code 'IGT-HYPHEN' or 'IGT-CLITIC' for mismatched '-' or '=' boundaries, 'IGT-EMPTY' for an empty piece, or 'IGT-ABBR' for an all-capital label that is not a standard Leipzig abbreviation (a leading person digit such as the 1 in 1PL is ignored).",
+    "8. For every pair of word and gloss, cut both with `re.split(r\"[-=]\", ...)` so that morpheme boundaries and clitic boundaries separate the pieces.",
+    "9. Zip the two piece lists into a list of `(morph, gloss)` tuples and collect one such list per word.",
+    "10. Return `{\"id\": example_id, \"words\": aligned, \"translation\": translation}`."
+  ],
+  "tests": [
+    "tests/test_read_example.py::test_reads_id_aligned_morphs_and_translation",
+    "tests/test_read_example.py::test_clitic_boundaries_blank_lines_and_curly_quotes",
+    "tests/test_read_example.py::test_word_count_mismatch_is_reported_for_the_whole_line",
+    "tests/test_read_example.py::test_morpheme_boundary_mismatch_points_at_the_word",
+    "tests/test_read_example.py::test_clitic_boundary_mismatch_has_its_own_code",
+    "tests/test_read_example.py::test_person_prefixed_labels_pass_but_unknown_abbreviations_fail",
+    "tests/test_read_example.py::test_wrong_number_of_lines_is_a_plain_value_error",
+    "tests/test_read_example.py::test_corpus_reads_every_block_of_a_text_source"
+  ],
+  "naive_solution": "def read_example(block):\n    lines = [line.strip() for line in block.splitlines() if line.strip()]\n    example_id = None\n    if lines and lines[0].startswith(\"#\"):\n        example_id = lines[0][1:].strip()\n        lines = lines[1:]\n    if len(lines) != 3:\n        raise ValueError(f\"expected 3 lines, got {len(lines)}\")\n    source, gloss_line, translation = lines\n    if len(translation) >= 2 and translation[0] in \"'‘\" and translation[-1] in \"'’\":\n        translation = translation[1:-1]\n    words = source.split()\n    glosses = gloss_line.split()\n    if len(words) != len(glosses):\n        raise ValueError(\"the gloss line must have one gloss per word\")\n    aligned = []\n    for word, gloss in zip(words, glosses):\n        morphs = re.split(r\"[-=]\", word)\n        pieces = re.split(r\"[-=]\", gloss)\n        if len(morphs) != len(pieces):\n            raise ValueError(f\"{word!r} and {gloss!r} have different numbers of morphemes\")\n        aligned.append(list(zip(morphs, pieces)))\n    return {\"id\": example_id, \"words\": aligned, \"translation\": translation}\n",
+  "knowledge_notes": "Parsing and alignment are described by the docstring, but the 'corpus glossing conventions' live in `check_glossing`: violations must raise `GlossError` (a ValueError subclass) whose `code` names the rule and whose `word` gives the 1-based word position (0 for a word-count mismatch). It separates hyphen mismatches ('IGT-HYPHEN') from clitic mismatches ('IGT-CLITIC') even when the total number of pieces agrees, and it rejects all-capital gloss labels that are not in the project's Leipzig abbreviation set ('PLUR'), while accepting person-prefixed labels such as '1PL'. A student without the repository raises plain ValueError with their own checks, cannot tell '=' from '.' mismatches when piece counts happen to differ, and never checks abbreviations at all. test_word_count_mismatch_is_reported_for_the_whole_line, test_morpheme_boundary_mismatch_points_at_the_word, test_clitic_boundary_mismatch_has_its_own_code and test_person_prefixed_labels_pass_but_unknown_abbreviations_fail catch this; test_wrong_number_of_lines_is_a_plain_value_error checks that structural problems stay plain ValueErrors."
+}

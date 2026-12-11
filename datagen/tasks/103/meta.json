@@ -1,0 +1,37 @@
+{
+  "task_id": "103",
+  "namespace": "firthian.space.SemanticSpace.neighbours_json",
+  "type": "method",
+  "class_name": "SemanticSpace",
+  "function_name": "neighbours_json",
+  "completion_path": "firthian/space.py",
+  "dependencies": {
+    "intra_class": [
+      "firthian.space.SemanticSpace.nearest",
+      "firthian.space.SemanticSpace._permille"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `neighbours_json` on `SemanticSpace` that takes an iterable of query words and an optional `k` (default 3) and returns a JSON string.",
+    "2. Raise a `ValueError` if `k` is smaller than 1.",
+    "3. Create an empty dict `neighbours` for known query words and an empty list `missing` for unknown ones.",
+    "4. Loop over the queries in order and skip any query that is already a key of `neighbours` or already in `missing`.",
+    "5. Call `self.nearest(query, k)`, which returns up to k `(word, cosine)` pairs best first (ties alphabetical, the query itself excluded).",
+    "6. Catch the `KeyError` that `self.nearest` raises for a word that is not in the space, append the query to `missing`, and continue with the next query.",
+    "7. Convert every cosine with `self._permille(score)`, which expresses it in whole thousandths rounding halves upwards (0.0625 becomes 63), and store the list of `[word, permille]` pairs under `neighbours[query]`.",
+    "8. Build the payload dict `{\"missing\": missing, \"neighbours\": neighbours}`.",
+    "9. Return `json.dumps(payload, sort_keys=True, separators=(\",\", \":\"))`."
+  ],
+  "tests": [
+    "tests/test_neighbours_json.py::test_neighbours_are_reported_in_thousandths",
+    "tests/test_neighbours_json.py::test_half_thousandths_are_rounded_up",
+    "tests/test_neighbours_json.py::test_ties_are_ordered_alphabetically_and_k_caps_the_list",
+    "tests/test_neighbours_json.py::test_unknown_and_repeated_queries",
+    "tests/test_neighbours_json.py::test_document_uses_sorted_keys_and_compact_separators",
+    "tests/test_neighbours_json.py::test_k_below_one_is_rejected"
+  ],
+  "naive_solution": "def neighbours_json(self, queries, k=3):\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    neighbours = {}\n    missing = []\n    for query in queries:\n        if query in neighbours or query in missing:\n            continue\n        if query not in self:\n            missing.append(query)\n            continue\n        ranked = self.nearest(query, k)\n        neighbours[query] = [[word, round(score * 1000)] for word, score in ranked]\n    return json.dumps({\"missing\": missing, \"neighbours\": neighbours}, sort_keys=True, separators=(\",\", \":\"))\n",
+  "knowledge_notes": "The docstring only says similarities are written in the project's similarity reporting units. Even a student who guesses the neighbour search `self.nearest` and guesses thousandths uses round(score * 1000), whose banker's rounding turns cosine 0.0625 into 62, while the project's `_permille` rounds halves upwards to 63; a student who guesses percent or raw cosines is further off. test_neighbours_are_reported_in_thousandths, test_half_thousandths_are_rounded_up and test_ties_are_ordered_alphabetically_and_k_caps_the_list all contain the 0.0625 pair (tea/chai, milk/chai). A student who does not know `nearest` must reimplement cosine ranking over a guessed vector attribute and fails on every query."
+}

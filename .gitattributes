@@ -1,0 +1,6 @@
+# Data is kept byte for byte (no LF/CRLF conversion on Windows checkouts), so the task
+# fingerprints in _validation.json and the .jsonl results are identical on every machine.
+datagen/tasks/** -text
+datagen/seeds.jsonl -text
+dataset/** -text
+output_gen/** -text

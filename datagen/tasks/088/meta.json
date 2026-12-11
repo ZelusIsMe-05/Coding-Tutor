@@ -1,0 +1,40 @@
+{
+  "task_id": "088",
+  "namespace": "declina.tables.decline",
+  "type": "function",
+  "class_name": null,
+  "function_name": "decline",
+  "completion_path": "declina/tables.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "declina.tables.Cell",
+      "declina.tables._is_i_stem",
+      "declina.tables._neuter_form"
+    ],
+    "cross_file": [
+      "declina.headwords.parse_headword",
+      "declina.endings.oblique_stem",
+      "declina.endings.ENDINGS"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a generator function named `decline` that takes a `headword` line and an optional `number` (default None) and yields `Cell(case, number, form)` records one at a time.",
+    "2. Parse the line with `parse_headword` from `declina.headwords`; it returns a dict with the keys `'lemma'` (nominative singular), `'genitive'` (already expanded when the dictionary abbreviates it, e.g. '-i'), `'gender'` (`'m'`, `'f'` or `'n'`) and `'class'` (the declension number as a string).",
+    "3. Compute the stem with `oblique_stem(entry['genitive'], entry['class'])` from `declina.endings`, and decide once whether the noun is an i-stem: only when the class is `'3'`, by calling `_is_i_stem(lemma, stem)`.",
+    "4. Loop over the rows of `ENDINGS[entry['class']]` from `declina.endings`: each row is an `(ending, case, number)` triple, the rows are already in the project's table order (nom, voc, acc, gen, dat, abl; singular rows before plural rows), and an ending of None means the lemma itself; skip the rows whose number differs from the `number` argument when it is not None.",
+    "5. For a neuter noun (`entry['gender'] == 'n'`), first call `_neuter_form(case, row_number, lemma, stem)`, which returns the form for nominative, vocative and accusative cells and None for the other cells.",
+    "6. When no neuter form applies, build the form as the lemma if the row's ending is None, as `stem + 'i' + ending` for the genitive plural of an i-stem, and as `stem + ending` otherwise.",
+    "7. Yield `Cell(case, row_number, form)` for every row that was kept."
+  ],
+  "tests": [
+    "tests/test_decline.py::test_first_declension_table_follows_the_project_case_order",
+    "tests/test_decline.py::test_oblique_cells_are_built_on_the_genitive_stem",
+    "tests/test_decline.py::test_number_filter_keeps_table_order_and_expands_abbreviated_genitive",
+    "tests/test_decline.py::test_neuter_nouns_share_nominative_vocative_and_accusative",
+    "tests/test_decline.py::test_i_stems_insert_i_before_the_genitive_plural_ending",
+    "tests/test_decline.py::test_cells_are_generated_lazily_with_named_fields"
+  ],
+  "naive_solution": "def decline(headword, number=None):\n    name_part, rest = headword.split(\",\", 1)\n    lemma = name_part.strip()\n    genitive, gender, declension = rest.split()\n    if genitive.startswith(\"-\"):\n        genitive = lemma[:-1] + genitive[1:]\n    genitive_endings = {\"1\": \"ae\", \"2\": \"i\", \"3\": \"is\"}\n    stem = genitive[: len(genitive) - len(genitive_endings[declension])]\n    endings = {\n        \"1\": {\"sg\": [None, \"ae\", \"ae\", \"am\", \"a\"], \"pl\": [\"ae\", \"arum\", \"is\", \"as\", \"is\"]},\n        \"2\": {\"sg\": [None, \"i\", \"o\", \"um\", \"o\"], \"pl\": [\"i\", \"orum\", \"is\", \"os\", \"is\"]},\n        \"3\": {\"sg\": [None, \"is\", \"i\", \"em\", \"e\"], \"pl\": [\"es\", \"um\", \"ibus\", \"es\", \"ibus\"]},\n    }\n    cases = [\"nom\", \"gen\", \"dat\", \"acc\", \"abl\"]\n    vowels = \"aeiou\"\n    i_stem = declension == \"3\" and len(stem) >= 2 and stem[-1] not in vowels and stem[-2] not in vowels\n    for num in (\"sg\", \"pl\"):\n        if number is not None and num != number:\n            continue\n        for case, ending in zip(cases, endings[declension][num]):\n            if gender == \"n\" and case in (\"nom\", \"acc\"):\n                form = lemma if num == \"sg\" else stem + \"a\"\n            elif ending is None:\n                form = lemma\n            elif i_stem and case == \"gen\" and num == \"pl\":\n                form = stem + \"ium\"\n            else:\n                form = stem + ending\n            yield Cell(case, num, form)\n",
+  "knowledge_notes": "The table layout lives in `declina.endings.ENDINGS`: rows are `(ending, case, number)` triples, they include the vocative, and they follow the project's case order nom, voc, acc, gen, dat, abl. A student who writes the familiar nom-gen-dat-acc-abl table, without the vocative, fails test_first_declension_table_follows_the_project_case_order, test_oblique_cells_are_built_on_the_genitive_stem, test_number_filter_keeps_table_order_and_expands_abbreviated_genitive, test_neuter_nouns_share_nominative_vocative_and_accusative and test_cells_are_generated_lazily_with_named_fields (second cell is the vocative 'nox'). The headword dict from `parse_headword` expands abbreviated genitives by the class's nominative ending, so 'dominus, -i' gives 'domini' and the stem 'domin'; chopping one letter gives 'dominui'. `_neuter_form` also covers the vocative, and `_is_i_stem` counts parisyllabic nouns such as 'civis, civis' as i-stems, which the consonant-cluster guess misses in test_i_stems_insert_i_before_the_genitive_plural_ending."
+}

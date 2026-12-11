@@ -1,0 +1,38 @@
+{
+  "task_id": "105",
+  "namespace": "chaffer.triage.triage_stream",
+  "type": "function",
+  "class_name": null,
+  "function_name": "triage_stream",
+  "completion_path": "chaffer/triage.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "chaffer.features.bag_of_words",
+      "chaffer.model.BinaryNB.log_odds",
+      "chaffer.units.bits_to_probability"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a generator function named `triage_stream` that takes `messages` (an iterable of `(doc_id, text)` pairs), a trained `BinaryNB` `model` and optional thresholds `low` (default 0.2) and `high` (default 0.8), and yields `(doc_id, label, p_spam)` triples.",
+    "2. At the top of the body, raise `ValueError` unless `0 <= low < high <= 1`; because the function is a generator, this happens when the caller first asks for a value.",
+    "3. Loop over the `(doc_id, text)` pairs of `messages` in their original order, without collecting them into a list first.",
+    "4. Turn the text into features with `bag_of_words(text)` from `chaffer.features`, which lower-cases the text, splits it into letter runs and digit runs, replaces every digit run by the `<num>` token and drops stopwords and single letters, returning a `Counter`.",
+    "5. If that `Counter` is empty, `continue` to the next message without yielding anything.",
+    "6. Score the counts with `model.log_odds(counts)`, which returns the prior plus each known token's weight times its count, as log-odds measured in bits (base 2).",
+    "7. Convert the score into the spam probability with `bits_to_probability` from `chaffer.units`, which computes 1 / (1 + 2 ** -bits); do not use the natural-log sigmoid 1 / (1 + e ** -x).",
+    "8. Pick the label: `\"spam\"` if the probability is at least `high`, `\"ham\"` if it is at most `low`, and `\"hold\"` otherwise.",
+    "9. Yield the tuple `(doc_id, label, p_spam)` and move on to the next message."
+  ],
+  "tests": [
+    "tests/test_triage.py::test_messages_are_labelled_in_input_order",
+    "tests/test_triage.py::test_scores_are_log_odds_in_bits",
+    "tests/test_triage.py::test_digit_runs_share_one_feature_and_thresholds_are_inclusive",
+    "tests/test_triage.py::test_messages_without_features_are_skipped",
+    "tests/test_triage.py::test_works_lazily_on_an_endless_stream",
+    "tests/test_triage.py::test_invalid_thresholds_are_rejected"
+  ],
+  "naive_solution": "def triage_stream(messages, model, low=0.2, high=0.8):\n    import math\n    import re\n    from collections import Counter\n\n    if not 0.0 <= low < high <= 1.0:\n        raise ValueError(\"thresholds must satisfy 0 <= low < high <= 1\")\n    for doc_id, text in messages:\n        counts = Counter(re.findall(r\"[a-z0-9]+\", text.lower()))\n        if not counts:\n            continue\n        p_spam = 1.0 / (1.0 + math.exp(-model.log_odds(counts)))\n        if p_spam >= high:\n            label = \"spam\"\n        elif p_spam <= low:\n            label = \"ham\"\n        else:\n            label = \"hold\"\n        yield doc_id, label, p_spam\n",
+  "knowledge_notes": "Without the repository a student cannot know that the filter's log-odds are in bits, so the usual e-based sigmoid gives 0.731 instead of 2/3 for one bit (test_scores_are_log_odds_in_bits, where the label flips to spam at high=0.7, and the probability checks in test_messages_are_labelled_in_input_order). They also cannot know the project's features: bag_of_words maps every digit run to a shared <num> token and drops stopwords and single letters, so 'Claim your 500 free' reaches exactly 0.8 (test_digit_runs_share_one_feature_and_thresholds_are_inclusive) and stopword-only texts are skipped (test_messages_without_features_are_skipped). The scoring entry point is BinaryNB.log_odds, which takes a feature Counter rather than raw text."
+}

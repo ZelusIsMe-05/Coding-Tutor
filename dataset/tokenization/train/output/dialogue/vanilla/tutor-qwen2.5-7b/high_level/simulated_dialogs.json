@@ -1,0 +1,241 @@
+[
+  {
+    "namespace": "parsnip.tokenizer.Tokenizer.annotate",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing your current understanding of the `Tokenizer` class and the `annotate` function. Can you tell me what you understand about the purpose of this function and its parameters?"
+      },
+      {
+        "student": "Nice to meet you too! I think I understand the purpose of the `annotate` function. It's supposed to split raw text into labelled tokens while keeping protected spans, such as web addresses, e-mail addresses, clock times, or numbers, in one piece. The function takes in a string `text` and returns a list of tuples, where each tuple contains a token and its corresponding label.\n\nAs for the parameters, I see that the function takes in `self` (an instance of the `Tokenizer` class) and `text` (the raw text to tokenize). But I'm not entirely sure what the `self` parameter is for, or how it's related to the `annotate` function. Can you clarify that for me?"
+      },
+      {
+        "tutor": "Great understanding so far! The `self` parameter is used to access attributes and methods of the `Tokenizer` class within its own methods. In `annotate`, `self` helps you use the `protects` method to determine which spans should be kept whole.\n\nLet's move on to the next step. Can you recall how the `find_spans` function works and what it returns? This will help us gather the spans we need to keep together."
+      },
+      {
+        "student": "I think I can recall how the `find_spans` function works. It takes in a string `text` and a list of `labels`, and it runs the detectors corresponding to those labels over the text. It then returns a list of `SpanRecord` objects, which contain the offset, length, and label of each match.\n\nThe `SpanRecord` objects come in the order of the labels, and overlapping matches of different detectors are all reported. This means that if multiple detectors find matches at the same location, the one with the higher rank will be reported.\n\nDoes that sound right?"
+      },
+      {
+        "tutor": "Exactly right! `find_spans` runs the detectors and returns a list of `(offset, length, label)` tuples, sorted first by the order of the labels, then by the offset, and finally by the length and label priority.\n\nLet's proceed to the next step. Based on the `find_spans` output, we need to sort the records and process them to keep the protected spans intact. How would you approach sorting the records with the criteria you mentioned earlier?"
+      },
+      {
+        "student": "To sort the records, I would use the `find_spans` output and sort it based on the label priority, offset, and length. I would use the `LABEL_PRIORITY` dictionary to get the priority of each label, and then sort the records first by the label priority, then by the offset, and finally by the length.\n\nI would also use the `protects` method of the `Tokenizer` class to check if a record's label is in the list of protected labels, and if so, keep it as is. If not, I would split the record into smaller tokens based on the plain text rules.\n\nHere's a possible implementation:\n```python\ndef annotate(self, text: str) -> List[Tuple[str, str]]:\n    spans = find_spans(text, self._protect)\n    sorted_spans = sorted(spans, key=lambda x: (LABEL_PRIORITY[x[2]], x[0], -x[1]))\n    processed_text = text\n    for offset, length, label in sorted_spans:\n        # Keep the protected span intact\n        processed_text = processed_text[:offset] + label + processed_text[offset + length:]\n    return split_plain(processed_text)\n```\nDoes this approach sound correct?"
+      }
+    ]
+  },
+  {
+    "namespace": "quillet.tokenizer.render_sheet",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by assessing your current understanding. Can you explain what the `scrub` function does and how it prepares the text for tokenization?"
+      },
+      {
+        "student": "Hello! I'm happy to learn.\n\nFrom what I understand, the `scrub` function is used to clean the raw text before tokenization. It applies various transformations to the text, such as:\n\n* NFKC (Normalization for Compatibility Composition)\n* Dropping soft hyphens and zero-width characters\n* Straightening curly quotes\n* Converting en dashes to \"-\" and em dashes to \" -- \"\n* Cutting runs of four or more identical \"!\", \"?\" or \".\" down to three\n* Collapsing whitespace\n* Stripping the ends of the text\n\nThese transformations aim to prepare the text for tokenization by removing or modifying characters that might interfere with the tokenization process. Is that correct?"
+      },
+      {
+        "tutor": "That's a great summary! You've got the right idea. The `scrub` function indeed prepares the text by cleaning it up. Let's move forward with implementing the `render_sheet` function. \n\nNext, we'll define the `render_sheet` function and call the `scrub` function to clean the input text. How does that sound?"
+      },
+      {
+        "student": "I'll start by defining the `render_sheet` function and calling the `scrub` function to clean the input text. Here's my attempt:\n\n```python\ndef render_sheet(text: str, doc_id: str, *, mask_urls: bool = False) -> str:\n    cleaned_text = quillet.cleaning.scrub(text)\n    # ... (rest of the function implementation)\n```\n\nDid I get it right?"
+      },
+      {
+        "tutor": "That's a great start! You've correctly called the `scrub` function to clean the input text. Next, let's tokenize the cleaned text and prepare to build the header line.\n\nHere’s the next step:\n\n```python\n    tokens = quillet.tokenizer.scan(cleaned_text)\n    header = quillet.formats.SHEET_HEADER.substitute(doc_id=doc_id, count=len(tokens))\n```\n\nCan you add these lines to your function and explain what they do?"
+      },
+      {
+        "student": "I'll add the lines to my function and explain what they do.\n\n```python\ndef render_sheet(text: str, doc_id: str, *, mask_urls: bool = False) -> str:\n    cleaned_text = quillet.cleaning.scrub(text)\n    tokens = quillet.tokenizer.scan(cleaned_text)\n    header = quillet.formats.SHEET_HEADER.substitute(doc_id=doc_id, count=len(tokens))\n```\n\nHere's what these lines do:\n\n1. `tokens = quillet.tokenizer.scan(cleaned_text)`: This line calls the `scan` function from the `quillet.tokenizer` module to tokenize the cleaned text. The `scan` function returns a list of `Token` objects, where each token represents a segment of the text with its form, start position, and end position.\n2. `header = quillet.formats.SHEET_HEADER.substitute(doc_id=doc_id, count=len(tokens))`: This line uses the `substitute` method of the `SHEET_HEADER` template from the `quillet.formats` module to create a header line. The `substitute` method replaces placeholders in the template with actual values. In this case, it replaces the `doc_id` and `count` placeholders with the actual document ID and the number of tokens in the `tokens` list, respectively.\n\nI'm ready for the next step!"
+      },
+      {
+        "tutor": "Great job! You've correctly added and explained those lines. The next step is to build the rows of the token sheet. Let's start by initializing an empty list to hold the rows and then iterate over the tokens to construct each row.\n\nHere’s the next step:\n\n```python\n    rows = []\n    for index, token in enumerate(tokens, start=1):\n        kind = quillet.tokenizer.token_kind(token.form)\n        form = token.form if not mask_urls or kind != \"url\" else quillet.formats.URL_MASK\n        row = quillet.formats.SHEET_ROW.format(index=index, start=token.start, end=token.end, kind=kind, form=form)\n        rows.append(row)\n```\n\nCan you add these lines to your function and explain what they do?"
+      },
+      {
+        "student": "I'll add the lines to my function and explain what they do.\n\n```python\ndef render_sheet(text: str, doc_id: str, *, mask_urls: bool = False) -> str:\n    cleaned_text = quillet.cleaning.scrub(text)\n    tokens = quillet.tokenizer.scan(cleaned_text)\n    header = quillet.formats.SHEET_HEADER.substitute(doc_id=doc_id, count=len(tokens))\n    rows = []\n    for index, token in enumerate(tokens, start=1):\n        kind = quillet.tokenizer.token_kind(token.form)\n        form = token.form if not mask_urls or kind != \"url\" else quillet.formats.URL_MASK\n        row = quillet.formats.SHEET_ROW.format(index=index, start=token.start, end=token.end, kind=kind, form=form)\n        rows.append(row)\n```\n\nHere's what these lines do:\n\n1. `rows = []`: This line initializes an empty list to hold the rows of the token sheet.\n2. The `for` loop iterates over the `tokens` list using the `enumerate` function, which returns both the index and the value of each token. The `start=1` argument tells `enumerate` to start the index from 1 instead of 0.\n3. `kind = quillet.tokenizer.token_kind(token.form)`: This line calls the `token_kind` function from the `quillet.tokenizer` module to determine the kind"
+      }
+    ]
+  },
+  {
+    "namespace": "quipu.tokenizer.Tokenizer.locate_tokens",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing your current understanding of the `Tokenizer` class and its methods. Can you explain what the `_skip_kinds` attribute does?"
+      },
+      {
+        "student": "Nice to meet you too! I think I understand what the `_skip_kinds` attribute does. It's a frozenset that contains the types of tokens to skip, which are either \"space\" or \"punct\" (punctuation) depending on the `keep_punct` parameter in the `__init__` method. Is that correct?"
+      },
+      {
+        "tutor": "That's correct! Great understanding. Let's move on to the next step. \n\nBased on the dependency paths, we need to loop through the pieces generated by `scan(text)`. Can you recall how `scan` works and what kinds of pieces it can generate?"
+      },
+      {
+        "student": "The `scan` function from `quipu.scanner` generates pieces that cover the whole input, in order. It can generate the following kinds of pieces:\n\n* URLs (http://, https:// or www.) that stop before trailing punctuation\n* Words that can contain inner apostrophes (\"can't\")\n* Numbers that can contain inner dots or commas\n* One-character \"punct\" pieces for every other non-space character\n\nIt yields these pieces as triples of (start, kind, text). Is that right?"
+      },
+      {
+        "tutor": "Exactly! You've got it. Now, let's implement the `locate_tokens` method. We'll start by initializing an empty list to hold our tokens. Then, we'll loop through the pieces generated by `scan(text)`. \n\nCan you write a loop that iterates over the pieces and skips the ones we're supposed to ignore based on `self._skip_kinds`?"
+      },
+      {
+        "student": "Here's the loop that iterates over the pieces and skips the ones we're supposed to ignore:\n```python\ndef locate_tokens(self, text: str) -> List[Token]:\n    tokens = []\n    for start, kind, piece in scan(text):\n        if kind not in self._skip_kinds:\n            # Do something with the piece here...\n            pass\n    return tokens\n```\nI've initialized an empty list `tokens` to hold our tokens, and then I'm looping over the pieces generated by `scan(text)`. If the kind of the piece is not in `self._skip_kinds`, I'm skipping it. What should I do with the piece if it's not skipped?"
+      },
+      {
+        "tutor": "Great start! If the piece is not skipped, you'll need to handle it based on its kind. Let's focus on the \"url\" and \"word\" cases first. For a \"url\" piece, you'll want to create a token with the appropriate text and span. For a \"word\" piece, you'll split it using `split_clitic` and then process each part. \n\nCan you add the logic to handle \"url\" and \"word\" pieces within the loop? Here's a hint: \n\n1. For a \"url\" piece, use `self._url_mask` to create the token.\n2. For a \"word\" piece, use `split_clitic(piece)` to split it, and then process each part.\n\nLet's do this step-by-step. Can you add the logic for the \"url\" piece first?"
+      },
+      {
+        "student": "Here's the updated loop with the logic for the \"url\" piece:\n```python\ndef locate_tokens(self, text: str) -> List[Token]:\n    tokens = []\n    for start, kind, piece in scan(text):\n        if kind not in self._skip_kinds:\n            if kind == \"url\":\n                # Create a token with the url mask and span\n                token = (self._url_mask, start, start + len(piece))\n                tokens.append(token)\n            elif kind == \"word\":\n                # Handle the word piece later...\n                pass\n    return tokens\n```\nI've added a conditional statement to check if the piece is a \"url\". If it is, I create a token with the `self._url_mask` as the text, and the span is from `start` to `start + len(piece)`. What's next? Should I add the logic for the \"word\" piece now?"
+      },
+      {
+        "tutor": "That's a good start! Now let's handle the \"word\" piece. We'll split the word using `split_clitic` and then process each part to create the appropriate tokens. Here's how you can do it:\n\n1. Split the word using `split_clitic(piece)`.\n2. Use `itertools.accumulate` to compute the boundaries of each part.\n3. Pair consecutive boundaries using `itertools.pairwise` to get the start and end of each part.\n4. Apply `_fold` to each part and create the token.\n\nLet's add this logic inside the loop. Here's the updated code snippet:\n\n```python\nfrom itertools import accumulate, pairwise\n\ndef locate_tokens(self, text: str) -> List[Token]:\n    tokens = []\n    for start, kind, piece in scan(text):\n        if kind not in self._skip_kinds:\n            if kind == \"url\":\n                token = (self._url_mask, start, start + len(piece))\n                tokens.append(token)\n            elif kind == \"word\":\n                parts = split_clitic(piece)\n                boundaries = list(accumulate(map(len, parts), initial=start))\n                for lo, hi in pairwise(boundaries):\n                    token = (self._fold(parts[boundaries.index(lo)]), lo, hi)\n                    tokens.append(token)\n    return tokens\n```\n\nThis should cover the \"word\" piece. Now, let's test this function with some example text to ensure it works"
+      },
+      {
+        "student": "I think I've implemented the `locate_tokens` method correctly. Before testing it with example text, I'd like to ask: What kind of example text would be suitable for testing this function? Should it contain URLs, words with clitics, or a mix of both?"
+      },
+      {
+        "tutor": "That's a great question! To thoroughly test the `locate_tokens` method, you should use a variety of example texts that cover different cases. Here are some examples:\n\n1. **URLs**: A text containing URLs to ensure the method correctly handles URL masking.\n2. **Words with Clitics**: A text containing contractions to test the clitic splitting.\n3. **Mixed Content**: A text that combines URLs and words with clitics to test both functionalities.\n\nHere are some example texts:\n\n1. **URL Example**: `\"Visit http://example.com for more information.\"`\n2. **Clitic Example**: `\"He can't believe it's true.\"`\n3. **Mixed Example**: `\"Check out https://quipu.ai and see if they're available.\"`\n\nLet's use these examples to test the function. You can create a simple test function to run these examples and see if the output matches the expected results.\n\nWould you like to write a test function to verify these examples, or should I provide a template for you to use?"
+      },
+      {
+        "student": "I'd like to write a test function to verify these examples. I'll create a simple function that takes the example text, calls `locate_tokens` on it, and then checks if the output matches the expected results. \n\nHere's a simple test function:\n```python\ndef test_locate_tokens(self):\n    examples = [\n        (\"Visit http://example.com for more information.\", [\n            (\"<url>\", 0, 14),\n            (\"for\", 15, 19),\n            (\"more\", 20, 24),\n            (\"information\", 25, 35)\n        ]),\n        (\"He can't believe it's true.\", [\n            (\"He\", 0, 2),\n            (\"can\", 3, 6),\n            (\"n\", 7, 8),\n            (\"believe\", 9, 16),\n            (\"it\", 17, 19),\n            (\"s\", 20, 21),\n            (\"true\", 22, 26)\n        ]),\n        (\"Check out https://quipu.ai and see if they're available.\", [\n            (\"<url>\", 0, 17),\n            (\"and\", 18, 22),\n            (\"see\", 23, 27),\n            (\"if\", 28, 31),\n            (\"they\", 32, 36),\n            (\"re\", 37, 39),\n            (\"available\", 40, 51)\n        ])\n    ]\n\n    for text"
+      }
+    ]
+  },
+  {
+    "namespace": "whittle.lines.analyze_line",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing the `analyze_line` function. Do you understand what the function is supposed to do, or would you like a brief overview?"
+      },
+      {
+        "student": "Hello! Nice to meet you too. I think I understand what the function is supposed to do. It's supposed to take a line of text and split it into tokens, and then pair each token with its normalized form. Is that correct?"
+      },
+      {
+        "tutor": "That's correct! Great understanding so far. Let's dive into the first step: importing the necessary functions and defining the `analyze_line` function signature. Do you have any questions about the imports or the function definition?"
+      },
+      {
+        "student": "I see that the function imports `fold_apostrophes` from `whittle.normalize`. I'm not familiar with this function. What does it do?"
+      },
+      {
+        "tutor": "`fold_apostrophes` replaces various types of apostrophes with a standard straight apostrophe. This ensures consistency in tokenization. Let's move forward by defining the `analyze_line` function and adding the first step: folding the apostrophes in the input text.\n\nHere's how we can start:\n\n```python\nfrom whittle.normalize import fold_apostrophes\n\ndef analyze_line(text: str, keep: Iterable[str] = ()) -> List[Tuple[str, str]]:\n    # Step 1: Fold typographic apostrophes in the text\n    text = fold_apostrophes(text)\n```\n\nWhat do you think about this first step?"
+      },
+      {
+        "student": "This first step makes sense to me. By folding the apostrophes, we ensure that the input text is consistent and easier to process. It's a good idea to standardize the apostrophes before doing further processing. What's the next step in the function?"
+      },
+      {
+        "tutor": "Great! Now that we've standardized the apostrophes, let's move on to the next step. We need to prepare the list of words that should be kept whole, which we'll call the \"keep\" list. This involves converting each word in `keep` to its normalized form.\n\nHere's how we can proceed:\n\n```python\n    # Step 2: Convert words in 'keep' to their normalized forms\n    protected_words = {fold_apostrophes(word).lower() for word in keep}\n```\n\nThis step ensures that we have a set of normalized forms of the words that should not be split. What do you think about this step?"
+      },
+      {
+        "student": "This step makes sense to me. By converting the words in `keep` to their normalized forms, we can ensure that we're comparing the input text with the correct normalized forms when checking if a word should be kept whole. This step also helps to prevent case-sensitive matching issues. What's the next step in the function?"
+      },
+      {
+        "tutor": "Perfect! Now let's move on to the next step: using the regular expression to find tokens in the text. We'll use `_TOKEN_RE` to find matches and process them accordingly.\n\nHere's how we can do it:\n\n```python\n    # Step 3: Use the regular expression to find tokens in the text\n    tokens = _TOKEN_RE.finditer(text)\n```\n\nThis will give us an iterator over matches. We can then process each match to determine if it's a URL, a word, or another type of token. What do you think about this step?"
+      },
+      {
+        "student": "It seems like we're using the `_TOKEN_RE` regular expression to find tokens in the text. This will help us identify URLs, words, and other types of tokens. I'm assuming the next step will be to process each match and determine its type. Can we use the `match.group()` method to get the matched token and then check if it's a URL or a word?"
+      },
+      {
+        "tutor": "Exactly! You're on the right track. Let's process each match and determine its type. We'll use `match.lastgroup` to check if it's a URL or a word. Here's how we can do it:\n\n```python\n    # Step 4: Process each match and determine its type\n    result = []\n    for match in tokens:\n        if match.lastgroup == 'url':\n            result.append((match.group(), match.group()))\n        elif match.lastgroup == 'word':\n            word = match.group()\n            normalized = word.lower()\n            if normalized in protected_words:\n                result.append((word, word))\n            else:\n                contraction = CONTRACTIONS.get(normalized)\n                if contraction:\n                    split_at, host_norm, clitic_norm = contraction\n                    result.append((word[:split_at], host_norm))\n                    result.append((word[split_at:], clitic_norm))\n                else:\n                    result.append((word, normalized))\n        else:\n            result.append((match.group(), match.group()))\n```\n\nThis code processes each match, checks if it's a URL or a word, and handles contractions appropriately. What do you think about this step?"
+      },
+      {
+        "student": "This step makes sense to me. It correctly handles URLs by keeping them as is, and words by checking if they're in the `protected_words` set (i.e., if they should be kept whole) or if they're contractions. If they're contractions, it splits them into their host and clitic tokens. If they're not contractions, it simply normalizes the word to lowercase. I'm glad we were able to complete the `analyze_line` function!"
+      }
+    ]
+  },
+  {
+    "namespace": "punctum.document.Document.excerpt",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by understanding the `Document` class and its dependencies. Can you explain what the `_tokens`, `_starts`, and `_ends` attributes represent?"
+      },
+      {
+        "student": "Nice to meet you, tutor!\n\nFrom what I understand, the `_tokens` attribute is a list of `Token` objects, which represent the tokens in the document, including their text, start and end offsets, and kind (e.g., word, punct).\n\nThe `_starts` attribute is a list of start offsets of the tokens, which is used for fast lookups and bisecting.\n\nThe `_ends` attribute is a list of end offsets of the tokens, which is also used for fast lookups and bisecting.\n\nAm I correct?"
+      },
+      {
+        "tutor": "Exactly! You've got it right. The `_tokens` list contains `Token` objects, and `_starts` and `_ends` are lists of offsets used for efficient token lookup. This setup is crucial for the `excerpt` function. Next, let's move on to the first step: defining the `excerpt` method. Can you try to implement the first part of the function, which raises a `ValueError` if `start` is negative or if `end` is smaller than `start`?"
+      },
+      {
+        "student": "Here's the implementation of the first part of the `excerpt` method:\n```python\ndef excerpt(self, start: int, end: int) -> List[str]:\n    if start < 0:\n        raise ValueError(f\"start must be non-negative, but got {start}\")\n    if end <= start:\n        raise ValueError(f\"end must be greater than start, but got start={start} and end={end}\")\n```\nLet me know if this looks correct!"
+      },
+      {
+        "tutor": "That looks perfect! You've correctly implemented the first part of the `excerpt` method by raising `ValueError` for invalid `start` and `end` values. \n\nNext, let's proceed to the second step: using `bisect_left` and `bisect_right` to find the relevant token indices. Can you try to call `bisect_left(self._starts, start)` and `bisect_right(self._ends, end)` to get the `first` and `stop` indices, respectively?"
+      },
+      {
+        "student": "Here's the implementation of the second part of the `excerpt` method:\n```python\nfirst = bisect_left(self._starts, start)\nstop = bisect_right(self._ends, end)\n```\nI'm using `bisect_left` to find the insertion point for `start` in the sorted list of token start offsets, and `bisect_right` to find the insertion point for `end` in the sorted list of token end offsets. This will give me the correct indices to slice the `_tokens` list."
+      },
+      {
+        "tutor": "Great job! That's the correct approach. Here's how you can incorporate these lines into your `excerpt` method:\n\n```python\nfirst = bisect_left(self._starts, start)\nstop = bisect_right(self._ends, end)\n```\n\nThese lines will help you determine the range of tokens that might be covered by the span. Next, we need to check the boundaries of these tokens to ensure they are fully covered by the span. Let's move on to the next step: checking the boundaries of the tokens. \n\nCan you add the logic to check if the `start` and `end` boundaries fall within any token and handle atomic tokens appropriately?"
+      },
+      {
+        "student": "Here's the implementation of the next part of the `excerpt` method:\n```python\nif first < stop:\n    for i in range(first, stop):\n        token = self._tokens[i]\n        if token.start < end and token.end > start:\n            if token.is_atomic:\n                raise punctum.errors.AtomicSplitError(token.text, token.start)\n            yield token.text\n```\nI'm iterating over the range of tokens that might be covered by the span, and checking if the `start` and `end` boundaries fall within each token. If a token is atomic, I raise an `AtomicSplitError`. If the token is not atomic and is fully covered by the span, I yield its text."
+      },
+      {
+        "tutor": "That's a great implementation! You've correctly handled the boundaries and atomic tokens. The next step is to finalize the method by collecting the fully covered tokens and returning them.\n\nHere's how you can complete the `excerpt` method:\n\n```python\nfrom bisect import bisect_left, bisect_right\nfrom typing import List\n\ndef excerpt(self, start: int, end: int) -> List[str]:\n    if start < 0:\n        raise ValueError(f\"start must be non-negative, but got {start}\")\n    if end <= start:\n        raise ValueError(f\"end must be greater than start, but got start={start} and end={end}\")\n    \n    first = bisect_left(self._starts, start)\n    stop = bisect_right(self._ends, end)\n    \n    if first < stop:\n        for i in range(first, stop):\n            token = self._tokens[i]\n            if token.start < end and token.end > start:\n                if token.is_atomic:\n                    raise punctum.errors.AtomicSplitError(token.text, token.start)\n                yield token.text\n    \n    return [canonical_form(text) for text in yield_list]\n\ndef canonical_form(text: str) -> str:\n    \"\"\"Lookup key for a token: NFKC-normalized, quotes folded to ASCII, then case-folded.\n    \n    Case folding is stronger than lower-casing, e.g. 'Straße' becomes 'strasse'.\n    \"\"\"\n    # Implementation of canonical_form"
+      },
+      {
+        "student": "I think I've completed the `excerpt` method. Here's the final implementation:\n```python\nfrom bisect import bisect_left, bisect_right\nfrom typing import List\nimport unicodedata\n\ndef excerpt(self, start: int, end: int) -> List[str]:\n    if start < 0:\n        raise ValueError(f\"start must be non-negative, but got {start}\")\n    if end <= start:\n        raise ValueError(f\"end must be greater than start, but got start={start} and end={end}\")\n    \n    first = bisect_left(self._starts, start)\n    stop = bisect_right(self._ends, end)\n    \n    if first < stop:\n        yield_list = []\n        for i in range(first, stop):\n            token = self._tokens[i]\n            if token.start < end and token.end > start:\n                if token.is_atomic:\n                    raise punctum.errors.AtomicSplitError(token.text, token.start)\n                yield_list.append(token.text)\n        return [canonical_form(text) for text in yield_list]\n\ndef canonical_form(text: str) -> str:\n    \"\"\"Lookup key for a token: NFKC-normalized, quotes folded to ASCII, then case-folded.\n    \n    Case folding is stronger than lower-casing, e.g. 'Straße' becomes 'strasse'.\n    \"\"\"\n    return unicodedata.normalize('NFKC', text).casefold()\n```\nI've implemented the `canonical_form"
+      }
+    ]
+  },
+  {
+    "namespace": "cleaver.words.cleave",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with the `cleave` function. Let's start by discussing your current understanding. Have you worked with regular expressions or the `re` module before?"
+      },
+      {
+        "student": "I've worked with regular expressions before, but not extensively. I've used the `re` module to match patterns in strings, but I'm not an expert. I see that the `_URL_RE` pattern is used in the `cleave` function, and I'm familiar with the `re.IGNORECASE` flag for case-insensitive matching. Is that the main part of the function I need to focus on?"
+      },
+      {
+        "tutor": "That's a good start! The `re` module and regular expressions are key here. Let's focus on how `re.finditer` can help us split the text into chunks. Can you try using `re.finditer(r\"\\S+\", text)` to get the chunks? This will give us the core parts of the text to process further."
+      },
+      {
+        "student": "I'll try using `re.finditer(r\"\\S+\", text)` to get the chunks. But before I do, I just want to clarify that `\\S+` matches one or more non-space characters, right? And `re.finditer` returns an iterator yielding match objects, so I can use the `group()` method to get the actual chunk text. Is that correct?"
+      },
+      {
+        "tutor": "Exactly! `\\S+` matches one or more non-space characters, and `re.finditer(r\"\\S+\", text)` returns an iterator of match objects. You can use `match.group()` to get the actual chunk text. Great next step! Let's implement this in the `cleave` function. Can you add this line to start splitting the text into chunks?"
+      },
+      {
+        "student": "Here's the updated `cleave` function with the `re.finditer` line added:\n```python\ndef cleave(text: str, max_tokens: Optional[int] = None) -> List[Pair]:\n    chunks = re.finditer(r\"\\S+\", text)\n    # ... rest of the function remains the same ...\n```\nNext, I'll use the `chunks` iterator to process each chunk and apply the tokenization rules. I'll start with the `peel_punctuation` function to remove leading and trailing punctuation from each chunk. How should I proceed from here?"
+      },
+      {
+        "tutor": "That's a great update! Now, let's move on to processing each chunk with `peel_punctuation`. Here’s a step-by-step guide:\n\n1. Iterate over each chunk using a loop.\n2. Use `peel_punctuation` to split the chunk into leading, core, and trailing parts.\n3. Handle each part according to the rules you described.\n\nHere’s how you can start implementing this:\n\n```python\ndef cleave(text: str, max_tokens: Optional[int] = None) -> List[Pair]:\n    chunks = re.finditer(r\"\\S+\", text)\n    result = []\n    token_count = 0\n    \n    for match in chunks:\n        chunk = match.group()\n        leading, core, trailing = peel_punctuation(chunk)\n        \n        # Process leading punctuation\n        for punc in leading:\n            result.append((punc, punc))\n            token_count += 1\n        \n        # Handle core part\n        if _URL_RE.match(core):\n            result.append((core, core))\n            token_count += 1\n        elif core.lower() in SPECIAL_CASES:\n            for piece in SPECIAL_CASES[core.lower()]:\n                surface = core[piece[\"start\"] : piece[\"start\"] + piece[\"length\"]]\n                norm = piece.get(\"norm\", surface.lower())\n                result.append((surface, norm))\n                token_count += 1\n        elif core:\n            result.append((core, core.lower()))\n            token_count +="
+      },
+      {
+        "student": "I'll finish implementing the `cleave` function. Here's the complete code:\n```python\ndef cleave(text: str, max_tokens: Optional[int] = None) -> List[Pair]:\n    chunks = re.finditer(r\"\\S+\", text)\n    result = []\n    token_count = 0\n    \n    for match in chunks:\n        chunk = match.group()\n        leading, core, trailing = peel_punctuation(chunk)\n        \n        # Process leading punctuation\n        for punc in leading:\n            result.append((punc, punc))\n            token_count += 1\n        \n        # Handle core part\n        if _URL_RE.match(core):\n            result.append((core, core))\n            token_count += 1\n        elif core.lower() in SPECIAL_CASES:\n            for piece in SPECIAL_CASES[core.lower()]:\n                surface = core[piece[\"start\"] : piece[\"start\"] + piece[\"length\"]]\n                norm = piece.get(\"norm\", surface.lower())\n                result.append((surface, norm))\n                token_count += 1\n        elif core:\n            result.append((core, core.lower()))\n            token_count += 1\n        \n        # Process trailing punctuation\n        for punc in trailing:\n            result.append((punc, punc))\n            token_count += 1\n        \n        # Check token limit\n        if max_tokens is not None and token_count >= max_tokens:\n            raise TokenLimitError(max_tokens, text.find(chunk))\n    \n    return"
+      }
+    ]
+  },
+  {
+    "namespace": "kerf.terms.index_terms",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by discussing your current understanding of the `index_terms` function. Have you worked with regular expressions before, or do you need a quick refresher?"
+      },
+      {
+        "student": "I'm familiar with regular expressions, but I'd love a quick refresher if possible. I've used them in the past for simple tasks like extracting email addresses or phone numbers, but I'm not sure if I'm up-to-date with the latest syntax and features."
+      },
+      {
+        "tutor": "Great to hear you're familiar with regular expressions! Let's quickly review the basics. Regular expressions are patterns used to match character combinations in strings. They can be simple, like matching a word, or complex, like matching URLs. We'll use `re` module functions like `finditer` and `compile` in our `index_terms` function. Ready to dive in?"
+      },
+      {
+        "student": "I think I'm ready! Can you explain what the `finditer` function does? And what's the difference between compiling a regular expression and just using it directly in a function?"
+      },
+      {
+        "tutor": "Sure! `finditer` returns an iterator yielding match objects for every non-overlapping match in the string. It's great for iterating over all matches in a text.\n\nCompiling a regex with `re.compile` caches the pattern, making it faster to use multiple times. Directly using `re` functions like `re.findall` or `re.search` is simpler but can be slower if you use the same pattern repeatedly.\n\nDo you want to try compiling a simple regex first?"
+      },
+      {
+        "student": "I think I'll try compiling a simple regex. What's a good simple regex to start with? Something like matching a word or a digit would be great, right?"
+      },
+      {
+        "tutor": "Perfect choice! Let's start with a simple regex to match words. Here's a basic pattern to match words:\n\n```python\nimport re\n\n# Compile a simple regex pattern to match words\nword_pattern = re.compile(r'[^\\W_]+')\n```\n\nThis pattern matches sequences of letters and digits, ignoring non-word characters. Next, let's integrate this into the `index_terms` function. Ready to add this pattern and handle words in the function?"
+      },
+      {
+        "student": "I'll add the compiled pattern to the `index_terms` function. I'll use it to find all words in the text and then process them as needed. Here's my attempt:\n\n```python\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    # ...\n    word_pattern = re.compile(r'[^\\W_]+')\n    words = word_pattern.findall(text)\n    # ...\n```\n\nNext, I'll need to decide how to process the words. Should I use the `finditer` function to iterate over the matches, or is there a better way to handle the words?"
+      },
+      {
+        "tutor": "That's a good start! Let's use `finditer` to handle the words more efficiently. This will allow us to process each match one by one, which is more flexible and easier to handle. Here’s how you can integrate it:\n\n```python\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    import re\n    \n    # Compile the word pattern\n    word_pattern = re.compile(r'[^\\W_]+')\n    \n    # Initialize the terms list\n    terms = []\n    \n    # Loop over all matches in the text\n    for match in word_pattern.finditer(text):\n        word = match.group()\n        \n        # Process the word based on keep_case flag\n        if not keep_case:\n            word = word.lower()\n        \n        # Add the word to the terms list\n        terms.append(word)\n    \n    return terms\n```\n\nThis code uses `finditer` to find all word matches in the text. For each match, it processes the word and appends it to the `terms` list. Now, let's move on to handling URLs and combine everything into the full function. Are you ready to add the URL handling next?"
+      },
+      {
+        "student": "I think I have a good understanding of how to handle words using `finditer`. Now, let's move on to handling URLs. I'll use the `is_url_term` function to identify URL terms and process them accordingly. Here's my attempt:\n\n```python\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    import re\n    \n    # Compile the word pattern\n    word_pattern = re.compile(r'[^\\W_]+')\n    \n    # Initialize the terms list\n    terms = []\n    \n    # Find all word matches in the text\n    for match in word_pattern.finditer(text):\n        word = match.group()\n        \n        # Process the word based on keep_case flag\n        if not keep_case:\n            word = word.lower()\n        \n        # Add the word to the terms list\n        terms.append(word)\n    \n    # Find all URL matches in the text\n    url_pattern = re.compile(r'https?://\\S+')\n    for match in url_pattern.finditer(text):\n        url = match.group()\n        \n        # Process the URL\n        url = url.lower()\n        url = url.replace('www.', '')\n        \n        # Add the URL to the terms list\n        terms.append('url:' + url)\n    \n    return terms\n```\n\nNext, I'd like to know how to handle the case where a word is longer than the maximum term length. Should I use a loop to split the word into smaller"
+      },
+      {
+        "tutor": "That's a great approach so far! Handling URLs and words is a good start. Now, let's focus on splitting long words into smaller pieces. We'll use the `piece_pattern` to achieve this. Here’s how you can integrate it:\n\n1. Import the necessary module.\n2. Define the `piece_pattern` using the `MAX_TERM_CHARS` from `kerf.settings`.\n3. Split long words into pieces and add them to the `terms` list.\n\nHere’s the updated code:\n\n```python\nfrom kerf.settings import MAX_TERM_CHARS\n\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    import re\n    \n    # Compile the word pattern\n    word_pattern = re.compile(r'[^\\W_]+')\n    \n    # Initialize the terms list\n    terms = []\n    \n    # Find all word matches in the text\n    for match in word_pattern.finditer(text):\n        word = match.group()\n        \n        # Process the word based on keep_case flag\n        if not keep_case:\n            word = word.lower()\n        \n        # Add the word to the terms list\n        if len(word) <= MAX_TERM_CHARS:\n            terms.append(word)\n        else:\n            # Split the word into pieces\n            piece_pattern = re.compile(r\".{1,\" + str(MAX_TERM_CHARS) + \"}\")\n            for piece in piece_pattern.findall(word):\n                terms.append(piece)\n    \n    # Find all URL matches in the text"
+      },
+      {
+        "student": "I think I have a good understanding of how to handle long words by splitting them into smaller pieces. Now, let's finish implementing the URL handling by adding the URL processing to the `terms` list. Here's my attempt:\n\n```python\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    import re\n    \n    # Compile the word pattern\n    word_pattern = re.compile(r'[^\\W_]+')\n    \n    # Initialize the terms list\n    terms = []\n    \n    # Find all word matches in the text\n    for match in word_pattern.finditer(text):\n        word = match.group()\n        \n        # Process the word based on keep_case flag\n        if not keep_case:\n            word = word.lower()\n        \n        # Add the word to the terms list\n        if len(word) <= MAX_TERM_CHARS:\n            terms.append(word)\n        else:\n            # Split the word into pieces\n            piece_pattern = re.compile(r\".{1,\" + str(MAX_TERM_CHARS) + \"}\")\n            for piece in piece_pattern.findall(word):\n                terms.append(piece)\n    \n    # Find all URL matches in the text\n    url_pattern = re.compile(r'https?://\\S+')\n    for match in url_pattern.finditer(text):\n        url = match.group()\n        \n        # Process the URL\n        url = url.lower()\n        url = url.replace('www.', '')\n        \n        # Add the URL to the terms list"
+      }
+    ]
+  }
+]

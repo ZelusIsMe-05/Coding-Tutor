@@ -1,0 +1,40 @@
+{
+  "task_id": "001",
+  "namespace": "lexmill.tokenizer.Tokenizer.tokenize",
+  "type": "method",
+  "class_name": "Tokenizer",
+  "function_name": "tokenize",
+  "completion_path": "lexmill/tokenizer.py",
+  "dependencies": {
+    "intra_class": [
+      "lexmill.tokenizer.Tokenizer._scan"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "lexmill.clitics.split_contraction",
+      "lexmill.offsets.utf16_offset",
+      "lexmill.tokens.Token"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `tokenize` on `Tokenizer` (keeping the existing `@text_input` decorator) that takes `text` and returns a list of `Token` objects.",
+    "2. Start an empty result list and iterate over `self._scan(text)`, which yields `(kind, chunk, char_start)` for every rule match in text order (kinds `url`, `number`, `word`, `symbol`) and already leaves out the kinds this tokenizer skips.",
+    "3. For chunks of kind `\"word\"`, split the chunk with `split_contraction` from `lexmill.clitics` (Penn Treebank style: \"can't\" gives \"ca\" + \"n't\", \"cannot\" gives \"can\" + \"not\", curly apostrophes are handled); for every other kind use the chunk as the only piece.",
+    "4. Walk over the pieces with a character cursor that starts at `char_start`; each piece ends at `cursor + len(piece)` in Python string indices.",
+    "5. Convert the piece's start and end indices with `utf16_offset(text, index)` from `lexmill.offsets`, because spans are stored in the annotation editor's UTF-16 code units, where an emoji counts as two.",
+    "6. Append `Token(piece, start_offset, end_offset, kind)` from `lexmill.tokens` (every piece keeps the chunk's kind) and move the cursor to the piece's end.",
+    "7. Return the list of tokens, which is empty when the text has no non-space characters."
+  ],
+  "tests": [
+    "tests/test_tokenize.py::test_words_symbols_and_numbers_get_spans_and_kinds",
+    "tests/test_tokenize.py::test_contractions_are_split_into_stem_and_clitic",
+    "tests/test_tokenize.py::test_fused_forms_and_typographic_apostrophes_are_split",
+    "tests/test_tokenize.py::test_spans_after_emoji_use_editor_offsets",
+    "tests/test_tokenize.py::test_clitic_spans_after_emoji_use_editor_offsets",
+    "tests/test_tokenize.py::test_url_is_one_token_without_trailing_punctuation",
+    "tests/test_tokenize.py::test_skipped_kinds_are_left_out",
+    "tests/test_tokenize.py::test_blank_text_gives_no_tokens"
+  ],
+  "naive_solution": "def tokenize(self, text):\n    import re\n    pattern = re.compile(\n        r\"(?P<url>(?:https?://|www\\.)\\S+)\"\n        r\"|(?P<number>\\d+(?:[.,]\\d+)*)\"\n        r\"|(?P<word>[^\\W\\d_]+(?:['\\u2019][^\\W\\d_]+)*)\"\n        r\"|(?P<punct>[^\\w\\s])\"\n    )\n    clitics = (\"n't\", \"'s\", \"'re\", \"'ve\", \"'ll\", \"'d\", \"'m\")\n    skip = set(getattr(self, \"skip_kinds\", ()))\n    tokens = []\n    for match in pattern.finditer(text):\n        kind = match.lastgroup\n        if kind in skip:\n            continue\n        surface = match.group()\n        start = match.start()\n        pieces = [surface]\n        if kind == \"word\":\n            lowered = surface.lower().replace(\"\\u2019\", \"'\")\n            for clitic in clitics:\n                if lowered.endswith(clitic) and len(lowered) > len(clitic):\n                    cut = len(surface) - len(clitic)\n                    pieces = [surface[:cut], surface[cut:]]\n                    break\n        for piece in pieces:\n            tokens.append(Token(piece, start, start + len(piece), kind))\n            start += len(piece)\n    return tokens\n",
+  "knowledge_notes": "Without the repository a student cannot know that matching is done by the private generator `self._scan` (which knows the rule order, the kind names `url`/`number`/`word`/`symbol`, the URL rule that leaves trailing punctuation out, and the skip set), that contractions follow the project's Penn Treebank rules including fused forms like 'cannot' (`split_contraction`), that spans must be converted to the editor's UTF-16 code units (`utf16_offset`), or the field order of `Token`. The naive attempt calls the kind 'punct' (test_words_symbols_and_numbers_get_spans_and_kinds), keeps the final '.' in the URL (test_url_is_one_token_without_trailing_punctuation), leaves 'cannot' whole (test_fused_forms_and_typographic_apostrophes_are_split), reports Python indices after emoji (both emoji tests) and does not see the skip set (test_skipped_kinds_are_left_out)."
+}

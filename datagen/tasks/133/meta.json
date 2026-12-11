@@ -1,0 +1,41 @@
+{
+  "task_id": "133",
+  "namespace": "vectura.cooc.count_cooccurrences",
+  "type": "function",
+  "class_name": null,
+  "function_name": "count_cooccurrences",
+  "completion_path": "vectura/cooc.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "vectura.cooc.CoocMatrix"
+    ],
+    "cross_file": [
+      "vectura.checks.check_window",
+      "vectura.text.tokenize",
+      "vectura.text.OOV",
+      "vectura.weighting.distance_weight"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `count_cooccurrences` that takes an iterable of raw `sentences`, an optional `window` (default 2) and an optional `min_count` (default 1), and returns a `CoocMatrix`.",
+    "2. Validate the window before counting anything by calling `check_window(window)` from `vectura.checks`; it raises `VecturaError` with code `\"window-out-of-range\"` when the window is not between 1 and `MAX_WINDOW`, and that error must propagate unchanged.",
+    "3. Tokenize every sentence with `tokenize` from `vectura.text`, which lower-cases the text and keeps only alphabetic words, so punctuation and numbers disappear before any position is counted.",
+    "4. Count how often each token occurs in the whole corpus with a `collections.Counter` over all tokenized sentences.",
+    "5. Inside each tokenized sentence, replace every token whose corpus count is below `min_count` with the `OOV` placeholder from `vectura.text`, keeping it at its position instead of deleting it.",
+    "6. Create an empty matrix with `CoocMatrix()` and, for each position `i` of a sentence, visit the later positions `j` from `i + 1` up to `i + window` that still lie inside the same sentence.",
+    "7. Weight each pair with `distance_weight(j - i, window)` from `vectura.weighting`, which decays linearly as `(window - distance + 1) / window`, and record it exactly once with `matrix.add(tokens[i], tokens[j], weight)`, because `add` already updates the mirrored cell.",
+    "8. Return the matrix once every sentence has been processed; an empty corpus naturally yields an empty matrix."
+  ],
+  "tests": [
+    "tests/test_count_cooccurrences.py::test_pairs_are_tokenized_and_recorded_symmetrically",
+    "tests/test_count_cooccurrences.py::test_weights_decay_linearly_across_the_window",
+    "tests/test_count_cooccurrences.py::test_numbers_are_not_tokens",
+    "tests/test_count_cooccurrences.py::test_rare_words_become_placeholder_and_keep_their_position",
+    "tests/test_count_cooccurrences.py::test_windows_do_not_cross_sentences",
+    "tests/test_count_cooccurrences.py::test_unsupported_window_reports_the_project_error_code",
+    "tests/test_count_cooccurrences.py::test_empty_corpus_gives_empty_matrix"
+  ],
+  "naive_solution": "def count_cooccurrences(sentences, window=2, min_count=1):\n    if window < 1:\n        raise ValueError(\"window must be a positive integer\")\n    tokenized = [sentence.lower().split() for sentence in sentences]\n    frequency = Counter(token for tokens in tokenized for token in tokens)\n    matrix = CoocMatrix()\n    for tokens in tokenized:\n        tokens = [token if frequency[token] >= min_count else \"<unk>\" for token in tokens]\n        for i, word in enumerate(tokens):\n            for j in range(i + 1, min(i + window + 1, len(tokens))):\n                matrix.add(word, tokens[j], 1.0 / (j - i))\n    return matrix\n",
+  "knowledge_notes": "Without the repository a student does not know that windows are validated by `check_window`, which raises `VecturaError` with code 'window-out-of-range' (also for windows above `MAX_WINDOW`), so a plain ValueError fails test_unsupported_window_reports_the_project_error_code. Splitting on whitespace instead of `tokenize` keeps 'sat.' and '1999' as tokens, failing test_pairs_are_tokenized_and_recorded_symmetrically and test_numbers_are_not_tokens. The usual 1/distance or flat weighting differs from the project's linear `distance_weight` once window > 2 (test_weights_decay_linearly_across_the_window). The placeholder for rare words is the `OOV` constant '<oov>', and rare words keep their position (test_rare_words_become_placeholder_and_keep_their_position). Calling `CoocMatrix.add` for both directions would double every weight, since `add` already mirrors the cell."
+}

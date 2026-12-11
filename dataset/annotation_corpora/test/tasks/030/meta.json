@@ -1,0 +1,44 @@
+{
+  "task_id": "030",
+  "namespace": "concordia.agreement.match_annotators",
+  "type": "function",
+  "class_name": null,
+  "function_name": "match_annotators",
+  "completion_path": "concordia/agreement.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "concordia.agreement.IGNORED_LABELS",
+      "concordia.agreement.SpanPair",
+      "concordia.agreement.AgreementReport"
+    ],
+    "cross_file": [
+      "concordia.tagset.canonical_label",
+      "concordia.spans.Span.overlap",
+      "concordia.config.MIN_OVERLAP"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `match_annotators` that takes the spans of the `first` and `second` annotator and an optional `labelled` flag (default True) and returns an `AgreementReport`.",
+    "2. For each side, keep only the spans whose `canonical_label(span.label)` from `concordia.tagset` (trimmed, upper-cased, chunk prefix such as 'B-' or 'I-' removed, aliases like PER -> PERSON and GPE -> LOCATION resolved) is not in `IGNORED_LABELS` (UNSURE, NOTE, SKIP), and sort the kept spans; `Span` objects sort by document, start, end, label.",
+    "3. Loop over every index pair `(i, a)` of the first list and `(j, b)` of the second list; when `labelled` is true, skip the pair if the canonical labels of `a` and `b` differ.",
+    "4. Score the pair with the static method `Span.overlap(a, b)` from `concordia.spans`, a Dice overlap (2 * shared characters / (len(a) + len(b)), 0.0 across documents), and keep `(-score, i, j)` as a candidate when the score is at least `MIN_OVERLAP` from `concordia.config` (0.6).",
+    "5. Sort the candidates ascending, which puts the largest overlap first and breaks ties by the smaller first index, then the smaller second index.",
+    "6. Walk through the candidates with two sets of used indices; skip a candidate whose first or second span is already used, otherwise mark both as used and append `SpanPair(left[i], right[j], score)` (fields first, second, overlap).",
+    "7. Sort the pairs by their first span so they come out in document order.",
+    "8. Collect the spans of each sorted list whose index was never used as the leftovers of the first and of the second annotator.",
+    "9. Return `AgreementReport(pairs, only_first, only_second)`."
+  ],
+  "tests": [
+    "tests/test_agreement.py::test_aliases_and_chunk_prefixes_are_resolved_before_comparing",
+    "tests/test_agreement.py::test_overlap_uses_the_project_measure_and_threshold",
+    "tests/test_agreement.py::test_largest_overlap_is_paired_first",
+    "tests/test_agreement.py::test_doubt_and_note_spans_are_left_out",
+    "tests/test_agreement.py::test_unlabelled_matching_ignores_tags",
+    "tests/test_agreement.py::test_spans_of_different_documents_never_pair",
+    "tests/test_agreement.py::test_results_are_listed_in_document_order",
+    "tests/test_agreement.py::test_equal_overlaps_go_to_the_earlier_first_span"
+  ],
+  "naive_solution": "def match_annotators(first, second, labelled=True):\n    def overlap(a, b):\n        if a.doc != b.doc:\n            return 0.0\n        shared = min(a.end, b.end) - max(a.start, b.start)\n        if shared <= 0:\n            return 0.0\n        return shared / (max(a.end, b.end) - min(a.start, b.start))\n\n    def position(span):\n        return (span.doc, span.start, span.end)\n\n    left = sorted(first, key=position)\n    right = sorted(second, key=position)\n    candidates = []\n    for i, a in enumerate(left):\n        for j, b in enumerate(right):\n            if labelled and a.label.upper() != b.label.upper():\n                continue\n            score = overlap(a, b)\n            if score >= 0.5:\n                candidates.append((-score, i, j))\n    candidates.sort()\n    taken_left, taken_right, pairs = set(), set(), []\n    for neg_score, i, j in candidates:\n        if i in taken_left or j in taken_right:\n            continue\n        taken_left.add(i)\n        taken_right.add(j)\n        pairs.append((left[i], right[j], -neg_score))\n    pairs.sort(key=lambda pair: position(pair[0]))\n    return AgreementReport(\n        pairs=pairs,\n        only_first=[s for i, s in enumerate(left) if i not in taken_left],\n        only_second=[s for j, s in enumerate(right) if j not in taken_right],\n    )\n",
+  "knowledge_notes": "Nothing in the docstring gives the overlap measure, the threshold, the tag mapping or the labels to ignore. The project compares canonical tags (`canonical_label`: 'PER' = 'B-PERSON', 'gpe' = 'LOC' = 'Location'), so raw or upper-cased labels fail test_aliases_and_chunk_prefixes_are_resolved_before_comparing and test_doubt_and_note_spans_are_left_out. Overlap is the Dice score from the static method `Span.overlap`, compared with `MIN_OVERLAP` = 0.6 from `concordia.config`. test_overlap_uses_the_project_measure_and_threshold catches the usual guesses: Jaccard misses the d3 pair (Dice 0.6, Jaccard 0.43) and reports 0.6 instead of 0.75 for d1, a 0.5 threshold accepts d2 (Dice 0.571), and containment (shared / shorter span) accepts d4. Spans labelled UNSURE or NOTE (also as 'I-NOTE') are dropped through `IGNORED_LABELS` instead of being reported as leftovers. Pairs must be `SpanPair` NamedTuples with an `overlap` field (test_largest_overlap_is_paired_first, 18/19). The naive solution uses Jaccard with a 0.5 threshold, upper-cased labels and plain tuples for pairs."
+}

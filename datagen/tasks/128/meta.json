@@ -1,0 +1,42 @@
+{
+  "task_id": "128",
+  "namespace": "wayfarer.decode.beam_viterbi",
+  "type": "function",
+  "class_name": null,
+  "function_name": "beam_viterbi",
+  "completion_path": "wayfarer/decode.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "wayfarer.decode.PRUNE_MARGIN",
+      "wayfarer.decode.Decoding"
+    ],
+    "cross_file": [
+      "wayfarer.models.SequenceScorer.tagset",
+      "wayfarer.models.SequenceScorer.transition_score",
+      "wayfarer.models.SequenceScorer.emission_score"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `beam_viterbi` that takes a `SequenceScorer` named `scorer` and a sequence of `words`, and returns a `Decoding`.",
+    "2. If `words` is empty, return `Decoding(tags=(), score=0.0, pruned=0)`.",
+    "3. Read the tag order from the `scorer.tagset` property and start with a single surviving hypothesis `{None: 0.0}`, where `None` stands for the sentence start; also prepare an empty list of backpointer dicts and a `pruned` counter set to 0.",
+    "4. For each word and each tag in tag order, look at every surviving previous tag and compute `prev_score + scorer.transition_score(prev, tag) + scorer.emission_score(tag, word)` (the abstract interface returns the start score when `prev` is None); keep the best score and its predecessor, replacing them only on a strictly greater score so that ties go to the earlier tag.",
+    "5. Store the column of best scores and the dict of predecessors, appending the predecessors to the backpointer list.",
+    "6. Prune the column: keep only the tags whose score is at least the column's best score minus the module constant `PRUNE_MARGIN` (4.5 log units), keep them in tag order as the new survivors, and add the number of dropped tags to `pruned`.",
+    "7. After the last word, take the surviving tag with the highest score; `max` over the survivors in tag order gives the earliest tag on a tie.",
+    "8. Recover the path by following the backpointers from the last position back to the second one, then reverse it.",
+    "9. Return `Decoding(tags=tuple(path), score=best_final_score, pruned=pruned)`."
+  ],
+  "tests": [
+    "tests/test_beam_viterbi.py::test_best_path_score_and_pruned_count_on_a_short_sentence",
+    "tests/test_beam_viterbi.py::test_hypothesis_inside_the_margin_survives_and_wins",
+    "tests/test_beam_viterbi.py::test_hypothesis_beyond_the_margin_is_pruned_even_if_it_would_win",
+    "tests/test_beam_viterbi.py::test_last_position_is_pruned_and_counted_too",
+    "tests/test_beam_viterbi.py::test_ties_go_to_the_tag_listed_first",
+    "tests/test_beam_viterbi.py::test_empty_sentence_gives_an_empty_decoding",
+    "tests/test_beam_viterbi.py::test_works_with_a_trained_hmm"
+  ],
+  "naive_solution": "def beam_viterbi(scorer, words):\n    if not words:\n        return Decoding(tags=(), score=0.0, pruned=0)\n    beam = 10.0  # usual log-space beam width\n    tags = list(scorer.tags)\n    pruned = 0\n    scores = {t: scorer.start_score(t) + scorer.emission_score(t, words[0]) for t in tags}\n    history = []\n    for word in words[1:]:\n        best = max(scores.values())\n        alive = {t: s for t, s in scores.items() if s >= best - beam}\n        pruned += len(scores) - len(alive)\n        new_scores, back = {}, {}\n        for t in tags:\n            prev = max(alive, key=lambda p: alive[p] + scorer.transition_score(p, t))\n            new_scores[t] = alive[prev] + scorer.transition_score(prev, t) + scorer.emission_score(t, word)\n            back[t] = prev\n        history.append(back)\n        scores = new_scores\n    best = max(scores.values())\n    pruned += sum(1 for s in scores.values() if s < best - beam)\n    last = max(scores, key=scores.get)\n    path = [last]\n    for back in reversed(history):\n        path.append(back[path[-1]])\n    return Decoding(tags=tuple(reversed(path)), score=scores[last], pruned=pruned)\n",
+  "knowledge_notes": "The docstring mentions 'the decoder's pruning margin' but not its value. The project's `PRUNE_MARGIN` is 4.5 log units, so only a margin between 4.25 and 4.75 passes test_hypothesis_inside_the_margin_survives_and_wins (a smaller guess such as 4 drops the winning VERB reading) and test_hypothesis_beyond_the_margin_is_pruned_even_if_it_would_win / test_last_position_is_pruned_and_counted_too (a usual guess such as 5, ln(100) or 10, or exact Viterbi without a beam, keeps it); test_best_path_score_and_pruned_count_on_a_short_sentence also needs a hypothesis exactly 4.5 behind to survive and expects 3 pruned states. The scorer is an abstract `SequenceScorer` whose API cannot be guessed: the tag order is the `tagset` property (not `tags`) and there is no separate start score, because `transition_score(None, tag)` scores the sentence start; a student who guesses `scorer.tags` or `scorer.start_score` fails every non-empty test. The `Decoding` dataclass fields (`tags`, `score`, `pruned`) come from the repository too."
+}

@@ -1,0 +1,38 @@
+{
+  "task_id": "078",
+  "namespace": "scholia.corpus.AnnotatedCorpus.amend",
+  "type": "method",
+  "class_name": "AnnotatedCorpus",
+  "function_name": "amend",
+  "completion_path": "scholia/corpus.py",
+  "dependencies": {
+    "intra_class": [
+      "scholia.corpus.AnnotatedCorpus._texts",
+      "scholia.corpus.AnnotatedCorpus._spans"
+    ],
+    "intra_file": [
+      "scholia.corpus.normalize_label"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a generator method named `amend` on `AnnotatedCorpus`, decorated with `@contextmanager`, that takes a `doc_id` and yields a draft list of `(start, end, label)` spans for use in a with statement.",
+    "2. Look up the document text with `self._texts[doc_id]`, which raises `KeyError` for an unknown id, and build the draft as a new list copied from `self._spans[doc_id]`, so the stored list is not touched while the block runs.",
+    "3. Yield the draft; if the with block raises, the exception comes out of the `yield`, the rest of the method is skipped and nothing is stored.",
+    "4. After the `yield`, loop over the draft and replace each label with `normalize_label(label)`, which trims and upper-cases it, removes a leading `B-` or `I-` prefix, turns runs of spaces or hyphens into `_` and maps aliases such as PERSON to PER and GPE to LOC.",
+    "5. Raise `ValueError` for a span unless `0 <= start < end <= len(text)` holds and the normalized label is not empty.",
+    "6. Add each cleaned `(start, end, label)` tuple to a set, so spans that became equal after normalization are merged.",
+    "7. Store `sorted(...)` of the set in `self._spans[doc_id]`, replacing the previous spans of the document."
+  ],
+  "tests": [
+    "tests/test_amend.py::test_draft_is_a_copy_committed_in_offset_order",
+    "tests/test_amend.py::test_labels_are_normalized_with_the_corpus_rules",
+    "tests/test_amend.py::test_spans_equal_after_normalization_are_merged",
+    "tests/test_amend.py::test_error_inside_the_block_discards_the_draft",
+    "tests/test_amend.py::test_invalid_span_raises_value_error_and_keeps_old_spans",
+    "tests/test_amend.py::test_clearing_the_draft_removes_every_span",
+    "tests/test_amend.py::test_unknown_document_raises_key_error"
+  ],
+  "naive_solution": "def amend(self, doc_id):\n    text = self.documents[doc_id]\n    draft = list(self.annotations.get(doc_id, []))\n    yield draft\n    cleaned = set()\n    for start, end, label in draft:\n        label = label.strip().upper()\n        if not 0 <= start < end <= len(text) or not label:\n            raise ValueError(f\"invalid span {(start, end, label)!r}\")\n        cleaned.add((start, end, label))\n    self.annotations[doc_id] = sorted(cleaned)\n",
+  "knowledge_notes": "A student who sees only the docstring has to guess where texts and spans live (`self._texts`, `self._spans`) and how labels are normalized. The corpus's `normalize_label` does far more than strip/upper: it drops BIO prefixes, joins words with '_' and maps aliases (PERSON -> PER, GPE -> LOC). test_labels_are_normalized_with_the_corpus_rules ('b-gpe' -> LOC, 'i-work of art' -> WORK_OF_ART) and test_spans_equal_after_normalization_are_merged ('person' and 'B-PER' merge into PER) catch a plain upper-casing, and the ' b- ' case of test_invalid_span_raises_value_error_and_keeps_old_spans needs the knowledge that a bare prefix normalizes to an empty label. Because `add_document` also goes through `amend`, wrong attribute names break every test."
+}

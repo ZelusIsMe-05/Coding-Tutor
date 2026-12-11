@@ -1,0 +1,43 @@
+{
+  "task_id": "122",
+  "namespace": "gistscore.rouge.RougeN.score",
+  "type": "method",
+  "class_name": "RougeN",
+  "function_name": "score",
+  "completion_path": "gistscore/rouge.py",
+  "dependencies": {
+    "intra_class": [
+      "gistscore.rouge.RougeN._grams",
+      "gistscore.rouge.RougeN._beta"
+    ],
+    "intra_file": [
+      "gistscore.rouge.Overlap"
+    ],
+    "cross_file": [
+      "gistscore.errors.ShortReferenceError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `score` on `RougeN` that takes a `candidate` string and a sequence of `references` and returns an `Overlap`.",
+    "2. Raise a `ValueError` if `references` is empty.",
+    "3. Count the candidate's n-grams with `self._grams(candidate)`, which lower-cases the text, keeps only alphanumeric tokens and builds n-grams of the scorer's order, and store the total number of candidate n-grams.",
+    "4. Compute `beta_sq = self._beta ** 2` once and start with no best result.",
+    "5. Loop over `enumerate(references)` and count each reference's n-grams with `self._grams(reference)`.",
+    "6. If a reference's Counter is empty, raise `ShortReferenceError(position)` from `gistscore.errors`, passing the reference's index, instead of a built-in exception.",
+    "7. Compute the clipped hits as `sum((cand & ref).values())`, then precision = hits / candidate total (0.0 when the candidate has no n-grams) and recall = hits / reference total.",
+    "8. Compute the F-score as (1 + beta_sq) * precision * recall / (beta_sq * precision + recall), or 0.0 when precision + recall is zero.",
+    "9. Keep this result as the best only if there is no best yet or its F-score is strictly higher, storing it as `Overlap(recall, precision, f_beta)` because the NamedTuple lists recall first.",
+    "10. After the loop, return the best `Overlap`."
+  ],
+  "tests": [
+    "tests/test_rouge_score.py::test_bigram_scores_against_a_single_reference",
+    "tests/test_rouge_score.py::test_tokens_ignore_case_and_punctuation",
+    "tests/test_rouge_score.py::test_matches_are_clipped_by_reference_counts",
+    "tests/test_rouge_score.py::test_f_score_uses_the_scorer_beta",
+    "tests/test_rouge_score.py::test_best_reference_wins_and_ties_keep_the_earliest",
+    "tests/test_rouge_score.py::test_reference_without_ngrams_raises_short_reference_error",
+    "tests/test_rouge_score.py::test_missing_references_and_empty_candidate"
+  ],
+  "naive_solution": "def score(self, candidate, references):\n    if not references:\n        raise ValueError(\"at least one reference is required\")\n\n    def ngrams(text):\n        tokens = text.lower().split()\n        return Counter(tuple(tokens[i:i + self.n]) for i in range(len(tokens) - self.n + 1))\n\n    cand = ngrams(candidate)\n    cand_total = sum(cand.values())\n    best = None\n    for reference in references:\n        ref = ngrams(reference)\n        if not ref:\n            raise ValueError(\"reference is shorter than n\")\n        hits = sum((cand & ref).values())\n        precision = hits / cand_total if cand_total else 0.0\n        recall = hits / sum(ref.values())\n        if precision + recall == 0:\n            f = 0.0\n        else:\n            b2 = self.beta ** 2\n            f = (1 + b2) * precision * recall / (b2 * precision + recall)\n        if best is None or f > best.fmeasure:\n            best = Overlap(precision=precision, recall=recall, fmeasure=f)\n    return best\n",
+  "knowledge_notes": "From the signature and docstring alone a student cannot know that n-grams come from `self._grams` (lower-cased, punctuation-free tokens at order `self._n`; a `.split()` guess fails test_tokens_ignore_case_and_punctuation), that beta is stored in `self._beta` (test_f_score_uses_the_scorer_beta), that `Overlap` is a NamedTuple whose fields are `recall, precision, f_beta` in that order (building it as precision/recall/fmeasure fails every positional and attribute check, e.g. test_bigram_scores_against_a_single_reference), or that a reference without any n-gram must raise the project's `ShortReferenceError` carrying its index rather than a `ValueError` (test_reference_without_ngrams_raises_short_reference_error)."
+}

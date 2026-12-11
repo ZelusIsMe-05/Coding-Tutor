@@ -1,0 +1,41 @@
+{
+  "task_id": "062",
+  "namespace": "augury.model.NgramModel.probe",
+  "type": "method",
+  "class_name": "NgramModel",
+  "function_name": "probe",
+  "completion_path": "augury/model.py",
+  "dependencies": {
+    "intra_class": [
+      "augury.model.NgramModel._followers",
+      "augury.model.NgramModel._vocab"
+    ],
+    "intra_file": [
+      "augury.model.normalize_token"
+    ],
+    "cross_file": [
+      "augury.estimators.lookup_estimator"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `probe` on `NgramModel` that takes an `expression` string and an optional `estimator` name (default \"mle\") and returns a float.",
+    "2. Resolve the estimator once with `lookup_estimator(estimator)` from `augury.estimators`; it ignores case, spaces, hyphens and underscores, knows aliases such as 'add-one' (Laplace) or 'jeffreys-perks' (add one half), raises `UnknownEstimator` (a KeyError subclass) for anything else, and returns a function `(count, context_total, vocab_size) -> float`.",
+    "3. Start a running product at 1.0, split the expression on '*', and match each piece with `re.fullmatch` against a pattern such as `\\s*[Pp]\\(\\s*([^\\s|()]+)\\s*(?:\\|([^|()]*))?\\)\\s*`, raising ValueError if any piece does not match.",
+    "4. Normalize the predicted word and every whitespace-separated context word with `normalize_token(token, self._vocab)`, which keeps '<s>' and '</s>', lower-cases, turns numbers such as '42' or '1,000' into '<num>', and maps anything outside the vocabulary to '<unk>'; build the context as a tuple.",
+    "5. Fetch the Counter of words that followed that context from `self._followers`, whose keys are context tuples (the empty tuple holds the unigram counts), and use an empty Counter when the context was never seen.",
+    "6. Call the estimator with the word's count in that Counter, the sum of the Counter's values, and `len(self._vocab)`, the vocabulary size that includes '<unk>' and '</s>' but not '<s>'.",
+    "7. Multiply each factor's probability into the running product and return the product after the last factor."
+  ],
+  "tests": [
+    "tests/test_probe.py::test_single_factor_is_normalized_like_training_text",
+    "tests/test_probe.py::test_factors_multiply_and_accept_sentence_markers",
+    "tests/test_probe.py::test_numbers_share_one_token",
+    "tests/test_probe.py::test_words_outside_the_vocabulary_become_unknown",
+    "tests/test_probe.py::test_estimator_aliases_resolve_through_the_registry",
+    "tests/test_probe.py::test_unseen_context_has_no_counts",
+    "tests/test_probe.py::test_unknown_estimator_raises_the_registry_error",
+    "tests/test_probe.py::test_malformed_factors_are_rejected"
+  ],
+  "naive_solution": "def probe(self, expression, estimator=\"mle\"):\n    import re\n\n    name = estimator.strip().lower()\n    if name not in (\"mle\", \"laplace\"):\n        raise ValueError(f\"unknown estimator: {estimator!r}\")\n    unigrams = {gram: c for gram, c in self.counts.items() if len(gram) == 1}\n    vocab_size = len(unigrams)\n    result = 1.0\n    for piece in expression.split(\"*\"):\n        match = re.fullmatch(r\"\\s*[Pp]\\(\\s*(\\S+?)\\s*(?:\\|\\s*(.*?))?\\s*\\)\\s*\", piece)\n        if match is None:\n            raise ValueError(f\"malformed factor: {piece.strip()!r}\")\n        word = match.group(1).lower()\n        context = tuple(w.lower() for w in (match.group(2) or \"\").split())\n        count = self.counts.get(context + (word,), 0)\n        total = self.counts.get(context, 0) if context else sum(unigrams.values())\n        if name == \"mle\":\n            p = count / total if total else 0.0\n        else:\n            p = (count + 1) / (total + vocab_size)\n        result *= p\n    return result\n",
+  "knowledge_notes": "A student without the repository does not know that the counts live in `self._followers` as context tuple -> Counter of next words, that the vocabulary is `self._vocab` (whose size counts '<unk>' and '</s>' but not '<s>'), that training folds numbers to '<num>' and rare words to '<unk>' (`normalize_token`), or that estimators come from a registry with aliases (`lookup_estimator`). Lower-casing alone gives 0 for 'P(miles | 42)' and 'P(1,000)' (test_numbers_share_one_token) and for 'P(zebra | Dog)' (test_words_outside_the_vocabulary_become_unknown). Hard-coding 'mle'/'laplace' rejects 'Add-One' and 'jeffreys perks' and raises ValueError instead of `UnknownEstimator` for 'kneser-ney' (test_estimator_aliases_resolve_through_the_registry, test_unknown_estimator_raises_the_registry_error). Taking the vocabulary size from the observed unigrams gives 9 instead of 10, so Laplace yields 2/10 instead of 2/11 and 1/9 instead of 0.1 (test_unseen_context_has_no_counts)."
+}

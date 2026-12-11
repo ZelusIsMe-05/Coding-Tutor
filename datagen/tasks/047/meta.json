@@ -1,0 +1,35 @@
+{
+  "task_id": "047",
+  "namespace": "rummage.boolean.intersect_terms",
+  "type": "function",
+  "class_name": null,
+  "function_name": "intersect_terms",
+  "completion_path": "rummage/boolean.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "rummage.analysis.fold_term"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `intersect_terms` that takes a `postings` mapping (term -> ascending document ids) and an iterable of raw query `terms`, and returns a list of document ids.",
+    "2. Fold every raw term with `fold_term` from `rummage.analysis`, which strips accents, casefolds, drops a trailing possessive 's or ’s, deletes apostrophes and hyphens, and returns '' for stop words.",
+    "3. Skip the terms that fold to the empty string and keep each remaining key only once, in first-seen order.",
+    "4. If no key remains, return an empty list.",
+    "5. Look up each key with `postings.get(key)`; if any key has no posting list or an empty one, return an empty list.",
+    "6. Sort the posting lists by length so that the shortest list is processed first.",
+    "7. Use `functools.reduce` to intersect the lists, starting from a `set` of the shortest list and calling `intersection` with each of the other lists, so the postings themselves are never modified.",
+    "8. Return the common document ids sorted in ascending order."
+  ],
+  "tests": [
+    "tests/test_intersect_terms.py::test_query_terms_are_folded_like_the_documents",
+    "tests/test_intersect_terms.py::test_possessives_and_hyphens_fold_away",
+    "tests/test_intersect_terms.py::test_stop_words_are_ignored_rather_than_unmatched",
+    "tests/test_intersect_terms.py::test_a_term_missing_from_the_index_empties_the_result",
+    "tests/test_intersect_terms.py::test_query_without_usable_terms_returns_empty_list",
+    "tests/test_intersect_terms.py::test_repeated_terms_count_once_and_postings_are_untouched"
+  ],
+  "naive_solution": "def intersect_terms(postings, terms):\n    keys = {term.strip().lower() for term in terms if term.strip()}\n    if not keys:\n        return []\n    result = None\n    for key in keys:\n        ids = set(postings.get(key, ()))\n        result = ids if result is None else result & ids\n    return sorted(result)\n",
+  "knowledge_notes": "The intersection logic is described by the docstring, but 'folded exactly the way the documents were folded' hides the project's `fold_term` rules: accents are stripped (CAFÉ -> cafe, Crêpes -> crepes), a possessive 's or ’s is dropped (Anna’s -> anna), hyphens and apostrophes are deleted (e-mail -> email), and stop words fold to '' and must be ignored rather than treated as missing terms. A student who lower-cases the terms finds no posting list for 'café', 'anna’s' or 'e-mail' and returns [], and treats 'the' and 'to' as unmatched terms. test_query_terms_are_folded_like_the_documents, test_possessives_and_hyphens_fold_away, test_stop_words_are_ignored_rather_than_unmatched and test_repeated_terms_count_once_and_postings_are_untouched catch this; test_a_term_missing_from_the_index_empties_the_result stops a student from simply skipping unknown terms."
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "011",
+  "namespace": "quarry.query.split_query",
+  "type": "function",
+  "class_name": null,
+  "function_name": "split_query",
+  "completion_path": "quarry/query.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "quarry.errors.QuerySyntaxError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `split_query` that takes the raw query `text` and returns a list of token strings.",
+    "2. Create an empty `tokens` list and a position `i = 0`, and loop while `i` is smaller than `len(text)`.",
+    "3. If `text[i]` is whitespace, advance by one and continue.",
+    "4. If `text[i]` is \"+\" or \"-\", append it as a token of its own only when a next character exists and is not whitespace; advance by one in both cases and continue.",
+    "5. If `text[i]` is a double quote, look for the closing quote with `text.find('\"', i + 1)`.",
+    "6. If there is no closing quote, raise `QuerySyntaxError` from `quarry.errors` with a message and the position `i` of the opening quote as its second argument, which the exception stores as `offset`; do not raise a built-in exception.",
+    "7. Otherwise collapse the whitespace of the text between the quotes with `\" \".join(inner.split())` and, if the result is not empty, append it wrapped in double quotes.",
+    "8. Move `i` just past the closing quote and continue.",
+    "9. For any other character, scan forward until whitespace, a double quote or the end of the text, and append that slice as a word token.",
+    "10. After the loop, return `tokens`."
+  ],
+  "tests": [
+    "tests/test_split_query.py::test_words_and_phrases_become_tokens_in_order",
+    "tests/test_split_query.py::test_leading_signs_are_split_from_words_and_phrases",
+    "tests/test_split_query.py::test_detached_signs_are_dropped_and_inner_hyphens_kept",
+    "tests/test_split_query.py::test_a_quote_ends_the_word_before_it",
+    "tests/test_split_query.py::test_blank_phrases_and_blank_text_give_no_tokens",
+    "tests/test_split_query.py::test_unterminated_phrase_raises_syntax_error_at_the_opening_quote"
+  ],
+  "naive_solution": "def split_query(text):\n    tokens = []\n    i, n = 0, len(text)\n    while i < n:\n        ch = text[i]\n        if ch.isspace():\n            i += 1\n        elif ch in \"+-\":\n            if i + 1 < n and not text[i + 1].isspace():\n                tokens.append(ch)\n            i += 1\n        elif ch == '\"':\n            end = text.find('\"', i + 1)\n            if end < 0:\n                raise ValueError(f\"unterminated phrase starting at offset {i}\")\n            phrase = \" \".join(text[i + 1:end].split())\n            if phrase:\n                tokens.append('\"' + phrase + '\"')\n            i = end + 1\n        else:\n            j = i\n            while j < n and not text[j].isspace() and text[j] != '\"':\n                j += 1\n            tokens.append(text[i:j])\n            i = j\n    return tokens\n",
+  "knowledge_notes": "The tokenizing rules are fully specified by the docstring, so the repository knowledge lies in the error: the docstring only says that a missing closing quote raises 'the project's query syntax error, located at the opening quote'. A student without the repository raises ValueError (or SyntaxError) with the position in the message, which fails test_unterminated_phrase_raises_syntax_error_at_the_opening_quote: it expects `QuerySyntaxError` from `quarry.errors`, whose constructor takes the message and the offset and stores the latter as `.offset` (4 and 9 in the test, the positions of the unmatched opening quotes, not the end of the text). The other tests pin the tokenizer behavior the docstring promises."
+}

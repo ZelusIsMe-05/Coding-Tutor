@@ -1,0 +1,42 @@
+{
+  "task_id": "080",
+  "namespace": "sequitur.model.NGramModel.autocomplete",
+  "type": "method",
+  "class_name": "NGramModel",
+  "function_name": "autocomplete",
+  "completion_path": "sequitur/model.py",
+  "dependencies": {
+    "intra_class": [
+      "sequitur.model.NGramModel.order",
+      "sequitur.model.NGramModel.START",
+      "sequitur.model.NGramModel.END",
+      "sequitur.model.NGramModel._known",
+      "sequitur.model.NGramModel._followers"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "sequitur.settings.MIN_PREDICTION_SHARE"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `autocomplete` on `NGramModel` that takes the `history` words and an optional `max_words` (default 5) and returns a list of suggested words.",
+    "2. Raise a `ValueError` if `max_words` is negative.",
+    "3. Build the working word list: `self.order - 1` copies of `self.START` followed by every history word mapped through `self._known`, which turns words outside the vocabulary into the unknown-word symbol (for example `list(chain(repeat(self.START, self.order - 1), map(self._known, history)))` with `itertools`).",
+    "4. Loop while fewer than `max_words` words have been produced, and in each round take the context as the tuple of the last `self.order - 1` items of the working list.",
+    "5. Look up the `Counter` of continuations with `self._followers.get(context)` (do not index the defaultdict) and stop if there is none or it is empty.",
+    "6. Pick the best continuation: the highest count, ties broken alphabetically, e.g. `min(followers.items(), key=lambda item: (-item[1], item[0]))`.",
+    "7. Stop if the best word is `self.END`, or if its count divided by the sum of all counts in that `Counter` is below `MIN_PREDICTION_SHARE` imported from `sequitur.settings`.",
+    "8. Otherwise append the word to both the completion and the working list; after the loop, return the completion."
+  ],
+  "tests": [
+    "tests/test_autocomplete.py::test_completion_from_empty_history_follows_most_frequent_words",
+    "tests/test_autocomplete.py::test_end_of_sentence_stops_without_being_returned",
+    "tests/test_autocomplete.py::test_uncertain_prediction_ends_the_completion",
+    "tests/test_autocomplete.py::test_unknown_history_word_uses_the_unknown_context",
+    "tests/test_autocomplete.py::test_context_is_padded_and_spans_order_minus_one_words",
+    "tests/test_autocomplete.py::test_max_words_caps_the_completion",
+    "tests/test_autocomplete.py::test_unseen_context_gives_empty_completion"
+  ],
+  "naive_solution": "def autocomplete(self, history, max_words=5):\n    if max_words < 0:\n        raise ValueError(\"max_words must be non-negative\")\n    words = [\"<s>\"] * (self.order - 1) + list(history)\n    completion = []\n    while len(completion) < max_words:\n        context = tuple(words[-(self.order - 1):])\n        counts = self.counts.get(context)\n        if not counts:\n            break\n        best, count = min(counts.items(), key=lambda item: (-item[1], item[0]))\n        if best == \"</s>\" or count / sum(counts.values()) < 0.5:\n            break\n        completion.append(best)\n        words.append(best)\n    return completion\n",
+  "knowledge_notes": "The minimum prediction share is the project constant MIN_PREDICTION_SHARE = 0.35 in sequitur.settings; no threshold or a guessed 0.5 fails test_uncertain_prediction_ends_the_completion (1/3 must stop, 2/5 must continue). A student also has to know that continuation counts live in `self._followers` (keyed by tuples of `self.order - 1` words), that the context is padded with `self.START` (test_completion_from_empty_history_follows_most_frequent_words, test_context_is_padded_and_spans_order_minus_one_words), that history words go through `self._known` so unseen words hit the unknown-word context (test_unknown_history_word_uses_the_unknown_context), and that the end symbol is `self.END` (test_end_of_sentence_stops_without_being_returned)."
+}

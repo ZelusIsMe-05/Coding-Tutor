@@ -1,0 +1,35 @@
+{
+  "task_id": "110",
+  "namespace": "asterism.wildcard.WildcardIndex.expand",
+  "type": "method",
+  "class_name": "WildcardIndex",
+  "function_name": "expand",
+  "completion_path": "asterism/wildcard.py",
+  "dependencies": {
+    "intra_class": [
+      "asterism.wildcard.WildcardIndex._postings",
+      "asterism.wildcard.WildcardIndex.NoExpansion",
+      "asterism.wildcard.WildcardIndex._expansion_order"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `expand` on `WildcardIndex` that takes a `pattern` and an optional `limit` (default 5) and returns a list of indexed terms.",
+    "2. Raise a `ValueError` if the pattern does not end with `*`; otherwise drop the trailing `*` and lower-case the rest to get the prefix.",
+    "3. Collect every term key of `self._postings` (the dict from each term to the set of ids of the documents that contain it) that starts with the prefix.",
+    "4. If no term matches, raise the nested exception class `self.NoExpansion` (a `LookupError` subclass) with the pattern as its message.",
+    "5. Sort the matching terms with `self._expansion_order` as the key, which orders by document frequency descending, then by term length ascending, then alphabetically.",
+    "6. Return the first `limit` terms of the sorted list."
+  ],
+  "tests": [
+    "tests/test_expand.py::test_terms_found_in_more_documents_come_first",
+    "tests/test_expand.py::test_frequency_ties_prefer_shorter_terms",
+    "tests/test_expand.py::test_limit_keeps_only_the_best_terms",
+    "tests/test_expand.py::test_default_limit_is_five",
+    "tests/test_expand.py::test_unmatched_prefix_raises_the_index_error",
+    "tests/test_expand.py::test_pattern_without_wildcard_is_rejected"
+  ],
+  "naive_solution": "def expand(self, pattern, limit=5):\n    if not pattern.endswith(\"*\"):\n        raise ValueError(f\"pattern must end with '*': {pattern!r}\")\n    prefix = pattern[:-1].lower()\n    matches = [term for term in self.postings if term.startswith(prefix)]\n    if not matches:\n        raise LookupError(f\"no indexed term matches {pattern!r}\")\n    matches.sort(key=lambda term: (-len(self.postings[term]), term))\n    return matches[:limit]\n",
+  "knowledge_notes": "A student who sees only the signature and docstring does not know that postings live in `self._postings`, that the no-match error is the nested class `WildcardIndex.NoExpansion` (raising `LookupError` or `KeyError` does not satisfy `pytest.raises(WildcardIndex.NoExpansion)`), or that the expansion order in `_expansion_order` breaks document-frequency ties by term length before the alphabet. test_frequency_ties_prefer_shorter_terms ('infra' before 'informal') and test_default_limit_is_five ('rent' before 'reach' and 'reads') fail with a plain alphabetical tie-break; test_unmatched_prefix_raises_the_index_error fails with a built-in exception."
+}

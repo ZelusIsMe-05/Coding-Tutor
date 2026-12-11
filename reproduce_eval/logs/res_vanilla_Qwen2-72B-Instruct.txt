@@ -1,0 +1,10 @@
+Post-test Evaluation for output/student_posttest/vanilla/Qwen2-72B-Instruct ...
+Low Recall: 56.914% ± 4.155%	Low TOR-Recall: 131.764%
+Med Recall: 59.196% ± 4.319%	Med TOR-Recall: 13.731%
+High Recall: 68.172% ± 3.160%	High TOR-Recall: 11.490%
+Avg Recall: 61.427% ± 1.922%	Avg TOR-Recall: 33.778%
+
+Low Pass: 28.325% ± 8.781%	Low TOR-Pass: 128.185%
+Med Pass: 28.886% ± 7.427%	Med TOR-Pass: 53.727%
+High Pass: 39.214% ± 6.830%	High TOR-Pass: 21.358%
+Avg Pass: 32.142% ± 7.023%	Avg TOR-Pass: 51.811%

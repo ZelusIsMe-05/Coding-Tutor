@@ -1,0 +1,41 @@
+{
+  "task_id": "055",
+  "namespace": "chisel.words.word_tokens",
+  "type": "function",
+  "class_name": null,
+  "function_name": "word_tokens",
+  "completion_path": "chisel/words.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "chisel.words.URL_RE",
+      "chisel.words.split_chunk"
+    ],
+    "cross_file": [
+      "chisel.normalize.clean",
+      "chisel.errors.TokenLimitExceeded"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `word_tokens` that takes raw `text` and an optional `limit` (default None) and returns a list of token strings.",
+    "2. If `limit` is not None and smaller than 1, raise a `ValueError`.",
+    "3. Run the text through `clean` from `chisel.normalize`, which applies NFKC, straightens curly quotes, deletes zero-width characters and soft hyphens so the pieces around them join, and collapses whitespace; then loop over the whitespace-separated chunks of the cleaned text.",
+    "4. Search each chunk with the module's `URL_RE`, which matches addresses starting with http://, https:// or www. and never ends on punctuation such as '.', ')' or '!'.",
+    "5. If there is no URL in the chunk, extend the token list with `split_chunk(chunk)`, which splits words from single punctuation marks and detaches clitics Penn-Treebank style ('can't' -> 'ca', 'n't'), and move on to the next chunk.",
+    "6. If a URL is found, extend the tokens with `split_chunk` of the text before the match, append the matched URL text unchanged, and extend with `split_chunk` of the text after the match.",
+    "7. After all chunks, if `limit` is not None and the number of tokens is greater than `limit`, raise `TokenLimitExceeded(limit, len(tokens))` from `chisel.errors`.",
+    "8. Return the token list."
+  ],
+  "tests": [
+    "tests/test_word_tokens.py::test_contractions_are_split_into_stem_and_clitic",
+    "tests/test_word_tokens.py::test_zero_width_characters_and_curly_apostrophes_are_cleaned",
+    "tests/test_word_tokens.py::test_compatibility_forms_and_soft_hyphens_are_normalized",
+    "tests/test_word_tokens.py::test_url_keeps_its_text_but_not_trailing_punctuation",
+    "tests/test_word_tokens.py::test_www_address_inside_brackets_is_one_token",
+    "tests/test_word_tokens.py::test_limit_counts_clitics_and_raises_the_project_error",
+    "tests/test_word_tokens.py::test_blank_or_invisible_text_gives_no_tokens",
+    "tests/test_word_tokens.py::test_limit_below_one_is_rejected"
+  ],
+  "naive_solution": "def word_tokens(text, limit=None):\n    import re\n    import unicodedata\n\n    if limit is not None and limit < 1:\n        raise ValueError(\"limit must be at least 1\")\n    text = unicodedata.normalize(\"NFC\", text)\n    text = text.replace(\"\\u2019\", \"'\").replace(\"\\u2018\", \"'\")\n    url_re = re.compile(r\"(?:https?://|www\\.)\\S+\")\n    word_re = re.compile(r\"\\w+(?:'\\w+)*|[^\\w\\s]\")\n\n    def split_words(chunk):\n        out = []\n        for piece in word_re.findall(chunk):\n            stem, apostrophe, rest = piece.partition(\"'\")\n            if apostrophe and stem and rest:\n                out.extend([stem, \"'\" + rest])\n            else:\n                out.append(piece)\n        return out\n\n    tokens = []\n    for chunk in text.split():\n        match = url_re.search(chunk)\n        if match is None:\n            tokens.extend(split_words(chunk))\n            continue\n        url = match.group()\n        trimmed = url.rstrip(\".,;:!?)]}'\\\"\")\n        tokens.extend(split_words(chunk[:match.start()]))\n        tokens.append(trimmed)\n        tokens.extend(split_words(url[len(trimmed):] + chunk[match.end():]))\n    if limit is not None and len(tokens) > limit:\n        raise ValueError(f\"{len(tokens)} tokens exceed the limit of {limit}\")\n    return tokens\n",
+  "knowledge_notes": "The cleanup trap is `clean`: besides NFKC and straight quotes it deletes zero-width characters, byte-order marks and soft hyphens and joins the pieces around them, so 'data\\u200bbase' becomes 'database' and 'Co\\u00adoperation' becomes 'Cooperation'; a student who only normalizes Unicode and replaces curly apostrophes fails test_zero_width_characters_and_curly_apostrophes_are_cleaned, test_compatibility_forms_and_soft_hyphens_are_normalized and test_blank_or_invisible_text_gives_no_tokens. `split_chunk` detaches clitics Penn-Treebank style ('can't' -> 'ca' + 'n't'), not at the apostrophe ('can' + ''t'), which test_contractions_are_split_into_stem_and_clitic and test_limit_counts_clitics_and_raises_the_project_error check. `URL_RE` also accepts www. addresses and stops before trailing punctuation; a guessed 'https?://\\S+' fails both URL tests. Going over the limit must raise `TokenLimitExceeded`, not ValueError."
+}

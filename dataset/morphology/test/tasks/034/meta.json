@@ -1,0 +1,36 @@
+{
+  "task_id": "034",
+  "namespace": "suffixer.induce.SuffixInducer.find_signatures",
+  "type": "method",
+  "class_name": "SuffixInducer",
+  "function_name": "find_signatures",
+  "completion_path": "suffixer/induce.py",
+  "dependencies": {
+    "intra_class": [
+      "suffixer.induce.SuffixInducer._min_stem"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `find_signatures` on `SuffixInducer` that takes an iterable of `words` and returns a dict mapping signatures (tuples of endings) to lists of stems.",
+    "2. Build the vocabulary as a set: strip and lower-case every word, so that repeats count once.",
+    "3. Drop every vocabulary entry that is not purely alphabetic (`str.isalpha()`), such as hyphenated words or words with digits.",
+    "4. Create a `defaultdict(set)` that maps each candidate stem to the set of endings seen after it.",
+    "5. For every word, loop over the cut positions from `self._min_stem` (the minimum stem length, 4 unless the constructor was given another value) up to and including `len(word)`.",
+    "6. At each cut, add `word[cut:]` to the set of `word[:cut]`; the last cut adds the empty ending ''.",
+    "7. Create a `defaultdict(list)` that maps a signature to its stems, and for each stem with at least two different endings append the stem under the key `tuple(sorted(endings))`.",
+    "8. Discard the signatures that have fewer than two stems.",
+    "9. Return a plain dict in which each remaining signature maps to its stems sorted alphabetically."
+  ],
+  "tests": [
+    "tests/test_find_signatures.py::test_regular_verbs_share_one_signature",
+    "tests/test_find_signatures.py::test_default_minimum_stem_rules_out_short_stems",
+    "tests/test_find_signatures.py::test_minimum_stem_length_comes_from_the_inducer",
+    "tests/test_find_signatures.py::test_every_shared_cut_point_yields_a_signature",
+    "tests/test_find_signatures.py::test_case_repeats_and_non_alphabetic_words_are_normalized",
+    "tests/test_find_signatures.py::test_signature_of_a_single_stem_is_dropped"
+  ],
+  "naive_solution": "def find_signatures(self, words):\n    from collections import defaultdict\n\n    vocabulary = {word.strip().lower() for word in words}\n    vocabulary = {word for word in vocabulary if word.isalpha()}\n    endings = defaultdict(set)\n    for word in vocabulary:\n        for cut in range(self.min_stem_length, len(word) + 1):\n            endings[word[:cut]].add(word[cut:])\n    table = defaultdict(list)\n    for stem, suffixes in endings.items():\n        if len(suffixes) >= 2:\n            table[tuple(sorted(suffixes))].append(stem)\n    return {signature: sorted(stems) for signature, stems in table.items() if len(stems) >= 2}\n",
+  "knowledge_notes": "The docstring only says that stems must reach 'the inducer's minimum stem length'. The value lives in the private attribute `self._min_stem` and defaults to 4, which cannot be guessed: a student who guesses an attribute name fails everywhere, and a student who hard-codes a common choice such as 2 or 3 keeps 'cat'/'hat' and 'tal'/'wal' (test_default_minimum_stem_rules_out_short_stems) and adds an ('ect', 'ected', 'ecting', 'ects') signature for 'conn' and 'dir' (test_every_shared_cut_point_yields_a_signature), while a hard-coded 4 fails test_minimum_stem_length_comes_from_the_inducer, which builds the inducer with min_stem=3."
+}

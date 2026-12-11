@@ -1,0 +1,11 @@
+task_id,fold,namespace,kind
+005,0,seekwell.index.InvertedIndex.iter_postings,method
+011,1,quarry.query.split_query,function
+017,2,ferret.ranking.Ranker.rank,method
+023,3,sifter.recency.rerank_by_age,function
+029,4,glimpse.snippets.build_snippet,function
+035,0,packdex.index.PackedIndex.score_query,method
+041,1,archivo.timeline.DatedIndex.term_timeline,method
+047,2,rummage.boolean.intersect_terms,function
+053,3,trawler.search.gather_hits,function
+059,4,freshet.index.RecencyIndex.fresh_matches,method

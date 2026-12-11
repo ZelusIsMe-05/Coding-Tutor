@@ -1,0 +1,37 @@
+{
+  "task_id": "097",
+  "namespace": "kerf.terms.index_terms",
+  "type": "function",
+  "class_name": null,
+  "function_name": "index_terms",
+  "completion_path": "kerf/terms.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "kerf.settings.MAX_TERM_CHARS"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `index_terms` that takes the raw `text` and a keyword-only `keep_case` flag (default False) and returns a list of term strings.",
+    "2. Build the piece pattern from `MAX_TERM_CHARS` (imported from `kerf.settings`, the longest term the index stores, 12 characters) with an f-string, doubling the braces of the regex quantifier so they stay literal: `re.compile(rf\".{{1,{MAX_TERM_CHARS}}}\")`.",
+    "3. Create an empty list `terms` for the result.",
+    "4. Loop over `re.finditer` with one pattern that tries a link first (`https?://\\S*[^\\s.,;:!?)]`, which leaves trailing punctuation out) and otherwise a word of letters and digits with optional inner apostrophes (`[^\\W_]+(?:'[^\\W_]+)*`), so every other character is skipped.",
+    "5. If the matched token starts with \"http://\" or \"https://\", take the part after \"://\", cut it at the first \"/\", \"?\" or \"#\" (for example with `re.split(r\"[/?#]\", ..., maxsplit=1)[0]`) and lower-case it.",
+    "6. Remove a leading \"www.\" from that host with `removeprefix`, append the term formatted as `f\"url:{host}\"` and continue with the next match, so links are never cut.",
+    "7. For a word, keep it as it is when `keep_case` is true and lower-case it otherwise.",
+    "8. If the word is longer than `MAX_TERM_CHARS`, extend `terms` with `piece_pattern.findall(word)`, which returns consecutive 12-character pieces followed by a shorter last piece.",
+    "9. Otherwise append the word itself.",
+    "10. After the loop, return `terms`."
+  ],
+  "tests": [
+    "tests/test_index_terms.py::test_words_are_lowercased_and_punctuation_is_dropped",
+    "tests/test_index_terms.py::test_links_become_host_terms_and_are_never_cut",
+    "tests/test_index_terms.py::test_word_of_maximum_length_stays_whole_but_one_more_letter_is_cut",
+    "tests/test_index_terms.py::test_long_words_are_cut_into_fixed_size_pieces",
+    "tests/test_index_terms.py::test_keep_case_preserves_words_but_not_link_hosts",
+    "tests/test_index_terms.py::test_text_without_words_or_links_gives_no_terms"
+  ],
+  "naive_solution": "def index_terms(text, *, keep_case=False):\n    max_length = 20\n    terms = []\n    for match in re.finditer(r\"https?://\\S*[^\\s.,;:!?)]|[^\\W_]+(?:'[^\\W_]+)*\", text):\n        token = match.group()\n        if token.startswith((\"http://\", \"https://\")):\n            host = re.split(r\"[/?#]\", token.split(\"://\", 1)[1])[0].lower()\n            if host.startswith(\"www.\"):\n                host = host[4:]\n            terms.append(\"url:\" + host)\n            continue\n        word = token if keep_case else token.lower()\n        for start in range(0, len(word), max_length):\n            terms.append(word[start:start + max_length])\n    return terms\n",
+  "knowledge_notes": "The docstring describes every tokenization rule but only says 'the project's maximum term length'. The value lives in `kerf.settings.MAX_TERM_CHARS` (12), a tuned setting that cannot be derived from the docstring; common guesses (16, 20, 32, 255) all fail. test_word_of_maximum_length_stays_whole_but_one_more_letter_is_cut pins the exact value at its boundary (a 12-letter word stays whole, a 13-letter word is cut), and test_long_words_are_cut_into_fixed_size_pieces and test_keep_case_preserves_words_but_not_link_hosts check the 12-character pieces of longer words. The naive solution guesses 20, so it keeps 'abbreviations' and 'internationalization' whole and cuts 'antidisestablishmentarianism' in the wrong place. The other tests (punctuation dropping, link hosts, empty text) check the documented rules and the f-string/regex brace escaping a student must get right when building the piece pattern from the setting."
+}

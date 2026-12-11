@@ -1,0 +1,41 @@
+{
+  "task_id": "053",
+  "namespace": "trawler.search.gather_hits",
+  "type": "function",
+  "class_name": null,
+  "function_name": "gather_hits",
+  "completion_path": "trawler/search.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "trawler.analysis.analyze",
+      "trawler.index.InvertedIndex.bm25_scores",
+      "trawler.settings.RELATIVE_CUTOFF",
+      "trawler.results.Hit"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `gather_hits` that takes an `InvertedIndex`, a raw `query` string and an optional `limit` (default 10) and returns a list of `Hit` records.",
+    "2. Raise a `ValueError` when `limit` is smaller than 1.",
+    "3. Turn the query into terms with `analyze` from `trawler.analysis`, which lower-cases, splits on non-alphanumerics, drops stopwords and folds plurals such as 'kettles' to 'kettle', exactly as documents were indexed.",
+    "4. Remove repeated terms while keeping their first-seen order, for example with `list(dict.fromkeys(terms))`.",
+    "5. Create a dict `totals` from document id to accumulated score and a dict `matched` from document id to the list of query terms it contained.",
+    "6. For every term, loop over `index.bm25_scores(term).items()`, which yields `(doc_id, weight)` pairs holding that term's BM25 contribution for each document that contains it; add the weight to `totals[doc_id]` and append the term to `matched[doc_id]`.",
+    "7. If `totals` is still empty (no usable term or no matching document), return an empty list.",
+    "8. Compute the floor as the best total times `RELATIVE_CUTOFF` from `trawler.settings` (0.42) and keep only the document ids whose total is greater than or equal to that floor.",
+    "9. Sort the kept document ids by total descending and then by document id ascending, for example with the key `(-totals[doc_id], doc_id)`.",
+    "10. Return `Hit(doc_id, totals[doc_id], tuple(matched[doc_id]))` from `trawler.results` for the first `limit` document ids."
+  ],
+  "tests": [
+    "tests/test_gather_hits.py::test_plural_query_matches_singular_documents",
+    "tests/test_gather_hits.py::test_hits_carry_summed_bm25_scores_and_matched_terms",
+    "tests/test_gather_hits.py::test_weak_matches_below_the_relative_cutoff_are_dropped",
+    "tests/test_gather_hits.py::test_repeated_query_terms_count_once",
+    "tests/test_gather_hits.py::test_ties_are_broken_by_doc_id_and_limit_truncates",
+    "tests/test_gather_hits.py::test_queries_without_usable_or_known_terms_give_no_hits",
+    "tests/test_gather_hits.py::test_limit_below_one_is_rejected"
+  ],
+  "naive_solution": "def gather_hits(index, query, limit=10):\n    import math\n\n    if limit < 1:\n        raise ValueError(\"limit must be at least 1\")\n    terms = list(dict.fromkeys(query.lower().split()))\n    k1, b, cutoff = 1.2, 0.75, 0.5\n    lengths = index.doc_lengths\n    n_docs = len(lengths)\n    avg_len = sum(lengths.values()) / n_docs if n_docs else 0.0\n    totals, matched = {}, {}\n    for term in terms:\n        postings = index.postings.get(term, {})\n        if not postings:\n            continue\n        df = len(postings)\n        idf = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))\n        for doc_id, tf in postings.items():\n            norm = 1 - b + b * lengths[doc_id] / avg_len\n            weight = idf * tf * (k1 + 1) / (tf + k1 * norm)\n            totals[doc_id] = totals.get(doc_id, 0.0) + weight\n            matched.setdefault(doc_id, []).append(term)\n    if not totals:\n        return []\n    best = max(totals.values())\n    kept = [doc_id for doc_id, score in totals.items() if score >= cutoff * best]\n    kept.sort(key=lambda doc_id: (-totals[doc_id], doc_id))\n    return [Hit(doc_id, totals[doc_id], tuple(matched[doc_id])) for doc_id in kept[:limit]]\n",
+  "knowledge_notes": "Without the repository a student cannot know that the index already exposes per-term BM25 weights through `InvertedIndex.bm25_scores` (it keeps postings and lengths in private attributes and uses k1 = 1.5, not the textbook 1.2), that queries must go through `analyze`, which drops stopwords and folds plurals ('Kettles!' -> 'kettle'), or that the noise cutoff is `RELATIVE_CUTOFF` = 0.42 of the best score. A whitespace split misses every document in test_plural_query_matches_singular_documents and test_repeated_query_terms_count_once; a hand-rolled BM25 with k1 = 1.2 gives the wrong score for kettle-stand in test_hits_carry_summed_bm25_scores_and_matched_terms; any guessed cutoff outside (0.416, 0.449], such as 0.4 or 0.5, keeps enamel-kettle or drops kettle-stand in test_weak_matches_below_the_relative_cutoff_are_dropped; returning plain tuples instead of `Hit` breaks the `.doc_id` / `.score` / `.terms` checks."
+}

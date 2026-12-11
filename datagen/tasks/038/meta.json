@@ -1,0 +1,36 @@
+{
+  "task_id": "038",
+  "namespace": "backstep.scoring.backoff_score",
+  "type": "function",
+  "class_name": null,
+  "function_name": "backoff_score",
+  "completion_path": "backstep/scoring.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "backstep.discounts.resolve_discount",
+      "backstep.counts.NgramCounts.count"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `backoff_score` that takes an `NgramCounts` object `counts`, a tuple `ngram` and an optional discount name `discount` (default \"stupid\") and returns a float.",
+    "2. Raise a `ValueError` if `ngram` is empty.",
+    "3. Look up the penalty function with `resolve_discount(discount)` from `backstep.discounts`; it ignores case and surrounding spaces, accepts aliases such as \"sb\" and \"soft\", and raises `UnknownDiscount` for unregistered names (\"stupid\" gives 0.4, \"steep\" gives 1/order, \"gentle\" gives 0.8).",
+    "4. Get `hits = counts.count(ngram)`; if it is positive, return `hits / counts.count(ngram[:-1])`, relying on `NgramCounts.count` returning the total number of corpus tokens for the empty tuple.",
+    "5. If the unseen `ngram` has only one word, return 0.0.",
+    "6. Otherwise return `penalty(len(ngram)) * backoff_score(counts, ngram[1:], discount)`, calling the penalty with the length of the n-gram being backed off from and recursing on the n-gram without its first word."
+  ],
+  "tests": [
+    "tests/test_backoff_score.py::test_seen_trigram_uses_relative_frequency",
+    "tests/test_backoff_score.py::test_seen_single_word_is_divided_by_corpus_size",
+    "tests/test_backoff_score.py::test_unseen_trigram_backs_off_with_default_penalty",
+    "tests/test_backoff_score.py::test_steep_discount_depends_on_the_order_backed_off_from",
+    "tests/test_backoff_score.py::test_discount_names_ignore_case_and_accept_aliases",
+    "tests/test_backoff_score.py::test_unseen_word_scores_zero",
+    "tests/test_backoff_score.py::test_unknown_discount_raises_registry_error",
+    "tests/test_backoff_score.py::test_empty_ngram_is_rejected"
+  ],
+  "naive_solution": "def backoff_score(counts, ngram, discount=\"stupid\"):\n    if not ngram:\n        raise ValueError(\"ngram must not be empty\")\n    factors = {\"stupid\": 0.4}\n    key = discount.lower()\n    if key not in factors:\n        raise ValueError(f\"unknown discount scheme: {discount}\")\n    ngram = tuple(ngram)\n    hits = counts.count(ngram)\n    if hits:\n        context = counts.count(ngram[:-1]) if len(ngram) > 1 else counts.total\n        return hits / context\n    if len(ngram) == 1:\n        return 0.0\n    return factors[key] * backoff_score(counts, ngram[1:], discount)\n",
+  "knowledge_notes": "The discount schemes live in a registry: a student cannot know that \"steep\" means 1/order of the n-gram being backed off from, that \"sb\" and \"soft\" are aliases, that lookup ignores case and spaces, or that unknown names raise `UnknownDiscount` (test_steep_discount_depends_on_the_order_backed_off_from, test_discount_names_ignore_case_and_accept_aliases, test_unknown_discount_raises_registry_error). The count API is also project-specific: `NgramCounts.count(())` returns the corpus size, which the unigram case needs (test_seen_single_word_is_divided_by_corpus_size); guessing an attribute such as `counts.total` fails."
+}

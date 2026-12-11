@@ -1,0 +1,39 @@
+{
+  "task_id": "061",
+  "namespace": "parsnip.tokenizer.Tokenizer.annotate",
+  "type": "method",
+  "class_name": "Tokenizer",
+  "function_name": "annotate",
+  "completion_path": "parsnip/tokenizer.py",
+  "dependencies": {
+    "intra_class": [
+      "parsnip.tokenizer.Tokenizer._protect"
+    ],
+    "intra_file": [
+      "parsnip.tokenizer.LABEL_PRIORITY",
+      "parsnip.tokenizer.split_plain"
+    ],
+    "cross_file": [
+      "parsnip.detectors.find_spans"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `annotate` on `Tokenizer` that takes the raw `text` and returns a list of `(token, label)` pairs.",
+    "2. Collect the candidate spans with `find_spans(text, self._protect)` from `parsnip.detectors`, where `self._protect` is the tuple of detector labels this tokenizer keeps whole; each record is a tuple laid out as `(offset, length, label)`, so the second item is a length, not an end offset.",
+    "3. Sort the records with the composite key `(offset, -length, LABEL_PRIORITY[label])`, so the earliest span comes first, then the longest, then the label with the lowest rank in `LABEL_PRIORITY` (for example 'year' ranks above 'number' and 'time' above 'number').",
+    "4. Walk the sorted records with a `cursor` that starts at 0 and marks the end of the last kept span, and skip every record whose offset is smaller than the cursor because it overlaps a span already kept.",
+    "5. For each kept record, extend the result with `split_plain(text[cursor:offset])`, which yields `(token, 'word')` or `(token, 'punct')` pairs while keeping inner apostrophes and hyphens and runs of one repeated punctuation mark together; then append `(text[offset:offset + length], label)` and move the cursor to `offset + length`.",
+    "6. After the loop, extend the result with `split_plain(text[cursor:])` for the tail of the text and return the list."
+  ],
+  "tests": [
+    "tests/test_annotate.py::test_url_and_email_stay_whole_mid_sentence",
+    "tests/test_annotate.py::test_longer_span_wins_at_the_same_start",
+    "tests/test_annotate.py::test_exact_tie_goes_to_the_higher_ranked_label",
+    "tests/test_annotate.py::test_plain_text_keeps_contractions_and_punctuation_runs",
+    "tests/test_annotate.py::test_only_configured_detectors_are_protected",
+    "tests/test_annotate.py::test_spans_inside_a_kept_span_are_dropped",
+    "tests/test_annotate.py::test_blank_text_gives_no_tokens"
+  ],
+  "naive_solution": "def annotate(self, text):\n    import re\n\n    patterns = {\n        \"url\": r\"(?:https?://|www\\.)\\S+\",\n        \"email\": r\"[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+\",\n        \"mention\": r\"@\\w+\",\n        \"hashtag\": r\"#\\w+\",\n        \"time\": r\"\\d{1,2}:\\d{2}\",\n        \"number\": r\"\\d+(?:[.,]\\d+)*\",\n    }\n    spans = []\n    for label in self.protect:\n        pattern = patterns.get(label)\n        if pattern is None:\n            continue\n        for match in re.finditer(pattern, text):\n            spans.append((match.start(), match.end(), label))\n    spans.sort(key=lambda span: (span[0], -(span[1] - span[0]), span[2]))\n\n    def plain(chunk):\n        out = []\n        for match in re.finditer(r\"\\w+(?:'\\w+)?|[^\\w\\s]\", chunk):\n            token = match.group()\n            out.append((token, \"word\" if token[0].isalnum() or token[0] == \"_\" else \"punct\"))\n        return out\n\n    pairs = []\n    cursor = 0\n    for start, end, label in spans:\n        if start < cursor:\n            continue\n        pairs.extend(plain(text[cursor:start]))\n        pairs.append((text[start:end], label))\n        cursor = end\n    pairs.extend(plain(text[cursor:]))\n    return pairs\n",
+  "knowledge_notes": "Without the repository a student cannot know that the configured labels live in `self._protect`, that the package already has `find_spans` whose records are laid out as (offset, length, label) rather than (start, end, label), how `LABEL_PRIORITY` ranks labels, or what `split_plain` does. A student who treats the second record item as an end offset slices the wrong characters and fails test_url_and_email_stay_whole_mid_sentence and test_spans_inside_a_kept_span_are_dropped. Breaking exact ties alphabetically or by detector order labels '1998' as 'number' instead of 'year' (test_exact_tie_goes_to_the_higher_ranked_label). Guessed URL/time patterns keep the trailing '.' or ',' of a URL or miss the year detector entirely. A guessed plain splitter breaks '...' into three tokens and 'state-of-the-art' into pieces (test_plain_text_keeps_contractions_and_punctuation_runs), and ignoring the configured labels protects '9:15' as a time in test_only_configured_detectors_are_protected."
+}

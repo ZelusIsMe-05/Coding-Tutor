@@ -1,0 +1,42 @@
+{
+  "task_id": "009",
+  "namespace": "nearmiss.lexicon.FuzzyLexicon.match_all",
+  "type": "method",
+  "class_name": "FuzzyLexicon",
+  "function_name": "match_all",
+  "completion_path": "nearmiss/lexicon.py",
+  "dependencies": {
+    "intra_class": [
+      "nearmiss.lexicon.FuzzyLexicon._blocks",
+      "nearmiss.lexicon.FuzzyLexicon._cost",
+      "nearmiss.lexicon.FuzzyLexicon._tolerance",
+      "nearmiss.lexicon.FuzzyLexicon._hits"
+    ],
+    "intra_file": [
+      "nearmiss.lexicon.phonetic_key"
+    ],
+    "cross_file": [
+      "nearmiss.validation.validate_term"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `match_all` on `FuzzyLexicon` that takes an iterable of raw `queries` and returns a dict from each normalized query to the set of stored names it matches.",
+    "2. Validate and normalize every query first with `validate_term` from `nearmiss.validation` inside a set comprehension, so duplicates such as \"Jhon\" and \"JHON\" collapse; it case-folds, strips accents, drops apostrophes and hyphens, and raises `TermError` whose `code` is \"empty\", \"too-long\" or \"bad-char\". Do not catch or replace that error, and because all queries are validated before any lookup, an invalid query leaves the hit counts untouched.",
+    "3. For each normalized term, compute its block with `phonetic_key(term)` (first letter plus Soundex-style consonant digits, padded to four characters) and take the candidate names from the dict `self._blocks`, using an empty set when the key is missing.",
+    "4. Score each candidate with `self._cost(term, name)`, the alignment cost in which a vowel-for-vowel substitution costs 0.5 and two swapped neighbouring letters cost the lexicon's swap cost, and keep the candidate when that cost is less than or equal to `self._tolerance`.",
+    "5. Build the result with a dict comprehension that maps each term to the set comprehension of its kept candidates.",
+    "6. Add one hit to the Counter `self._hits` for every name in every result set, for example with `self._hits.update(...)` over a generator that flattens the sets.",
+    "7. Return the result dict."
+  ],
+  "tests": [
+    "tests/test_match_all.py::test_swapped_letters_match_within_the_phonetic_block",
+    "tests/test_match_all.py::test_close_spellings_under_another_key_are_not_compared",
+    "tests/test_match_all.py::test_queries_are_normalized_like_stored_names",
+    "tests/test_match_all.py::test_invalid_query_raises_the_validation_error_and_records_nothing",
+    "tests/test_match_all.py::test_each_distinct_query_adds_one_hit_per_matched_name",
+    "tests/test_match_all.py::test_tolerance_and_swap_cost_come_from_the_lexicon",
+    "tests/test_match_all.py::test_empty_input_and_unknown_keys_match_nothing"
+  ],
+  "naive_solution": "def match_all(self, queries):\n    def normalize(text):\n        return \" \".join(text.strip().lower().split())\n\n    def distance(a, b):\n        prev = list(range(len(b) + 1))\n        for i, ca in enumerate(a, 1):\n            cur = [i]\n            for j, cb in enumerate(b, 1):\n                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))\n            prev = cur\n        return prev[-1]\n\n    terms = set()\n    for query in queries:\n        term = normalize(query)\n        if not term or not all(ch.isalpha() or ch in \" '-\" for ch in term):\n            raise ValueError(f\"invalid query: {query!r}\")\n        terms.add(term)\n    result = {\n        term: {name for name in self.names if distance(term, name) <= self.tolerance}\n        for term in terms\n    }\n    for found in result.values():\n        for name in found:\n            self.hits[name] = self.hits.get(name, 0) + 1\n    return result\n",
+  "knowledge_notes": "From the signature and docstring alone a student cannot know that names live in phonetic blocks in `self._blocks` (keyed by the module's Soundex-style `phonetic_key`), that the tolerance is `self._tolerance`, that scoring must use the lexicon's own `self._cost` (vowel-for-vowel 0.5, adjacent swap = swap_cost), that hits go into the Counter `self._hits` read by `top_hits`, or that input goes through `validate_term`, which drops apostrophes/hyphens, strips accents and raises `TermError` with a `code`. test_swapped_letters_match_within_the_phonetic_block fails with plain Levenshtein ('jhon'->'john' is 2, not 0.5); test_close_spellings_under_another_key_are_not_compared fails when every name is compared ('kate'/'cate' differ by one letter but sit in different blocks); test_queries_are_normalized_like_stored_names fails with .lower() ('o'brien' vs 'obrien', 'zoë' vs 'zoe'); test_invalid_query_raises_the_validation_error_and_records_nothing checks the TermError codes 'bad-char' and 'empty' and that nothing is recorded; test_each_distinct_query_adds_one_hit_per_matched_name and test_tolerance_and_swap_cost_come_from_the_lexicon check `_hits`, `_tolerance` and `_cost`. The naive solution also guesses `self.names`, `self.tolerance` and `self.hits`."
+}

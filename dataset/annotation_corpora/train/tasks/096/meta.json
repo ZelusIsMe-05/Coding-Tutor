@@ -1,0 +1,35 @@
+{
+  "task_id": "096",
+  "namespace": "exemplar.tagged.collect_examples",
+  "type": "function",
+  "class_name": null,
+  "function_name": "collect_examples",
+  "completion_path": "exemplar/tagged.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "exemplar.tagged.TaggedReader.next_sentence"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a function named `collect_examples` that takes a `TaggedReader`, a `pattern` (a regular expression string or an already compiled pattern) and an optional `limit` (default 5), and returns a list of example sentences as strings.",
+    "2. Raise a `ValueError` if `limit` is smaller than 1, before touching the reader.",
+    "3. Compile the query with `re.compile(pattern)`, which also accepts a compiled pattern and returns it unchanged, so its flags are kept.",
+    "4. Loop only while fewer than `limit` examples have been collected, so that no further sentence is read once the collection is complete.",
+    "5. Inside the loop, get the next sentence with `reader.next_sentence()`, which returns a list of `(word, TAG)` pairs with tags upper-cased and renamed through the reader's tag map, moves the reader past the sentence (and past blank or '#' lines) and adds 1 to `reader.sentences_read`; leave the loop when it returns None.",
+    "6. Build the tagged text of the sentence by joining `f\"{word}/{tag}\"` for every pair with single spaces.",
+    "7. If `query.search(tagged)` finds a match, append the sentence's words joined with single spaces to the examples.",
+    "8. Return the list of examples."
+  ],
+  "tests": [
+    "tests/test_collect_examples.py::test_collects_sentences_whose_tagged_text_matches",
+    "tests/test_collect_examples.py::test_reading_stops_after_the_sentence_that_completes_the_collection",
+    "tests/test_collect_examples.py::test_tags_are_matched_as_the_reader_reports_them",
+    "tests/test_collect_examples.py::test_running_out_of_corpus_returns_what_was_found",
+    "tests/test_collect_examples.py::test_compiled_pattern_keeps_its_flags",
+    "tests/test_collect_examples.py::test_non_positive_limit_is_rejected_before_reading"
+  ],
+  "naive_solution": "def collect_examples(reader, pattern, limit=5):\n    if limit < 1:\n        raise ValueError(\"limit must be at least 1\")\n    query = re.compile(pattern)\n    examples = []\n    for sentence in reader:\n        tagged = \" \".join(f\"{word}/{tag}\" for word, tag in sentence)\n        if query.search(tagged):\n            examples.append(\" \".join(word for word, _ in sentence))\n            if len(examples) == limit:\n                break\n    return examples\n",
+  "knowledge_notes": "The reader is a stateful stream, not an iterable: the only way to get sentences is `TaggedReader.next_sentence()`, which advances the reader's cursor (`position`), increments `sentences_read`, upper-cases tags and applies the tag map, and returns None at the end. A student who iterates over the reader, or who reads the whole corpus and then truncates, either crashes or leaves the reader in the wrong state. The stop test checks `position` 2 and 5 and `sentences_read` 1 and 3 across two calls; the tag-map test needs the mapped, upper-cased tags (\"/ADJ\" matches, \"/jj\" does not); the run-out test checks the counter after the corpus is exhausted."
+}

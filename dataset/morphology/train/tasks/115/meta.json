@@ -1,0 +1,38 @@
+{
+  "task_id": "115",
+  "namespace": "affixal.spelling.attach_suffix",
+  "type": "function",
+  "class_name": null,
+  "function_name": "attach_suffix",
+  "completion_path": "affixal/spelling.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "affixal.spelling.AmbiguousStressError"
+    ],
+    "cross_file": [
+      "affixal.phonology.cv_pattern"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `attach_suffix` that takes a `stem` and a `suffix` and returns the joined word; the module wraps it in `functools.lru_cache`, so keep it free of side effects.",
+    "2. Lower-case both arguments, strip leading hyphens from the suffix with `lstrip(\"-\")`, and raise `ValueError` if either is empty afterwards.",
+    "3. Compute `pattern = cv_pattern(stem)` from `affixal.phonology`, which marks each letter 'C' or 'V': a 'u' after 'q' is a consonant, 'y' is a vowel only after a consonant, and 'w' after a vowel is a vowel.",
+    "4. Treat the suffix as vowel-initial when its first letter is one of \"aeiouy\".",
+    "5. Silent-e rule: if the suffix is vowel-initial, the stem ends in \"e\" and `pattern` ends with \"CV\", return `stem[:-1] + suffix`.",
+    "6. y-to-i rule: if the stem ends in \"y\", `pattern` ends with \"V\" and the suffix does not start with \"i\", return `stem[:-1] + \"i\" + suffix`.",
+    "7. Doubling rule: if the suffix is vowel-initial, `pattern` ends with \"CVC\" and the last letter is not in \"wxy\", count the vowel groups (the non-empty pieces of `pattern.split(\"C\")`); raise `AmbiguousStressError(stem, suffix)` when there is more than one, otherwise return `stem + stem[-1] + suffix`.",
+    "8. If no rule applied, return `stem + suffix`."
+  ],
+  "tests": [
+    "tests/test_attach_suffix.py::test_silent_e_is_dropped_only_before_vowel_suffixes",
+    "tests/test_attach_suffix.py::test_e_after_a_vowel_is_kept",
+    "tests/test_attach_suffix.py::test_vowel_y_becomes_i_except_before_i",
+    "tests/test_attach_suffix.py::test_single_syllable_cvc_stems_double_their_last_consonant",
+    "tests/test_attach_suffix.py::test_u_after_q_counts_as_a_consonant",
+    "tests/test_attach_suffix.py::test_longer_cvc_stems_raise_the_stress_error",
+    "tests/test_attach_suffix.py::test_empty_stem_or_suffix_is_rejected"
+  ],
+  "naive_solution": "def attach_suffix(stem, suffix):\n    stem = stem.lower()\n    suffix = suffix.lower().lstrip(\"-\")\n    if not stem or not suffix:\n        raise ValueError(\"stem and suffix must both be non-empty\")\n\n    def is_vowel(word, i):\n        ch = word[i]\n        if ch in \"aeiou\":\n            return True\n        if ch == \"y\":\n            return i > 0 and word[i - 1] not in \"aeiou\"\n        return False\n\n    n = len(stem)\n    vowel_initial = suffix[0] in \"aeiouy\"\n    if vowel_initial and stem.endswith(\"e\") and n > 1 and not is_vowel(stem, n - 2):\n        return stem[:-1] + suffix\n    if stem.endswith(\"y\") and is_vowel(stem, n - 1) and not suffix.startswith(\"i\"):\n        return stem[:-1] + \"i\" + suffix\n    if (vowel_initial and n >= 3 and not is_vowel(stem, n - 1) and is_vowel(stem, n - 2)\n            and not is_vowel(stem, n - 3) and stem[-1] not in \"wxy\"):\n        groups = 0\n        previous = False\n        for i in range(n):\n            current = is_vowel(stem, i)\n            if current and not previous:\n                groups += 1\n            previous = current\n        if groups > 1:\n            raise ValueError(f\"cannot tell whether to double the last consonant of {stem!r}\")\n        return stem + stem[-1] + suffix\n    return stem + suffix\n",
+  "knowledge_notes": "The docstring states the three spelling rules, but two pieces of knowledge live only in the repository: letters are classified by `cv_pattern`, where a 'u' after 'q' is a consonant (so 'quit' and 'quiz' end consonant-vowel-consonant and double, and 'equip' has two vowel groups), and the stress case must raise the package's own `AmbiguousStressError`. A good-faith student who classifies letters by themselves treats 'qu' as two vowels and returns 'quiting' (test_u_after_q_counts_as_a_consonant), and raises a plain ValueError for 'open' + 'ing', which pytest.raises(AmbiguousStressError) does not accept (test_longer_cvc_stems_raise_the_stress_error); with plain vowels 'equip' + 'ed' is not even detected as ambiguous."
+}

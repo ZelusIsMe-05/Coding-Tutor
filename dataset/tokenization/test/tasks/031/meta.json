@@ -1,0 +1,33 @@
+{
+  "task_id": "031",
+  "namespace": "brackish.treebank.surface_tokens",
+  "type": "function",
+  "class_name": null,
+  "function_name": "surface_tokens",
+  "completion_path": "brackish/treebank.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "brackish.treebank.SILENT_LABELS",
+      "brackish.treebank.unescape_token"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a recursive function named `surface_tokens` that takes a `Tree` (a NamedTuple with `label` and `children`) and an optional `keep_silent` flag (default False) and returns a list of strings.",
+    "2. If `keep_silent` is false and `tree.label` is in `SILENT_LABELS` (the empty-element tag -NONE- and the disfluency-marker tag -DFL-), return an empty list right away.",
+    "3. Create an empty token list and loop over `tree.children`; when a child is a string it is a leaf, so append `unescape_token(child)`, which turns -LRB-/-RRB-/-LSB-/-RSB-/-LCB-/-RCB- into the bracket, `` and '' into a straight double quote, and removes the backslash from '\\/' and '\\*'.",
+    "4. When a child is a `Tree`, call `surface_tokens(child, keep_silent)` recursively and extend the token list with its result.",
+    "5. Return the token list."
+  ],
+  "tests": [
+    "tests/test_surface_tokens.py::test_tokens_are_read_left_to_right_through_nested_subtrees",
+    "tests/test_surface_tokens.py::test_bracket_codes_and_quotes_become_plain_characters",
+    "tests/test_surface_tokens.py::test_backslash_escapes_are_removed",
+    "tests/test_surface_tokens.py::test_empty_elements_and_disfluency_markers_are_dropped",
+    "tests/test_surface_tokens.py::test_keep_silent_keeps_marker_leaves_in_place",
+    "tests/test_surface_tokens.py::test_silent_tree_on_its_own"
+  ],
+  "naive_solution": "def surface_tokens(tree, keep_silent=False):\n    escapes = {\n        \"-LRB-\": \"(\", \"-RRB-\": \")\",\n        \"-LSB-\": \"[\", \"-RSB-\": \"]\",\n        \"-LCB-\": \"{\", \"-RCB-\": \"}\",\n        \"``\": '\"', \"''\": '\"',\n    }\n    if tree.label == \"-NONE-\" and not keep_silent:\n        return []\n    tokens = []\n    for child in tree.children:\n        if isinstance(child, str):\n            tokens.append(escapes.get(child, child))\n        else:\n            tokens.extend(surface_tokens(child, keep_silent))\n    return tokens\n",
+  "knowledge_notes": "The docstring says that leaves are converted from treebank notation and that silent subtrees are skipped, but not which escapes exist or which labels are silent. The project's `unescape_token` also removes the backslash escapes of the WSJ files ('1\\/2' -> '1/2', '\\*\\*' -> '**'), which even a student who knows the bracket codes usually misses (test_backslash_escapes_are_removed). Treating leaves as plain text fails test_bracket_codes_and_quotes_become_plain_characters. `SILENT_LABELS` covers the Switchboard disfluency tag -DFL- as well as the empty-element tag -NONE-, so a student who drops only -NONE- keeps 'E_S' (test_empty_elements_and_disfluency_markers_are_dropped). The naive solution knows the usual bracket and quote codes and -NONE-, but not the backslash escapes or -DFL-."
+}

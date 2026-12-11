@@ -1,0 +1,42 @@
+{
+  "task_id": "118",
+  "namespace": "wringer.scrub.Scrubber.mask_urls",
+  "type": "method",
+  "class_name": "Scrubber",
+  "function_name": "mask_urls",
+  "completion_path": "wringer/scrub.py",
+  "dependencies": {
+    "intra_class": [
+      "wringer.scrub.Scrubber._min_score",
+      "wringer.scrub.Scrubber._url_template"
+    ],
+    "intra_file": [
+      "wringer.scrub.URL_CANDIDATE",
+      "wringer.scrub.url_score"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `mask_urls` on `Scrubber` that takes raw `text` and returns a tuple of the masked text and a dict from placeholder to original address.",
+    "2. Create an empty `mapping` dict (placeholder to address) for the result and an empty `assigned` dict (address to placeholder) so repeated addresses can reuse their placeholder.",
+    "3. Define an inner replacement function that will receive every match of the module regex `URL_CANDIDATE`, which finds dotted tokens with an optional scheme, port and path and never includes trailing sentence punctuation.",
+    "4. Inside it, read the candidate with `match.group(0)` and weigh it with `url_score(candidate)`, where a scheme adds 3, 'www.' 2, a known top-level domain 1.5 and a path 0.5, while a file extension costs 2 and an all-numeric host 1.5.",
+    "5. If the score is below `self._min_score` (2.0 by default, so a bare 'amazon.com' scores only 1.5), return the candidate unchanged.",
+    "6. If the exact same candidate string is already in `assigned`, return its existing placeholder.",
+    "7. Otherwise render a new placeholder with `self._url_template.substitute(n=len(assigned) + 1)`, using the `string.Template` built from the `url_placeholder` argument (default \"<url_$n>\").",
+    "8. Store the placeholder under the candidate in `assigned` and the candidate under the placeholder in `mapping`.",
+    "9. Return the new placeholder from the replacement function so it takes the address's place in the text.",
+    "10. Run `URL_CANDIDATE.sub(replace, text)` and return the masked text together with `mapping`."
+  ],
+  "tests": [
+    "tests/test_mask_urls.py::test_addresses_are_masked_in_order_without_trailing_punctuation",
+    "tests/test_mask_urls.py::test_bare_domain_needs_a_path_to_reach_the_default_minimum",
+    "tests/test_mask_urls.py::test_file_names_numbers_and_abbreviations_are_left_alone",
+    "tests/test_mask_urls.py::test_repeated_address_reuses_its_placeholder",
+    "tests/test_mask_urls.py::test_minimum_score_and_template_come_from_the_scrubber",
+    "tests/test_mask_urls.py::test_numeric_host_with_scheme_port_and_path_is_masked",
+    "tests/test_mask_urls.py::test_empty_text_gives_empty_mapping"
+  ],
+  "naive_solution": "def mask_urls(self, text):\n    import re\n\n    candidate = re.compile(r\"(?:[a-z]+://)?[\\w-]+(?:\\.[\\w-]+)+(?:/\\S*)?\", re.IGNORECASE)\n\n    def score(token):\n        value = 0.0\n        if re.match(r\"[a-z]+://\", token, re.IGNORECASE):\n            value += 2.0\n        if token.lower().startswith(\"www.\"):\n            value += 1.0\n        if re.search(r\"\\.(com|org|net|io|edu|gov)\\b\", token, re.IGNORECASE):\n            value += 1.0\n        return value\n\n    mapping, assigned = {}, {}\n\n    def replace(match):\n        url = match.group(0).rstrip(\".,;:!?)\")\n        tail = match.group(0)[len(url):]\n        if score(url) < self.min_score:\n            return match.group(0)\n        if url not in assigned:\n            placeholder = self.placeholder_template.format(n=len(assigned) + 1)\n            assigned[url] = placeholder\n            mapping[placeholder] = url\n        return assigned[url] + tail\n\n    return candidate.sub(replace, text), mapping\n",
+  "knowledge_notes": "The docstring only says that candidates come from 'the project's URL pattern', are weighed by 'the project's URL-likelihood score' against 'this scrubber's minimum', and are rendered from 'this scrubber's placeholder template'. Without the repository a student does not know the regex `URL_CANDIDATE`, the exact weights of `url_score` (a bare known domain scores 1.5, a path adds 0.5, a scheme on a numeric host still reaches 2.0), that the threshold is `self._min_score` with default 2.0, or that the placeholder is the `string.Template` `self._url_template` with the field `$n` (default '<url_1>'). Guessed weights mask 'amazon.com' or skip 'amazon.com/deals' (test_bare_domain_needs_a_path_to_reach_the_default_minimum) or 'http://10.0.0.1:8080/admin' (test_numeric_host_with_scheme_port_and_path_is_masked); a guessed placeholder format such as '<URL1>' or str.format on the template fails every masking test, and the custom template '[LINK$n]' with minimum 1.5 checks that both instance attributes are used (test_minimum_score_and_template_come_from_the_scrubber)."
+}

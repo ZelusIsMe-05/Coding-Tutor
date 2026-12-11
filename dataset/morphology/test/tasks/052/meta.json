@@ -1,0 +1,41 @@
+{
+  "task_id": "052",
+  "namespace": "stemcraft.lemmatizer.Lemmatizer.best_lemmas",
+  "type": "method",
+  "class_name": "Lemmatizer",
+  "function_name": "best_lemmas",
+  "completion_path": "stemcraft/lemmatizer.py",
+  "dependencies": {
+    "intra_class": [
+      "stemcraft.lemmatizer.Lemmatizer._lexicon"
+    ],
+    "intra_file": [
+      "stemcraft.lemmatizer.undouble"
+    ],
+    "cross_file": [
+      "stemcraft.rules.RULES",
+      "stemcraft.rules.apply_rule",
+      "stemcraft.lexicon.Lexicon.frequency"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `best_lemmas` on `Lemmatizer` that takes a `word` and an optional `k` (default 3) and returns a list of `(lemma, tag)` tuples.",
+    "2. Raise a `ValueError` if `k` is smaller than 1, and create an empty list `heap` to use as a priority queue.",
+    "3. Loop over every rule in `RULES` from `stemcraft.rules`, a tuple of plain tuples laid out as `(tag, suffix, replacement, cost)`, and get the candidate lemma with `apply_rule(rule, word.lower())`; skip the rule when it returns `None` (suffix does not match or the stem would be shorter than two letters).",
+    "4. For each distinct lemma in `{candidate, undouble(candidate)}` (where `undouble` drops the last letter of a doubled b, d, g, m, n, p, r or t), read its frequency with `self._lexicon.frequency(lemma)` and skip it when the frequency is 0.",
+    "5. Push `(cost, -frequency, lemma, tag)` onto the heap with `heapq.heappush`, taking `tag = rule[0]` and `cost = rule[3]`, so that the heap orders by cost, then by descending frequency, then alphabetically.",
+    "6. Pop at most `k` entries with `heapq.heappop` (no more than the heap holds) and return their `(lemma, tag)` parts in the order they were popped."
+  ],
+  "tests": [
+    "tests/test_best_lemmas.py::test_cheaper_rule_beats_more_frequent_lemma",
+    "tests/test_best_lemmas.py::test_k_limits_the_number_of_analyses",
+    "tests/test_best_lemmas.py::test_frequency_breaks_ties_between_equal_costs",
+    "tests/test_best_lemmas.py::test_doubled_consonant_is_undone",
+    "tests/test_best_lemmas.py::test_only_some_consonants_are_undoubled",
+    "tests/test_best_lemmas.py::test_y_is_restored_by_the_cheapest_rules",
+    "tests/test_best_lemmas.py::test_unknown_or_too_short_words_have_no_analysis",
+    "tests/test_best_lemmas.py::test_k_below_one_is_rejected"
+  ],
+  "naive_solution": "def best_lemmas(self, word, k=3):\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    word = word.lower()\n    heap = []\n    for suffix, replacement, tag, cost in self.rules:\n        if not word.endswith(suffix):\n            continue\n        stem = word[: len(word) - len(suffix)]\n        candidates = {stem + replacement}\n        if len(stem) > 1 and stem[-1] == stem[-2]:\n            candidates.add(stem[:-1] + replacement)\n        for lemma in candidates:\n            frequency = self.lexicon.get(lemma, 0)\n            if frequency:\n                heapq.heappush(heap, (cost, -frequency, lemma, tag))\n    return [(lemma, tag) for _, _, lemma, tag in heapq.nsmallest(k, heap)]\n",
+  "knowledge_notes": "The rule table is not an attribute of the lemmatizer but the module-level `RULES` in `stemcraft.rules`, and its entries are plain tuples in the order `(tag, suffix, replacement, cost)`; unpacking them as `(suffix, replacement, tag, cost)` or reading the cost from the wrong position breaks the ranking in test_cheaper_rule_beats_more_frequent_lemma and test_frequency_breaks_ties_between_equal_costs. The lexicon is `self._lexicon` and is queried through `Lexicon.frequency`, not a dict `.get`. `apply_rule` refuses stems shorter than two letters ('Is' with 'i' in the lexicon, test_unknown_or_too_short_words_have_no_analysis), and `undouble` only undoes b, d, g, m, n, p, r and t, so 'passes' must not yield 'pas' (test_only_some_consonants_are_undoubled) while 'Hopping' must yield 'hop' (test_doubled_consonant_is_undone). The rule costs (1 for -ies/-ied/-ier/-ying, 2 for -es and the e-restoring rules, 3 or 4 for the rest) cannot be guessed and decide the order in test_cheaper_rule_beats_more_frequent_lemma."
+}

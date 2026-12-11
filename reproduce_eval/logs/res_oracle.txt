@@ -1,0 +1,11 @@
+Oracle Evaluation:
+Oracle Low Recall: 74.046% ± 5.709%
+Oracle Med Recall: 74.046% ± 5.709%
+Oracle High Recall: 74.046% ± 5.709%
+Oracle Avg Recall: 74.046% ± 5.709%
+
+Oracle Low Pass: 51.869% ± 3.669%
+Oracle Med Pass: 51.869% ± 3.669%
+Oracle High Pass: 51.869% ± 3.669%
+Oracle Avg Pass: 51.869% ± 3.669%
+

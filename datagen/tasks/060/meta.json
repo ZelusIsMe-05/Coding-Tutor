@@ -1,0 +1,37 @@
+{
+  "task_id": "060",
+  "namespace": "inlay.inline.iter_inline_spans",
+  "type": "function",
+  "class_name": null,
+  "function_name": "iter_inline_spans",
+  "completion_path": "inlay/inline.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "inlay.inline.INLINE_SPAN"
+    ],
+    "cross_file": [
+      "inlay.registry.SpanRegistry.register"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a generator function named `iter_inline_spans` that takes `doc_id`, the marked-up line `marked` and a `registry`, and yields `Span` objects.",
+    "2. Start two counters at 0: `cursor`, the position in `marked` just after the last annotation handled, and `removed`, the number of markup characters removed so far.",
+    "3. Loop over `INLINE_SPAN.finditer(marked)`, the module's compiled pattern for annotations of the form `{covered text|LABEL}` with the named groups `text` and `label`.",
+    "4. For each match, look at the gap `marked[cursor:match.start()]` and raise a `ValueError` if it contains '{' or '}'.",
+    "5. Compute the plain-text start as `match.start() - removed` and the end as start plus the length of the covered text, then add the length of the markup (`len(match.group(0)) - len(text)`) to `removed`.",
+    "6. Call `registry.register(doc_id, label, start, end, text)` from `inlay.registry.SpanRegistry`, which creates the span with the next running id (prefix plus number, continuing across documents), upper-cases the label, stores the span in `registry.spans` and counts the label in `registry.label_counts`; yield the returned span right away instead of collecting spans first.",
+    "7. Move `cursor` to `match.end()` after yielding.",
+    "8. After the loop, raise a `ValueError` if the remaining tail `marked[cursor:]` contains '{' or '}'."
+  ],
+  "tests": [
+    "tests/test_iter_inline_spans.py::test_spans_use_plain_text_offsets_and_registry_ids",
+    "tests/test_iter_inline_spans.py::test_ids_and_label_counts_continue_across_documents",
+    "tests/test_iter_inline_spans.py::test_spans_are_registered_only_when_consumed",
+    "tests/test_iter_inline_spans.py::test_adjacent_annotations_get_contiguous_offsets",
+    "tests/test_iter_inline_spans.py::test_stray_brace_raises_when_reached",
+    "tests/test_iter_inline_spans.py::test_line_without_annotations_yields_nothing"
+  ],
+  "naive_solution": "def iter_inline_spans(doc_id, marked, registry):\n    import re\n\n    pattern = re.compile(r\"\\[(?P<text>[^\\[\\]]+)\\]\\((?P<label>\\w+)\\)\")\n    cursor = 0\n    removed = 0\n    for match in pattern.finditer(marked):\n        gap = marked[cursor:match.start()]\n        if \"[\" in gap or \"]\" in gap:\n            raise ValueError(\"unbalanced bracket\")\n        text = match.group(\"text\")\n        start = match.start() - removed\n        removed += len(match.group(0)) - len(text)\n        yield registry.add(doc_id, match.group(\"label\"), start, start + len(text), text)\n        cursor = match.end()\n    tail = marked[cursor:]\n    if \"[\" in tail or \"]\" in tail:\n        raise ValueError(\"unbalanced bracket\")\n",
+  "knowledge_notes": "Without the repository a student cannot know the project's markup (`{covered text|LABEL}`, captured by `INLINE_SPAN`, where a pipe outside an annotation is plain text), nor that spans must be created through `SpanRegistry.register`, which assigns running ids such as T1/E4 that continue across documents, upper-cases labels and counts them in `label_counts`. A Markdown-style guess finds no annotations, so test_spans_use_plain_text_offsets_and_registry_ids, test_adjacent_annotations_get_contiguous_offsets and test_stray_brace_raises_when_reached fail; numbering spans per document or building them without the registry breaks test_ids_and_label_counts_continue_across_documents, and registering everything before yielding breaks test_spans_are_registered_only_when_consumed."
+}

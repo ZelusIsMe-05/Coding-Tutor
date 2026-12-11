@@ -1,0 +1,6 @@
+task_id,fold,namespace,kind
+103,0,firthian.space.SemanticSpace.neighbours_json,method
+113,1,semblance.vectors.solve_analogy,function
+125,2,meridian.probes.find_intruder,function
+133,3,vectura.cooc.count_cooccurrences,function
+143,4,gauger.benchmark.judge_similarity,function

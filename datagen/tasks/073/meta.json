@@ -1,0 +1,41 @@
+{
+  "task_id": "073",
+  "namespace": "quipu.tokenizer.Tokenizer.locate_tokens",
+  "type": "method",
+  "class_name": "Tokenizer",
+  "function_name": "locate_tokens",
+  "completion_path": "quipu/tokenizer.py",
+  "dependencies": {
+    "intra_class": [
+      "quipu.tokenizer.Tokenizer._skip_kinds",
+      "quipu.tokenizer.Tokenizer._url_mask",
+      "quipu.tokenizer.Tokenizer._fold"
+    ],
+    "intra_file": [
+      "quipu.tokenizer.split_clitic"
+    ],
+    "cross_file": [
+      "quipu.scanner.scan"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `locate_tokens` on `Tokenizer` that takes the raw `text` and returns a list of `(token, start, end)` tuples.",
+    "2. Loop over `scan(text)` from `quipu.scanner`, unpacking each piece in the scanner's tuple layout `(start, kind, piece)`, where kind is one of \"url\", \"word\", \"number\", \"space\" or \"punct\".",
+    "3. Skip the piece when its kind is in `self._skip_kinds`, the frozenset that always contains \"space\" and also \"punct\" when the tokenizer was built with `keep_punct=False`.",
+    "4. For a \"url\" piece, append one token spanning `start` to `start + len(piece)` whose text is `self._url_mask`, or the piece itself unchanged (not case-folded) when `self._url_mask` is None, and move on to the next piece.",
+    "5. For a \"word\" piece, get its parts with `split_clitic(piece)` (for example \"can't\" gives [\"ca\", \"n't\"]); any other kind is a single part `[piece]`.",
+    "6. Compute the part boundaries with `itertools.accumulate(map(len, parts), initial=start)` and pair consecutive boundaries with `itertools.pairwise` to get each part's `(lo, hi)` span.",
+    "7. Append `(self._fold(part), lo, hi)` for each part, where `_fold` lower-cases only when folding is on and keeps all-caps acronyms, and finally return the token list."
+  ],
+  "tests": [
+    "tests/test_locate_tokens.py::test_contractions_get_separate_spans",
+    "tests/test_locate_tokens.py::test_url_is_replaced_by_the_configured_mask",
+    "tests/test_locate_tokens.py::test_default_mask_covers_a_www_address",
+    "tests/test_locate_tokens.py::test_unmasked_url_is_kept_exactly_as_written",
+    "tests/test_locate_tokens.py::test_acronyms_keep_their_capitals_while_other_words_fold",
+    "tests/test_locate_tokens.py::test_punctuation_can_be_dropped",
+    "tests/test_locate_tokens.py::test_case_is_preserved_when_folding_is_off"
+  ],
+  "naive_solution": "def locate_tokens(self, text):\n    import re\n    pattern = re.compile(r\"https?://\\S+|www\\.\\S+|\\w+(?:'\\w+)*|[^\\w\\s]\")\n    tokens = []\n    for match in pattern.finditer(text):\n        piece, start, end = match.group(), match.start(), match.end()\n        if piece.startswith((\"http://\", \"https://\", \"www.\")):\n            tokens.append((self.url_mask if self.url_mask is not None else piece, start, end))\n            continue\n        if not piece[0].isalnum() and not self.keep_punct:\n            continue\n        parts = [piece]\n        lower = piece.lower()\n        for clitic in (\"n't\", \"'ll\", \"'re\", \"'ve\", \"'m\", \"'d\", \"'s\"):\n            if lower.endswith(clitic) and len(lower) > len(clitic):\n                cut = len(piece) - len(clitic)\n                parts = [piece[:cut], piece[cut:]]\n                break\n        offset = start\n        for part in parts:\n            text_out = part.lower() if self.lowercase else part\n            tokens.append((text_out, offset, offset + len(part)))\n            offset += len(part)\n    return tokens\n",
+  "knowledge_notes": "A student with only the docstring does not know that the repository already scans text with `scan`, which yields `(start, kind, piece)` tuples (start first, kind second) and decides where a URL ends (before trailing punctuation), nor which attributes hold the configuration: the skipped kinds are in `self._skip_kinds`, the mask in `self._url_mask` (None disables masking) and case folding is done by `self._fold`, which keeps all-caps acronyms. A good-faith rewrite that guesses `self.url_mask`, `self.keep_punct` and `self.lowercase` crashes on every test; one that guesses the attributes right but uses a greedy URL regex fails test_url_is_replaced_by_the_configured_mask (the trailing '.' would be swallowed), plain `.lower()` fails test_acronyms_keep_their_capitals_while_other_words_fold, and unpacking the scanner tuples in another order breaks every test."
+}

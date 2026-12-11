@@ -1,0 +1,40 @@
+{
+  "task_id": "089",
+  "namespace": "lookout.fusion.fuse_rankings",
+  "type": "function",
+  "class_name": null,
+  "function_name": "fuse_rankings",
+  "completion_path": "lookout/fusion.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "lookout.fusion.Retriever.ranking",
+      "lookout.fusion.Retriever.weight",
+      "lookout.fusion.DuplicateHit"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a function named `fuse_rankings` that takes a `query`, a sequence of `Retriever` objects and the optional `limit` (10), `depth` (50) and `k` (60), and returns a list of `(doc_id, score)` pairs.",
+    "2. Raise `ValueError` when `limit` is smaller than 1.",
+    "3. Start an accumulator `scores = defaultdict(float)` that maps document ids to fused scores.",
+    "4. Loop over the retrievers and skip, without querying it, every retriever whose `retriever.weight` attribute (set by `Retriever.__init__`, never negative) is zero.",
+    "5. Ask each remaining retriever for its ranking by calling the abstract method `retriever.ranking(query, depth)`, which returns at most `depth` document ids, best first.",
+    "6. Walk that ranking with `enumerate(..., start=1)` while keeping a fresh `seen` set for this retriever; if a document id is already in `seen`, raise `DuplicateHit(doc_id)` (the exception keeps the id in its `doc_id` attribute).",
+    "7. Otherwise add `retriever.weight / (k + rank)` to `scores[doc_id]`, so votes from different retrievers for the same document are summed.",
+    "8. Sort the `(doc_id, score)` items by score descending and then by document id ascending, for example with the key `(-score, doc_id)`.",
+    "9. Return the first `limit` pairs of the sorted list."
+  ],
+  "tests": [
+    "tests/test_fuse_rankings.py::test_reciprocal_rank_votes_are_summed_across_retrievers",
+    "tests/test_fuse_rankings.py::test_retriever_weight_scales_its_votes",
+    "tests/test_fuse_rankings.py::test_each_retriever_receives_the_query_and_depth",
+    "tests/test_fuse_rankings.py::test_muted_retriever_is_not_queried",
+    "tests/test_fuse_rankings.py::test_ties_are_broken_by_document_id_and_limit_cuts",
+    "tests/test_fuse_rankings.py::test_document_listed_twice_by_one_retriever_raises_duplicate_hit",
+    "tests/test_fuse_rankings.py::test_limit_below_one_is_rejected",
+    "tests/test_fuse_rankings.py::test_fuses_keyword_and_recency_retrievers"
+  ],
+  "naive_solution": "def fuse_rankings(query, retrievers, limit=10, depth=50, k=60):\n    if limit < 1:\n        raise ValueError(\"limit must be at least 1\")\n    scores = {}\n    for retriever in retrievers:\n        weight = getattr(retriever, \"weight\", 1.0)\n        if weight == 0:\n            continue\n        ranked = list(retriever.retrieve(query, depth))\n        if len(set(ranked)) != len(ranked):\n            raise ValueError(\"a retriever returned the same document twice\")\n        for rank, doc_id in enumerate(ranked, start=1):\n            scores[doc_id] = scores.get(doc_id, 0.0) + weight / (k + rank)\n    ordered = sorted(scores.items(), key=lambda item: (-item[1], item[0]))\n    return ordered[:limit]\n",
+  "knowledge_notes": "The fusion formula is spelled out in the docstring, but the retriever interface is not: the abstract base class `Retriever` exposes the ranking through the method `ranking(query, depth)`, so a student who guesses `retrieve`, `search` or `rank` gets AttributeError in every test that fuses something (all but test_limit_below_one_is_rejected), including the tests that use the module's own KeywordRetriever and RecencyRetriever and the test-defined subclass. A faulty ranking must raise the module's `DuplicateHit` carrying the repeated id; a built-in ValueError fails test_document_listed_twice_by_one_retriever_raises_duplicate_hit. Ignoring `weight` fails test_retriever_weight_scales_its_votes and querying muted retrievers fails test_muted_retriever_is_not_queried."
+}

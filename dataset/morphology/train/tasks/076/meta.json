@@ -1,0 +1,37 @@
+{
+  "task_id": "076",
+  "namespace": "morphemia.lemmatizer.SuffixLemmatizer.induce_rules",
+  "type": "method",
+  "class_name": "SuffixLemmatizer",
+  "function_name": "induce_rules",
+  "completion_path": "morphemia/lemmatizer.py",
+  "dependencies": {
+    "intra_class": [
+      "morphemia.lemmatizer.SuffixLemmatizer._rule_key"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `induce_rules` on `SuffixLemmatizer` that takes an iterable of `(form, lemma, tag)` examples and an optional `min_support` (default 1) and returns a dict mapping each tag to a list of `(strip, add)` rule tuples.",
+    "2. Raise a `ValueError` if `min_support` is smaller than 1.",
+    "3. Create an empty nested dict that maps each tag to a dict from rule tuple to the set of lemmas that support the rule.",
+    "4. Loop over the examples, lower-case both the form and the lemma, and skip the example when the two are equal.",
+    "5. Compute the length of the longest common prefix of form and lemma, for example with `os.path.commonprefix`, and build the rule `(form[n:], lemma[n:])`: the ending to strip and the string to append.",
+    "6. Add the lower-cased lemma to the support set of that rule under the example's tag, creating the inner dict and set with `setdefault` when they do not exist yet.",
+    "7. For each tag, build a dict comprehension that keeps only the rules whose support set holds at least `min_support` lemmas, and skip the tag entirely if no rule is left.",
+    "8. Sort the kept rules with `key=lambda rule: self._rule_key(rule, kept[rule])`; this key ranks rules by the number of distinct supporting lemmas (most first), then by the longer stripped ending, then alphabetically by ending and replacement.",
+    "9. Store each sorted list under its tag in a result dict and return that dict."
+  ],
+  "tests": [
+    "tests/test_induce_rules.py::test_rules_are_ranked_by_distinct_supporting_lemmas_not_by_frequency",
+    "tests/test_induce_rules.py::test_equal_support_prefers_the_longer_stripped_ending",
+    "tests/test_induce_rules.py::test_replacement_strings_come_from_the_part_after_the_common_prefix",
+    "tests/test_induce_rules.py::test_min_support_drops_weak_rules_and_empty_tags",
+    "tests/test_induce_rules.py::test_identity_pairs_are_ignored_and_case_does_not_matter",
+    "tests/test_induce_rules.py::test_fitted_lemmatizer_tries_the_best_supported_rule_first",
+    "tests/test_induce_rules.py::test_min_support_below_one_is_rejected"
+  ],
+  "naive_solution": "def induce_rules(self, examples, min_support=1):\n    import os\n\n    if min_support < 1:\n        raise ValueError(\"min_support must be at least 1\")\n    support = {}\n    for form, lemma, tag in examples:\n        form, lemma = form.lower(), lemma.lower()\n        if form == lemma:\n            continue\n        n = len(os.path.commonprefix([form, lemma]))\n        rule = (form[n:], lemma[n:])\n        support.setdefault(tag, {}).setdefault(rule, set()).add(lemma)\n    result = {}\n    for tag, rules in support.items():\n        kept = {rule: lemmas for rule, lemmas in rules.items() if len(lemmas) >= min_support}\n        if kept:\n            result[tag] = sorted(kept, key=lambda rule: (-len(kept[rule]), rule))\n    return result\n",
+  "knowledge_notes": "The docstring only says rules are listed in the ranking the lemmatizer uses everywhere; that ranking lives in `SuffixLemmatizer._rule_key`, which orders by the number of distinct supporting lemmas and breaks ties by preferring the longer stripped ending before falling back to alphabetical order. A student who ranks by raw example frequency puts '-ed' before '-d' in test_rules_are_ranked_by_distinct_supporting_lemmas_not_by_frequency and test_fitted_lemmatizer_tries_the_best_supported_rule_first; a student who breaks ties alphabetically or by first appearance puts '-d' before '-ed' in test_equal_support_prefers_the_longer_stripped_ending."
+}

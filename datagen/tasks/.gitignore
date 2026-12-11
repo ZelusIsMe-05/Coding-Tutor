@@ -1,0 +1,5 @@
+# Keep every file of the task repos, even folders the root .gitignore ignores (lib/, build/, env/ ...)
+!*/
+!*
+__pycache__/
+.pytest_cache/

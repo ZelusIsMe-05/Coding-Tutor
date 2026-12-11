@@ -1,0 +1,40 @@
+{
+  "task_id": "067",
+  "namespace": "quillet.tokenizer.render_sheet",
+  "type": "function",
+  "class_name": null,
+  "function_name": "render_sheet",
+  "completion_path": "quillet/tokenizer.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "quillet.tokenizer.scan",
+      "quillet.tokenizer.token_kind"
+    ],
+    "cross_file": [
+      "quillet.cleaning.scrub",
+      "quillet.formats.SHEET_HEADER",
+      "quillet.formats.SHEET_ROW",
+      "quillet.formats.URL_MASK"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `render_sheet` that takes the raw `text`, a `doc_id` and a keyword-only `mask_urls` flag (default False) and returns the whole sheet as one string.",
+    "2. Clean the raw text with `scrub` from `quillet.cleaning`, which applies NFKC, removes soft hyphens and zero-width characters, straightens curly quotes, turns an em dash into \" -- \", cuts runs of four or more identical \"!\", \"?\" or \".\" down to three, collapses whitespace and strips the ends.",
+    "3. Tokenize the cleaned text with `scan`, which returns `Token` objects with `form`, `start` and `end`, keeps URLs, numbers and abbreviations whole and splits clitics such as \"n't\" off words.",
+    "4. Build the header line with `SHEET_HEADER.substitute(doc_id=doc_id, count=len(tokens))` (a `string.Template` from `quillet.formats`) and start the list of output lines with it.",
+    "5. Enumerate the tokens starting at 1 and classify each token's form with `token_kind`, which returns \"url\", \"num\", \"abbr\", \"clitic\", \"punct\" or \"word\".",
+    "6. When `mask_urls` is true and the kind is \"url\", show `URL_MASK` from `quillet.formats` instead of the form; otherwise show the token's own form.",
+    "7. Format each row with `SHEET_ROW.format(index=index, start=token.start, end=token.end, kind=kind, form=form)`, append it to the lines, and return the lines joined with \"\\n\"."
+  ],
+  "tests": [
+    "tests/test_render_sheet.py::test_header_names_document_and_counts_tokens",
+    "tests/test_render_sheet.py::test_rows_give_position_span_kind_and_form",
+    "tests/test_render_sheet.py::test_text_is_cleaned_before_tokenizing",
+    "tests/test_render_sheet.py::test_urls_stay_whole_and_can_be_masked",
+    "tests/test_render_sheet.py::test_numbers_and_abbreviations_are_single_tokens",
+    "tests/test_render_sheet.py::test_document_with_nothing_left_after_cleaning_has_only_a_header"
+  ],
+  "naive_solution": "def render_sheet(text, doc_id, *, mask_urls=False):\n    import re\n    cleaned = \" \".join(text.split())\n    token_re = re.compile(r\"https?://\\S+|\\d+(?:[.,]\\d+)*|\\w+(?:'\\w+)?|[^\\w\\s]\")\n    tokens = [(m.group(), m.start(), m.end()) for m in token_re.finditer(cleaned)]\n    lines = [f\"# {doc_id}: {len(tokens)} tokens\"]\n    for i, (form, start, end) in enumerate(tokens, 1):\n        if form.startswith((\"http://\", \"https://\")):\n            kind = \"url\"\n        elif form[0].isdigit():\n            kind = \"number\"\n        elif form[0].isalpha():\n            kind = \"word\"\n        else:\n            kind = \"punct\"\n        if mask_urls and kind == \"url\":\n            form = \"<URL>\"\n        lines.append(f\"{i}\\t{start}\\t{end}\\t{kind}\\t{form}\")\n    return \"\\n\".join(lines)\n",
+  "knowledge_notes": "Without the repository a student cannot know the sheet layouts (`SHEET_HEADER` template with `doc_id`/`count`, `SHEET_ROW` with a zero-padded index and `start-end` span, `URL_MASK` = '<link>'), the project's kind labels from `token_kind` ('num', 'abbr', 'clitic'), or the cleaning rules of `scrub`. The header and row tests catch the formats; test_text_is_cleaned_before_tokenizing needs `scrub` (curly apostrophe straightened so `scan` splits do + n't, em dash turned into ' -- ', '!!!!!' cut to '!!!'); test_urls_stay_whole_and_can_be_masked needs `scan`'s URL rule (trailing period split off) and `URL_MASK`; test_numbers_and_abbreviations_are_single_tokens needs `scan`'s abbreviation and number rules and the 'abbr'/'num' labels; the blank-document test needs `scrub` to remove zero-width and soft-hyphen characters that `str.split` keeps."
+}

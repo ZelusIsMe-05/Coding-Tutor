@@ -1,0 +1,40 @@
+{
+  "task_id": "064",
+  "namespace": "lemmabox.lemmatizer.Lemmatizer.find_lemma",
+  "type": "method",
+  "class_name": "Lemmatizer",
+  "function_name": "find_lemma",
+  "completion_path": "lemmabox/lemmatizer.py",
+  "dependencies": {
+    "intra_class": [
+      "lemmabox.lemmatizer.Lemmatizer._tally"
+    ],
+    "intra_file": [
+      "lemmabox.lemmatizer.IRREGULAR"
+    ],
+    "cross_file": [
+      "lemmabox.lexicon.is_lemma",
+      "lemmabox.rules.SUFFIX_RULES"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `find_lemma` on `Lemmatizer` that takes a `word` and a part-of-speech tag `pos` and returns the lemma as a string, or None.",
+    "2. Raise a `ValueError` if `pos` is not a key of `SUFFIX_RULES` from `lemmabox.rules`; then lower-case the word and look it up in the module's `IRREGULAR[pos]` table (for example `IRREGULAR.get(pos, {}).get(word)`), which maps irregular forms such as 'mice' or 'went' straight to their lemma.",
+    "3. If the word is not irregular, start a cheapest-first search with `heapq`: push `(0, word)` onto a heap and keep a set of forms that were already expanded, so `(cost, form)` tuples pop by cost and then alphabetically.",
+    "4. Repeatedly pop the cheapest `(cost, form)`, skip it if it was expanded before, and stop with that form as the lemma if `is_lemma(form, pos)` from `lemmabox.lexicon` is true (it accepts listed base forms and hyphenated compounds whose last part is listed); otherwise, for every `(suffix, replacement, rule_cost)` in `SUFFIX_RULES[pos]` whose suffix ends the form and leaves at least one character, push `(cost + rule_cost, form[:-len(suffix)] + replacement)`.",
+    "5. If the heap runs empty without reaching a known form, return None and leave the tally untouched.",
+    "6. Otherwise add one to `self._tally[lemma]` (the Counter that `frequent_lemmas` and `len()` read) and return the lemma."
+  ],
+  "tests": [
+    "tests/test_find_lemma.py::test_known_form_is_its_own_lemma",
+    "tests/test_find_lemma.py::test_rules_chain_through_consonant_undoubling",
+    "tests/test_find_lemma.py::test_cheapest_rewrite_accepted_by_the_lexicon_wins",
+    "tests/test_find_lemma.py::test_irregular_forms_bypass_the_rules",
+    "tests/test_find_lemma.py::test_compound_is_accepted_through_its_head",
+    "tests/test_find_lemma.py::test_equally_cheap_lemmas_resolve_alphabetically",
+    "tests/test_find_lemma.py::test_found_lemmas_are_tallied_but_failures_are_not",
+    "tests/test_find_lemma.py::test_part_of_speech_without_rules_is_rejected"
+  ],
+  "naive_solution": "def find_lemma(self, word, pos):\n    import heapq\n\n    rules = {\n        \"noun\": [(\"ies\", \"y\", 1), (\"es\", \"\", 1), (\"s\", \"\", 1)],\n        \"verb\": [(\"ies\", \"y\", 1), (\"ing\", \"\", 1), (\"ed\", \"\", 1), (\"es\", \"\", 1), (\"s\", \"\", 1)],\n        \"adj\": [(\"iest\", \"y\", 1), (\"ier\", \"y\", 1), (\"est\", \"\", 1), (\"er\", \"\", 1)],\n    }\n    if pos not in rules:\n        raise ValueError(f\"unsupported part of speech: {pos}\")\n    word = word.lower()\n    known = self.lexicon.get(pos, set())\n    heap = [(0, word)]\n    seen = set()\n    while heap:\n        cost, form = heapq.heappop(heap)\n        if form in seen:\n            continue\n        seen.add(form)\n        if form in known:\n            self.counts[form] = self.counts.get(form, 0) + 1\n            return form\n        for suffix, replacement, rule_cost in rules[pos]:\n            if form.endswith(suffix) and len(form) > len(suffix):\n                heapq.heappush(heap, (cost + rule_cost, form[: -len(suffix)] + replacement))\n    return None\n",
+  "knowledge_notes": "The docstring describes a cheapest-first search, but every ingredient lives in the repository. The lexicon is a bundled module consulted through `is_lemma`, which also accepts hyphenated compounds by their head, so 'sheep-dogs' -> 'sheep-dog' fails with a plain set lookup (test_compound_is_accepted_through_its_head). The rule table `SUFFIX_RULES` contains consonant undoubling ('stopp' -> 'stop', 'runn' -> 'run'), an 'ing' -> 'e' rewrite that costs more than plain stripping ('hoping' -> 'hope', not 'hop') and an adjective 'r' rule ('larger' -> 'large'); a guessed table misses them (test_rules_chain_through_consonant_undoubling, test_cheapest_rewrite_accepted_by_the_lexicon_wins). Irregulars like 'mice' and 'went' come only from `IRREGULAR` (test_irregular_forms_bypass_the_rules). The side effect must go into the Counter `self._tally`, which `frequent_lemmas` and `len()` read; a student who keeps counts in a self-invented attribute, or counts failures, fails test_found_lemmas_are_tallied_but_failures_are_not."
+}

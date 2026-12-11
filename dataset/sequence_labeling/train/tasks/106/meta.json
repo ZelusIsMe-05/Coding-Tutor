@@ -1,0 +1,41 @@
+{
+  "task_id": "106",
+  "namespace": "postmark.diagnose.tag_errors",
+  "type": "function",
+  "class_name": null,
+  "function_name": "tag_errors",
+  "completion_path": "postmark/diagnose.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "postmark.diagnose.TagError"
+    ],
+    "cross_file": [
+      "postmark.corpus.FlatCorpus.words",
+      "postmark.corpus.FlatCorpus.tag_ids",
+      "postmark.corpus.FlatCorpus.bounds",
+      "postmark.tagset.UPOS"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `tag_errors` that takes a gold `FlatCorpus` `corpus` and a flat sequence `predicted` of tag strings, and returns a list of `TagError` records.",
+    "2. Raise `ValueError` if `len(predicted)` differs from `len(corpus.words)`, the flat list that holds every token of the corpus.",
+    "3. Create an empty result list `errors`.",
+    "4. Loop over the flat positions with `for i, guess in enumerate(predicted)`.",
+    "5. Decode the gold tag as `UPOS[corpus.tag_ids[i]]`: `corpus.tag_ids` stores integers that are positions in the `UPOS` tuple of `postmark.tagset`, which lists the 17 tags in alphabetical order.",
+    "6. If `guess` equals the decoded gold tag, `continue` with the next position.",
+    "7. Find the sentence index with `k = bisect_right(corpus.bounds, i)`: `corpus.bounds` holds cumulative sentence lengths (the exclusive end position of each sentence, with no leading 0), so the first bound strictly greater than `i` belongs to the sentence that contains token `i`.",
+    "8. Compute the sentence's first flat position as `corpus.bounds[k - 1]` when `k > 0`, else 0, and subtract it from `i` to get the position inside the sentence.",
+    "9. Append `TagError(k, position, corpus.words[i], gold, guess)`; the `TagError` named tuple's fields are, in order, `sentence`, `position`, `word`, `gold`, `predicted`.",
+    "10. After the loop, return `errors`, which is already in corpus order."
+  ],
+  "tests": [
+    "tests/test_tag_errors.py::test_mismatches_are_located_by_sentence_and_position",
+    "tests/test_tag_errors.py::test_tokens_on_both_sides_of_a_sentence_boundary",
+    "tests/test_tag_errors.py::test_gold_tags_are_decoded_to_upos_strings",
+    "tests/test_tag_errors.py::test_perfect_tagging_gives_no_errors",
+    "tests/test_tag_errors.py::test_wrong_number_of_tags_is_rejected"
+  ],
+  "naive_solution": "def tag_errors(corpus, predicted):\n    from bisect import bisect_right\n\n    if len(predicted) != len(corpus.words):\n        raise ValueError(\"one predicted tag per token is required\")\n    errors = []\n    for i, (word, gold, guess) in enumerate(zip(corpus.words, corpus.tags, predicted)):\n        if gold == guess:\n            continue\n        k = bisect_right(corpus.sentence_starts, i) - 1\n        errors.append(TagError(k, i - corpus.sentence_starts[k], word, gold, guess))\n    return errors\n",
+  "knowledge_notes": "The corpus layout is defined in postmark.corpus and postmark.tagset: gold tags are stored as integer ids in `tag_ids` that index the alphabetical `UPOS` tuple, and sentence boundaries are stored in `bounds` as cumulative lengths (exclusive ends without a leading 0), not as start offsets. A student who guesses string tags or start offsets fails every test that has a mismatch; test_tokens_on_both_sides_of_a_sentence_boundary checks the first and last tokens of a sentence, where off-by-one bisect choices go wrong, and test_gold_tags_are_decoded_to_upos_strings checks the id-to-tag decoding. The tests compare against `TagError` records, so the field order of that named tuple matters."
+}

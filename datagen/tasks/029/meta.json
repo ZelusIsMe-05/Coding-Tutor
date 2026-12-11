@@ -1,0 +1,41 @@
+{
+  "task_id": "029",
+  "namespace": "glimpse.snippets.build_snippet",
+  "type": "function",
+  "class_name": null,
+  "function_name": "build_snippet",
+  "completion_path": "glimpse/snippets.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "glimpse.snippets.lookup_style",
+      "glimpse.snippets.split_passages"
+    ],
+    "cross_file": [
+      "glimpse.terms.normalize_term"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `build_snippet` that takes the document `text`, a `query`, an optional `max_passages` (default 2) and an optional `style` name (default \"plain\") and returns the snippet string.",
+    "2. Raise `ValueError` if `max_passages` is smaller than 1.",
+    "3. Resolve the style with `lookup_style(style)`, which ignores case and surrounding spaces, maps aliases such as \"web\" or \"terminal\" to their style, raises `UnknownStyle` for anything else, and returns a `SnippetStyle` whose `before`, `after` and `separator` fields hold the markup (\"[\", \"]\" and \" ... \" for plain).",
+    "4. Build the set of wanted terms by applying `normalize_term` from `glimpse.terms` (lower-case, then strip the first matching suffix of ies->y, ing, ed, es, s when at least three letters remain) to every `\\w+` word of the query.",
+    "5. Cut the text into passages with `split_passages(text)`, which also ends a passage at a semicolon followed by whitespace and at every line break.",
+    "6. For each passage index, normalize the passage's `\\w+` words the same way, intersect them with the wanted terms and store the number of distinct matched terms as the passage's score when it is positive.",
+    "7. If no passage has a score, return the empty string.",
+    "8. Pick the best passages with `heapq.nlargest(max_passages, scores, key=lambda i: (scores[i], -i))`, so ties favor the earlier passage, and sort the chosen indices back into document order.",
+    "9. In each chosen passage, use `re.sub(r\"\\w+\", ...)` with a callback that wraps a word in `style.before` and `style.after` when its normalized form is a wanted term, then join the highlighted passages with `style.separator` and return the result."
+  ],
+  "tests": [
+    "tests/test_snippets.py::test_best_passages_are_marked_and_kept_in_document_order",
+    "tests/test_snippets.py::test_query_terms_match_inflected_forms",
+    "tests/test_snippets.py::test_max_passages_keeps_only_the_best_passage",
+    "tests/test_snippets.py::test_semicolons_and_line_breaks_end_passages",
+    "tests/test_snippets.py::test_style_is_resolved_by_name_or_alias",
+    "tests/test_snippets.py::test_unknown_style_is_rejected",
+    "tests/test_snippets.py::test_no_matching_passage_gives_empty_string",
+    "tests/test_snippets.py::test_max_passages_below_one_is_rejected"
+  ],
+  "naive_solution": "def build_snippet(text, query, max_passages=2, style=\"plain\"):\n    import heapq\n    import re\n\n    if max_passages < 1:\n        raise ValueError(\"max_passages must be at least 1\")\n    styles = {\n        \"plain\": (\"**\", \"**\", \" ... \"),\n        \"html\": (\"<b>\", \"</b>\", \" ... \"),\n    }\n    key = style.strip().lower()\n    if key not in styles:\n        raise UnknownStyle(style)\n    before, after, separator = styles[key]\n    wanted = {word.lower() for word in re.findall(r\"\\w+\", query)}\n    passages = [p.strip() for p in re.split(r\"(?<=[.!?])\\s+\", text) if p.strip()]\n    scores = {}\n    for index, passage in enumerate(passages):\n        hits = {word.lower() for word in re.findall(r\"\\w+\", passage)} & wanted\n        if hits:\n            scores[index] = len(hits)\n    if not scores:\n        return \"\"\n    best = heapq.nlargest(max_passages, scores, key=lambda i: (scores[i], -i))\n\n    def highlight(match):\n        word = match.group()\n        return before + word + after if word.lower() in wanted else word\n\n    return separator.join(re.sub(r\"\\w+\", highlight, passages[i]) for i in sorted(best))\n",
+  "knowledge_notes": "The markup comes from the project's style registry: `lookup_style` resolves names and aliases case-insensitively (\" Web \" -> html with <mark>...</mark> and \" &hellip; \", \"TERMINAL\" -> ansi), and plain style uses square brackets with \" ... \" between passages. A student without the registry guesses markers such as ** or <b> and cannot know the aliases, so every test that checks a snippet string fails, and test_style_is_resolved_by_name_or_alias checks the aliases. Query and passage words are compared with `normalize_term`, so 'matches' finds 'matching' and 'snippet' finds 'snippets' (test_query_terms_match_inflected_forms); `.lower()` misses them. Passages come from `split_passages`, which also breaks at semicolons and line breaks; splitting only after . ! ? merges passages (test_semicolons_and_line_breaks_end_passages). test_best_passages_are_marked_and_kept_in_document_order checks the heap-based top-k with earlier-passage tie-breaking and the return to document order. The naive solution invents a two-style table, compares lower-cased words and splits sentences only after . ! ?."
+}

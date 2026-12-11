@@ -1,0 +1,36 @@
+{
+  "task_id": "098",
+  "namespace": "presage.lm.rescore_hypotheses",
+  "type": "function",
+  "class_name": null,
+  "function_name": "rescore_hypotheses",
+  "completion_path": "presage/lm.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "presage.lm.LanguageModel.sentence_logprob",
+      "presage.lm.length_penalty"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `rescore_hypotheses` that takes a `model` (any `LanguageModel`), an iterable of `hypotheses` strings and an optional `top` (default None) and returns a list of `(hypothesis, score)` tuples.",
+    "2. If `top` is not None and is smaller than 1, raise `ValueError`.",
+    "3. Loop over the hypotheses, split each one on whitespace with `str.split()`, and raise `ValueError` if it yields no tokens.",
+    "4. Get the sentence total with `model.sentence_logprob(tokens)`, the concrete method of the `LanguageModel` abstract base class that pads the start with `order - 1` `BOS` markers and also scores the `EOS` marker after the last token, so it works for every subclass whatever its order.",
+    "5. Divide that total by `length_penalty(len(tokens))`, the module's GNMT-style normaliser `((5 + n) / 6) ** 0.6`, instead of dividing by the number of tokens.",
+    "6. Append the pair `(hypothesis, score)`, keeping the hypothesis string exactly as it was given.",
+    "7. Sort the pairs by score from best to worst with `list.sort(key=lambda pair: pair[1], reverse=True)`; the sort is stable, so equal scores keep their input order.",
+    "8. Return the whole list when `top` is None, otherwise its first `top` pairs."
+  ],
+  "tests": [
+    "tests/test_rescore.py::test_scores_are_whole_sentence_log_probabilities_after_length_penalty",
+    "tests/test_rescore.py::test_hypotheses_are_ranked_best_first",
+    "tests/test_rescore.py::test_equal_scores_keep_their_input_order",
+    "tests/test_rescore.py::test_top_keeps_only_the_best_pairs",
+    "tests/test_rescore.py::test_any_language_model_subclass_can_be_used",
+    "tests/test_rescore.py::test_empty_hypothesis_and_non_positive_top_are_rejected"
+  ],
+  "naive_solution": "def rescore_hypotheses(model, hypotheses, top=None):\n    if top is not None and top < 1:\n        raise ValueError(\"top must be positive\")\n    scored = []\n    for hypothesis in hypotheses:\n        tokens = hypothesis.split()\n        if not tokens:\n            raise ValueError(\"empty hypothesis\")\n        history = [\"<s>\"]\n        total = 0.0\n        for token in tokens + [\"</s>\"]:\n            total += model.logprob(token, tuple(history))\n            history.append(token)\n        scored.append((hypothesis, total / len(tokens)))\n    scored.sort(key=lambda item: item[1], reverse=True)\n    return scored if top is None else scored[:top]\n",
+  "knowledge_notes": "The docstring only speaks of 'the project's length penalty' and 'the model's log-probability of the whole sentence'. Without the repository a student does not know that the penalty is the GNMT formula `length_penalty(n) = ((5 + n) / 6) ** 0.6` and normalises by the token count or by n + 1 instead; nor that `LanguageModel` already provides `sentence_logprob`, which pads with order - 1 start markers and scores the end marker. The naive solution even guesses the `logprob(word, context)` API and the marker strings correctly, but divides by the number of tokens: test_scores_are_whole_sentence_log_probabilities_after_length_penalty and test_any_language_model_subclass_can_be_used fail on the exact scores, and test_hypotheses_are_ranked_best_first / test_top_keeps_only_the_best_pairs fail because per-token averaging prefers 'call mom now' and 'call now' over 'now'. A student who sums `logprob` without the end marker also gets different scores in both exact-value tests."
+}

@@ -1,0 +1,36 @@
+{
+  "task_id": "087",
+  "namespace": "keyslip.slips.diagnose_slip",
+  "type": "function",
+  "class_name": null,
+  "function_name": "diagnose_slip",
+  "completion_path": "keyslip/slips.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "keyslip.slips.Slip"
+    ],
+    "cross_file": [
+      "keyslip.errors.UnexplainedTypo"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `diagnose_slip` that takes the `intended` word and the `typed` word and returns a member of the `Slip` enum, returning `None` right away when the two strings are identical.",
+    "2. When both words have the same length, collect the positions where their letters differ: a single position means `Slip.STRUCK`, and two adjacent positions `i` and `i + 1` whose letters are exchanged (`intended[i] == typed[i + 1]` and `intended[i + 1] == typed[i]`) mean `Slip.SWAPPED`.",
+    "3. When the lengths differ by exactly one, call the longer word and the shorter word by name, advance an index `i` to the first position where they disagree (or to the end of the shorter word), and check that the longer word with its letter at `i` removed equals the shorter word (`longer[i + 1:] == shorter[i:]`).",
+    "4. If that check holds and the typed word is the shorter one, return `Slip.OMITTED`.",
+    "5. If that check holds and the typed word is the longer one, return `Slip.DOUBLED` when `i > 0` and `typed[i] == typed[i - 1]` (the stray letter repeats the one before it), and `Slip.INSERTED` otherwise.",
+    "6. In every other case (more than one differing letter, adjacent differences that are not an exchange, a length gap of two or more, or a failed removal check) raise `UnexplainedTypo` from `keyslip.errors` with a message that names both words."
+  ],
+  "tests": [
+    "tests/test_diagnose_slip.py::test_identical_words_have_no_slip",
+    "tests/test_diagnose_slip.py::test_missing_letter_is_reported_as_omitted",
+    "tests/test_diagnose_slip.py::test_stray_letter_is_reported_as_inserted",
+    "tests/test_diagnose_slip.py::test_stray_copy_of_previous_letter_is_reported_as_doubled",
+    "tests/test_diagnose_slip.py::test_reversed_neighbours_are_reported_as_swapped",
+    "tests/test_diagnose_slip.py::test_one_wrong_letter_is_reported_as_struck",
+    "tests/test_diagnose_slip.py::test_more_than_one_slip_raises_unexplained_typo"
+  ],
+  "naive_solution": "def diagnose_slip(intended, typed):\n    if intended == typed:\n        return None\n    if len(intended) == len(typed):\n        diffs = [i for i in range(len(typed)) if intended[i] != typed[i]]\n        if len(diffs) == 1:\n            return Slip.SUBSTITUTION\n        if (len(diffs) == 2 and diffs[1] - diffs[0] == 1\n                and intended[diffs[0]] == typed[diffs[1]]\n                and intended[diffs[1]] == typed[diffs[0]]):\n            return Slip.TRANSPOSITION\n    elif len(typed) == len(intended) + 1:\n        for i in range(len(typed)):\n            if typed[:i] + typed[i + 1:] == intended:\n                if (i > 0 and typed[i] == typed[i - 1]) or (i + 1 < len(typed) and typed[i] == typed[i + 1]):\n                    return Slip.DOUBLING\n                return Slip.INSERTION\n    elif len(typed) + 1 == len(intended):\n        for i in range(len(intended)):\n            if intended[:i] + intended[i + 1:] == typed:\n                return Slip.DELETION\n    raise ValueError(f\"{typed!r} is not a single edit away from {intended!r}\")\n",
+  "knowledge_notes": "The algorithm is described in the docstring, but the answer has to be expressed in repository terms the docstring does not reveal. The kinds are members of the module's `Slip` enum with project-specific names (OMITTED, INSERTED, DOUBLED, SWAPPED, STRUCK); a student who guesses the textbook names DELETION, INSERTION, TRANSPOSITION, SUBSTITUTION or DOUBLING gets AttributeError in every classification test (test_missing_letter_is_reported_as_omitted, test_stray_letter_is_reported_as_inserted, test_stray_copy_of_previous_letter_is_reported_as_doubled, test_reversed_neighbours_are_reported_as_swapped, test_one_wrong_letter_is_reported_as_struck). Typos that need more than one slip must raise `keyslip.errors.UnexplainedTypo`; it subclasses ValueError, but a plain ValueError is not an UnexplainedTypo, so test_more_than_one_slip_raises_unexplained_typo fails for the built-in exception."
+}

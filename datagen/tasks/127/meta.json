@@ -1,0 +1,38 @@
+{
+  "task_id": "127",
+  "namespace": "sortilege.perceptron.run_epochs",
+  "type": "function",
+  "class_name": null,
+  "function_name": "run_epochs",
+  "completion_path": "sortilege/perceptron.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "sortilege.perceptron.Perceptron.learn",
+      "sortilege.perceptron.Perceptron.close_epoch"
+    ],
+    "cross_file": [
+      "sortilege.features.featurize"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `run_epochs` that takes a `Perceptron` named `model`, an iterable of `(text, label)` examples and an optional `max_epochs` (default 10), and returns a list of `EpochReport` tuples.",
+    "2. Raise `ValueError` if `max_epochs` is smaller than 1.",
+    "3. Turn every text into features once with `featurize` from `sortilege.features` (lower-cased word tokens, digits as `<num>`, the project stopwords removed and the `*bias*` feature added to every non-empty bag), keeping the `(features, label)` pairs in input order and skipping texts whose bag is empty.",
+    "4. Raise `ValueError` if no pair is left, before the model is touched.",
+    "5. Up to `max_epochs` times, go through the pairs in order and call `model.learn(features, label)` once per pair; it predicts, updates the weights on a mistake, adds one to `model.updates` per mistake and counts the example and the mistake for the open epoch, so do not change weights or counters yourself.",
+    "6. During each pass, remember whether any `learn` call returned a guess different from the gold label.",
+    "7. After each pass call `model.close_epoch()`, which builds the `EpochReport` numbered after the existing history, appends it to `model.history` and resets the epoch counters; collect the returned report but do not append it to the history again.",
+    "8. Stop after the first pass without a mistake (or after `max_epochs` passes) and return the collected reports."
+  ],
+  "tests": [
+    "tests/test_run_epochs.py::test_training_stops_after_the_first_clean_epoch",
+    "tests/test_run_epochs.py::test_texts_without_features_are_skipped",
+    "tests/test_run_epochs.py::test_every_bag_carries_the_shared_bias_feature",
+    "tests/test_run_epochs.py::test_history_records_each_epoch_once_and_numbering_continues",
+    "tests/test_run_epochs.py::test_each_mistake_updates_the_model_once",
+    "tests/test_run_epochs.py::test_bad_requests_raise_value_error_and_leave_the_model_untouched"
+  ],
+  "naive_solution": "def run_epochs(model, examples, max_epochs=10):\n    if max_epochs < 1:\n        raise ValueError(\"max_epochs must be positive\")\n    data = []\n    for text, label in examples:\n        bag = Counter(text.lower().split())\n        if bag:\n            data.append((bag, label))\n    if not data:\n        raise ValueError(\"no usable examples\")\n    reports = []\n    for _ in range(max_epochs):\n        mistakes = 0\n        for bag, label in data:\n            guess = model.predict(bag)\n            if guess != label:\n                for feature, value in bag.items():\n                    model.weights[label][feature] += value\n                    model.weights[guess][feature] -= value\n                mistakes += 1\n        report = EpochReport(len(model.history) + 1, len(data), mistakes)\n        model.history.append(report)\n        reports.append(report)\n        if mistakes == 0:\n            break\n    return reports\n",
+  "knowledge_notes": "The state of a training run is kept by the model itself: `Perceptron.learn` already updates the weights, adds to `model.updates` and counts the example and the mistake for the open epoch, and `Perceptron.close_epoch` builds the numbered `EpochReport`, appends it to `model.history` and resets the counters. A student who guesses the obvious attributes and does the update by hand never increments the update count (test_each_mistake_updates_the_model_once); one who knows `learn` but also updates weights or counters, or appends the report from `close_epoch` to the history again, doubles them (same test and test_history_records_each_epoch_once_and_numbering_continues). The features come from `featurize`, which drops the project stopwords and adds a `*bias*` feature to every non-empty bag; with `.lower().split()` the stopword-only text is counted as seen (test_texts_without_features_are_skipped), the same text does not raise (test_bad_requests_raise_value_error_and_leave_the_model_untouched), and without the bias feature 'fine' is misclassified in the first epoch (test_every_bag_carries_the_shared_bias_feature)."
+}

@@ -1,0 +1,9 @@
+task_id,fold,namespace,kind
+063,0,matchstick.mapper.SchemaMapper.assign,method
+069,1,refrain.stream.EchoFilter.admit,method
+075,2,kindred.matching.reconcile,function
+081,3,doppel.history.QueryLog.recall,method
+087,4,keyslip.slips.diagnose_slip,function
+093,0,parallax.matching.best_match,function
+099,1,galley.proof.LineAligner.line_report,method
+117,2,shibboleth.phonetic.SurnameRoll.spot,method

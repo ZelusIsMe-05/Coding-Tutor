@@ -1,0 +1,36 @@
+{
+  "task_id": "022",
+  "namespace": "partwise.splitter.CompoundSplitter.split",
+  "type": "method",
+  "class_name": "CompoundSplitter",
+  "function_name": "split",
+  "completion_path": "partwise/splitter.py",
+  "dependencies": {
+    "intra_class": [
+      "partwise.splitter.CompoundSplitter._lexicon"
+    ],
+    "intra_file": [
+      "partwise.splitter.LINKERS"
+    ],
+    "cross_file": [
+      "partwise.spelling.fold"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `split` on `CompoundSplitter` that takes a `word` and returns a list of parts.",
+    "2. Normalize the word with `fold` from `partwise.spelling`, which lower-cases, writes ä/ö/ü/ß as ae/oe/ue/ss, strips other accents and drops non-letters such as hyphens. If the folded form is in `self._lexicon` (the frozenset of folded lexicon words built in `__post_init__`), return `[form]`.",
+    "3. Try the cut points from left to right (`cut` from 1 to `len(form) - 1`) and skip every cut whose head `form[:cut]` is not in `self._lexicon`, so the shortest known first part is found first.",
+    "4. For a known head, try the empty string first and then each linking element of the module constant `LINKERS` in order (\"s\", \"es\", \"n\", \"en\", \"er\", \"e\"). If the rest of the word starts with it and the remainder after it is in `self._lexicon`, return `[head, remainder]` without the linking element.",
+    "5. If no cut point gives a split, return `[form]`."
+  ],
+  "tests": [
+    "tests/test_split.py::test_compound_of_two_known_words_is_split_in_lexicon_spelling",
+    "tests/test_split.py::test_linking_elements_between_parts_are_dropped",
+    "tests/test_split.py::test_sharp_s_and_hyphen_are_normalized_before_lookup",
+    "tests/test_split.py::test_shortest_first_part_wins",
+    "tests/test_split.py::test_word_in_the_lexicon_is_not_split",
+    "tests/test_split.py::test_word_that_cannot_be_split_comes_back_normalized"
+  ],
+  "naive_solution": "def split(self, word):\n    form = word.lower()\n    if form in self.lexicon:\n        return [form]\n    for cut in range(1, len(form)):\n        head, rest = form[:cut], form[cut:]\n        if head not in self.lexicon:\n            continue\n        for linker in (\"\", \"s\", \"es\", \"n\", \"en\"):\n            if rest.startswith(linker) and rest[len(linker):] in self.lexicon:\n                return [head, rest[len(linker):]]\n    return [form]\n",
+  "knowledge_notes": "The docstring says the word is 'normalized the same way as the lexicon' and may use 'the project's linking elements', but not what either means. The project's `fold` transliterates umlauts and ß (ü -> ue, ß -> ss) and drops hyphens. With `.lower()`, 'Haustür', 'Straßen-Bahn' and 'Eiweiß' never match the folded lexicon and come back as 'haustür', 'straßen-bahn' and 'eiweiß' (test_compound_of_two_known_words_is_split_in_lexicon_spelling, test_sharp_s_and_hyphen_are_normalized_before_lookup, test_word_that_cannot_be_split_comes_back_normalized). `LINKERS` also contains 'er' and 'e', which the usual guess ('s', 'es', 'n', 'en') misses. That breaks 'Kinderzimmer' and 'Hundehütte' (test_linking_elements_between_parts_are_dropped) and turns 'Spieleabend' into 'spiele' + 'abend' instead of the shortest-head split 'spiel' + e + 'abend' (test_shortest_first_part_wins). The lexicon is the private, already folded frozenset `self._lexicon`, not the `words` init argument. The naive solution guesses `self.lexicon`, which does not exist."
+}

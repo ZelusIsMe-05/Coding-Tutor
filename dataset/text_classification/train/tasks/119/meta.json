@@ -1,0 +1,38 @@
+{
+  "task_id": "119",
+  "namespace": "satchel.features.BagOfWords.vectorize",
+  "type": "method",
+  "class_name": "BagOfWords",
+  "function_name": "vectorize",
+  "completion_path": "satchel/features.py",
+  "dependencies": {
+    "intra_class": [
+      "satchel.features.BagOfWords._clean",
+      "satchel.features.BagOfWords._vocabulary"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `vectorize` on `BagOfWords` that takes a raw `text` and an optional `binary` flag (default False) and returns a list of `(column, value)` pairs.",
+    "2. Clean the text with `self._clean(text)`, the routine `fit` used: it lower-cases, squeezes runs of three or more identical characters to two ('sooo' becomes 'soo', '!!!' becomes '!!'), maps every digit run to '0', keeps each '!' as a token of its own, drops other punctuation and removes this bag's stop words.",
+    "3. Create a `collections.Counter` that will hold how often each column occurs.",
+    "4. For every cleaned token, find its candidate column with `bisect_left(self._vocabulary, token)`; `self._vocabulary` is the sorted list of fitted tokens, so a token's column is its position in that list.",
+    "5. Skip the token when the position equals `len(self._vocabulary)` or the entry at that position is not the token itself, because then the token is not in the vocabulary.",
+    "6. Otherwise add one to the counter at that column.",
+    "7. If `binary` is true, use 1 as the value of every column that occurred instead of its count.",
+    "8. Sort the `(column, value)` pairs by column.",
+    "9. Return the sorted list, which is empty when no token was in the vocabulary."
+  ],
+  "tests": [
+    "tests/test_vectorize.py::test_counts_are_sorted_by_column_and_bangs_are_tokens",
+    "tests/test_vectorize.py::test_digit_runs_share_one_column",
+    "tests/test_vectorize.py::test_elongated_words_are_squeezed_before_lookup",
+    "tests/test_vectorize.py::test_binary_records_presence_only",
+    "tests/test_vectorize.py::test_text_without_known_tokens_gives_empty_vector",
+    "tests/test_vectorize.py::test_columns_follow_the_fitted_vocabulary",
+    "tests/test_vectorize.py::test_custom_stop_words_apply_when_vectorizing"
+  ],
+  "naive_solution": "def vectorize(self, text, binary=False):\n    import re\n    from collections import Counter\n\n    tokens = re.findall(r\"[a-z0-9']+|[!?]\", text.lower())\n    index = {word: i for i, word in enumerate(self.vocabulary)}\n    counts = Counter(index[token] for token in tokens if token in index)\n    if binary:\n        return [(column, 1) for column in sorted(counts)]\n    return sorted(counts.items())\n",
+  "knowledge_notes": "The docstring only promises that the text is cleaned 'exactly the way the training documents were cleaned' and that a column is the token's position in the fitted vocabulary. Without the repository a student does not know that the vocabulary is the sorted list `self._vocabulary` (looked up with bisect), nor the non-obvious rules of `self._clean`: runs of three or more identical characters shrink to two (so '!!!' gives two '!' tokens and 'Sooooo' becomes 'soo'), every digit run becomes '0', '!' is a token of its own and the instance's stop words are removed. A plain lower-case word split counts three '!' (test_counts_are_sorted_by_column_and_bangs_are_tokens), misses '10' and '3' (test_digit_runs_share_one_column) and 'sooooo' (test_elongated_words_are_squeezed_before_lookup), and a hard-coded stop list contradicts a bag built with custom stop words (test_custom_stop_words_apply_when_vectorizing); a guessed attribute such as `self.vocabulary` fails every test."
+}

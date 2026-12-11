@@ -1,0 +1,40 @@
+{
+  "task_id": "092",
+  "namespace": "kenning.predict.next_words",
+  "type": "function",
+  "class_name": null,
+  "function_name": "next_words",
+  "completion_path": "kenning/predict.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "kenning.predict._prediction_key"
+    ],
+    "cross_file": [
+      "kenning.counts.BigramCounts.vocabulary",
+      "kenning.counts.BigramCounts.prob"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `next_words` that takes `counts`, `history`, an optional `k` (default 3) and an optional `min_prob` (default 0.0) and returns a list of `(word, probability)` tuples.",
+    "2. Raise `ValueError` when `k` is smaller than 1.",
+    "3. Use the last token of `history` as the context, or `None` when `history` is empty, because `BigramCounts.prob` treats a `None` context as the start of a sentence (it also lower-cases its arguments).",
+    "4. Loop over `counts.vocabulary`, the read-only property that lists every observed word in first-seen order followed by the end-of-sentence marker `</s>`.",
+    "5. Score each word with `counts.prob(context, word)`, which applies add-k smoothing with the counts' current `k` property.",
+    "6. Skip words whose probability is below `min_prob` and collect the others as `(word, probability)` tuples.",
+    "7. Sort the collected tuples with `_prediction_key` as the key: highest probability first, then shorter words, then alphabetical order.",
+    "8. Keep only the first `k` tuples of the sorted list.",
+    "9. Return that list."
+  ],
+  "tests": [
+    "tests/test_next_words.py::test_equal_probabilities_prefer_shorter_words",
+    "tests/test_next_words.py::test_empty_history_predicts_the_first_word",
+    "tests/test_next_words.py::test_only_the_last_token_matters_and_case_is_ignored",
+    "tests/test_next_words.py::test_min_prob_drops_weak_words",
+    "tests/test_next_words.py::test_smoothing_constant_set_through_the_property_is_used",
+    "tests/test_next_words.py::test_unknown_context_ranks_the_whole_vocabulary_by_tie_rule",
+    "tests/test_next_words.py::test_k_below_one_is_rejected"
+  ],
+  "naive_solution": "def next_words(counts, history, k=3, min_prob=0.0):\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    context = history[-1].lower() if history else \"<s>\"\n    candidates = []\n    for word in counts.vocabulary:\n        p = counts.prob(context, word)\n        if p >= min_prob:\n            candidates.append((word, p))\n    candidates.sort(key=lambda pair: (-pair[1], pair[0]))\n    return candidates[:k]\n",
+  "knowledge_notes": "The tie-break rule lives in the private key function `_prediction_key`: equal probabilities are ordered by word length before alphabetical order, so 'a' beats 'ran' and the end marker '</s>' comes last among ties. The usual guess of alphabetical ties (the naive solution, which even guesses the counts API correctly) puts '</s>' first, failing test_equal_probabilities_prefer_shorter_words, test_empty_history_predicts_the_first_word, test_smoothing_constant_set_through_the_property_is_used and test_unknown_context_ranks_the_whole_vocabulary_by_tie_rule. The student also has to know that candidates come from the `vocabulary` property (which appends the end marker), that `prob` takes the context first, accepts None for a sentence start, and applies the smoothing constant set through the `k` property setter."
+}

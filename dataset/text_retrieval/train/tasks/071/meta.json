@@ -1,0 +1,34 @@
+{
+  "task_id": "071",
+  "namespace": "riffle.engine.SearchEngine.search",
+  "type": "method",
+  "class_name": "SearchEngine",
+  "function_name": "search",
+  "completion_path": "riffle/engine.py",
+  "dependencies": {
+    "intra_class": [
+      "riffle.engine.SearchEngine.score",
+      "riffle.engine.SearchEngine._shown"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `search` on the `SearchEngine` dataclass that takes a `query` string and an optional `k` (default 3) and returns a list of `(doc_id, score)` tuples.",
+    "2. Raise a `ValueError` if `k` is zero or negative.",
+    "3. Get the BM25 score of every matching document by calling `self.score(query)`, which analyzes the query like the documents (lower-casing, stop-word removal, plural folding), counts each query term once and returns a dict from document id to score; it is empty when nothing matches.",
+    "4. Sort the `(doc_id, score)` items with the key `(-score, self._shown[doc_id], doc_id)`, so that higher scores come first, equal scores favor documents with a lower count in the session's impression `Counter` `self._shown`, and remaining ties go alphabetically; keep the first `k` items.",
+    "5. Add 1 to `self._shown[doc_id]` for each kept document only (this is the tally that `times_shown` reads and `new_session` clears), then return the kept list."
+  ],
+  "tests": [
+    "tests/test_search.py::test_results_are_ranked_by_bm25_after_analysis",
+    "tests/test_search.py::test_stop_words_and_case_are_ignored",
+    "tests/test_search.py::test_only_returned_documents_count_as_shown",
+    "tests/test_search.py::test_equal_scores_prefer_documents_shown_less_often",
+    "tests/test_search.py::test_new_session_resets_the_tie_order",
+    "tests/test_search.py::test_query_without_matches_returns_nothing_and_records_nothing",
+    "tests/test_search.py::test_non_positive_k_is_rejected"
+  ],
+  "naive_solution": "def search(self, query, k=3):\n    if k <= 0:\n        raise ValueError(\"k must be positive\")\n    terms = set(query.lower().split())\n    n_docs = len(self.documents)\n    if n_docs == 0:\n        return []\n    avg_len = sum(len(words) for words in self.documents.values()) / n_docs\n    scores = {}\n    for term in terms:\n        df = sum(1 for words in self.documents.values() if term in words)\n        if df == 0:\n            continue\n        idf = math.log(1 + (n_docs - df + 0.5) / (df + 0.5))\n        for doc_id, words in self.documents.items():\n            tf = words.count(term)\n            if tf:\n                denom = tf + self.k1 * (1 - self.b + self.b * len(words) / avg_len)\n                scores[doc_id] = scores.get(doc_id, 0.0) + idf * tf * (self.k1 + 1) / denom\n    if not hasattr(self, \"impressions\"):\n        self.impressions = {}\n    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], self.impressions.get(kv[0], 0), kv[0]))\n    top = ranked[:k]\n    for doc_id, _ in top:\n        self.impressions[doc_id] = self.impressions.get(doc_id, 0) + 1\n    return top\n",
+  "knowledge_notes": "A student who sees only the signature and docstring does not know that the engine already computes BM25 through `self.score` (with its own analyzer: stop words such as 'the', plural folding so that 'farm' matches 'farms', and the positive IDF variant), nor where the index lives, so a re-implementation guesses attribute names like `self.documents` and breaks test_results_are_ranked_by_bm25_after_analysis and test_stop_words_and_case_are_ignored. The stateful trap is the impression tally: it must be the session `Counter` `self._shown` that `times_shown` reads and `new_session` clears. A private counter of the student's own fails test_only_returned_documents_count_as_shown, test_equal_scores_prefer_documents_shown_less_often (the tally decides ties between identical documents across calls) and test_new_session_resets_the_tie_order (a counter that `new_session` does not clear keeps x1 behind x2)."
+}

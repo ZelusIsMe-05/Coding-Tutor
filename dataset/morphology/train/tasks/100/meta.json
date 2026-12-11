@@ -1,0 +1,39 @@
+{
+  "task_id": "100",
+  "namespace": "compositor.hyphenation.Hyphenator.split_to_fit",
+  "type": "method",
+  "class_name": "Hyphenator",
+  "function_name": "split_to_fit",
+  "completion_path": "compositor/hyphenation.py",
+  "dependencies": {
+    "intra_class": [
+      "compositor.hyphenation.Hyphenator._breaks"
+    ],
+    "intra_file": [
+      "compositor.hyphenation.clean_word"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `split_to_fit` on `Hyphenator` that takes a `word` and the `room` left on the line and returns a `(head, tail)` tuple of strings.",
+    "2. Raise `ValueError` if `room` is negative.",
+    "3. Clean the word with the module's `clean_word`, which composes accents (NFC), drops soft hyphens and zero-width characters, expands ligatures such as 'ﬃ' into 'ffi', turns the curly apostrophe into \"'\" and strips surrounding whitespace; use the cleaned word for everything that follows.",
+    "4. If the cleaned word is not longer than `room`, return `(word, \"\")`.",
+    "5. Get the allowed hyphenation offsets with `self._breaks(word)`, an ascending list built from vowel groups ('y' counts as a vowel except first, a final 'e' after a consonant is silent, onsets such as 'ch' or 'pl' stay together) and already limited by `self.min_left` and `self.min_right`.",
+    "6. A break at offset `b` fits when the head plus its hyphen, `b + 1` characters, is at most `room`, so count the fitting breaks with `bisect.bisect_right(breaks, room - 1)`.",
+    "7. If that count is 0, return `(\"\", word)` so the whole word moves to the next line.",
+    "8. Otherwise take the last fitting offset, `cut = breaks[count - 1]`.",
+    "9. Return `(word[:cut] + \"-\", word[cut:])`."
+  ],
+  "tests": [
+    "tests/test_split_to_fit.py::test_word_that_fits_is_returned_whole",
+    "tests/test_split_to_fit.py::test_last_break_that_fits_with_its_hyphen_is_chosen",
+    "tests/test_split_to_fit.py::test_onset_clusters_move_to_the_next_fragment",
+    "tests/test_split_to_fit.py::test_fragments_respect_the_minimum_sizes_of_the_hyphenator",
+    "tests/test_split_to_fit.py::test_word_is_cleaned_before_it_is_measured_and_split",
+    "tests/test_split_to_fit.py::test_word_without_a_fitting_break_moves_to_the_next_line",
+    "tests/test_split_to_fit.py::test_negative_room_is_rejected"
+  ],
+  "naive_solution": "def split_to_fit(self, word, room):\n    if room < 0:\n        raise ValueError(\"room must be non-negative\")\n    word = unicodedata.normalize(\"NFKC\", word).strip()\n    if len(word) <= room:\n        return word, \"\"\n    vowels = \"aeiouy\"\n    lower = word.lower()\n    breaks = []\n    for i in range(1, len(lower) - 1):\n        if lower[i] in vowels or lower[i + 1] not in vowels:\n            continue\n        if lower[i - 1] in vowels:\n            breaks.append(i)\n        elif i >= 2 and lower[i - 2] in vowels:\n            breaks.append(i)\n    position = bisect_right(breaks, room - 1)\n    if position == 0:\n        return \"\", word\n    cut = breaks[position - 1]\n    return word[:cut] + \"-\", word[cut:]\n",
+  "knowledge_notes": "The docstring speaks only of 'the way the hyphenator cleans every word' and 'allowed hyphenation points'. The cleaning rules of `clean_word` are not guessable: it removes soft hyphens and zero-width characters (which NFKC and str.strip keep), expands ligatures and straightens the curly apostrophe, so test_word_is_cleaned_before_it_is_measured_and_split fails for a student who uses NFKC or no cleaning at all. The break points come from `_breaks`, which keeps onsets such as 'ch' and 'pl' together, treats a final 'e' after a consonant as silent and drops breaks closer than `min_left`/`min_right` (2 and 3 by default) to the word edges. The naive solution cleans with NFKC and uses textbook V-CV / VC-CV splitting with no fragment limits: it gives 'Teac-'/'her' and no break in 'complete' (test_onset_clusters_move_to_the_next_fragment), no 'hy-' break before the 'ph' onset (test_last_break_that_fits_with_its_hyphen_is_chosen), 'a-'/'bout' and 'hap-'/'py' for the default hyphenator (test_fragments_respect_the_minimum_sizes_of_the_hyphenator), and keeps the soft hyphens and the zero-width space (test_word_is_cleaned_before_it_is_measured_and_split). The bisect step itself (last break with b + 1 <= room) is checked by test_last_break_that_fits_with_its_hyphen_is_chosen and test_word_without_a_fitting_break_moves_to_the_next_line."
+}

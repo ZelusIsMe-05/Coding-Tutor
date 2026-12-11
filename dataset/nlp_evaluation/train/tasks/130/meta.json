@@ -1,0 +1,41 @@
+{
+  "task_id": "130",
+  "namespace": "graderly.spans.SpanScorer.add_document",
+  "type": "method",
+  "class_name": "SpanScorer",
+  "function_name": "add_document",
+  "completion_path": "graderly/spans.py",
+  "dependencies": {
+    "intra_class": [
+      "graderly.spans.SpanScorer._totals"
+    ],
+    "intra_file": [
+      "graderly.spans.MIN_OVERLAP",
+      "graderly.spans.EVALUATED_LABELS",
+      "graderly.spans.overlap_ratio"
+    ],
+    "cross_file": [
+      "graderly.labels.canonical_label",
+      "graderly.counts.MatchCounts"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `add_document` on `SpanScorer` that takes the `gold` and `predicted` span sequences of one document and returns a `MatchCounts` (from `graderly.counts`) for that document alone.",
+    "2. On both sides, replace every span's label with `canonical_label(span.label)` from `graderly.labels` (for example with `span._replace(...)`, since `Span` is a NamedTuple), then keep only the spans whose canonical label is in the module constant `EVALUATED_LABELS` (PER, ORG and LOC).",
+    "3. Walk through the kept predictions in order; for each one, take the first gold span that is not matched yet, has the same label and has `overlap_ratio(gold_span, prediction)` (shared characters divided by the length of the longer span) of at least `MIN_OVERLAP` (0.6), mark that gold span as matched, count a true positive and stop looking for that prediction.",
+    "4. Build `MatchCounts(tp=..., fp=..., fn=...)` where the false positives are the kept predictions minus the true positives and the false negatives are the kept gold spans minus the true positives.",
+    "5. Add these counts to the running totals with `self._totals += counts` (`MatchCounts` is immutable and supports `+`) and return the document's counts."
+  ],
+  "tests": [
+    "tests/test_add_document.py::test_exact_and_sufficient_overlaps_are_true_positives",
+    "tests/test_add_document.py::test_overlap_below_the_project_minimum_does_not_match",
+    "tests/test_add_document.py::test_overlap_is_measured_against_the_longer_span",
+    "tests/test_add_document.py::test_labels_are_compared_in_canonical_form",
+    "tests/test_add_document.py::test_entity_types_outside_the_benchmark_are_ignored",
+    "tests/test_add_document.py::test_each_gold_span_is_matched_at_most_once",
+    "tests/test_add_document.py::test_label_must_agree_for_a_match",
+    "tests/test_add_document.py::test_document_counts_accumulate_into_corpus_totals"
+  ],
+  "naive_solution": "def add_document(self, gold, predicted):\n    def norm(label):\n        label = label.strip().upper()\n        if label[:2] in (\"B-\", \"I-\"):\n            label = label[2:]\n        return label\n\n    gold_spans = [(g.start, g.end, norm(g.label)) for g in gold]\n    pred_spans = [(p.start, p.end, norm(p.label)) for p in predicted]\n    used = set()\n    tp = 0\n    for ps, pe, pl in pred_spans:\n        for i, (gs, ge, gl) in enumerate(gold_spans):\n            if i in used or gl != pl:\n                continue\n            inter = min(pe, ge) - max(ps, gs)\n            union = max(pe, ge) - min(ps, gs)\n            if inter > 0 and inter / union >= 0.5:\n                used.add(i)\n                tp += 1\n                break\n    counts = MatchCounts(tp=tp, fp=len(pred_spans) - tp, fn=len(gold_spans) - tp)\n    self._totals = self._totals + counts\n    return counts\n",
+  "knowledge_notes": "The docstring only says 'the project's minimum overlap', 'the project's overlap ratio', 'canonical tag set' and 'entity types the benchmark evaluates'. Without the repository a student uses intersection-over-union with the usual 0.5 threshold, a plain upper-case/strip-prefix label normalization and scores every label. test_overlap_below_the_project_minimum_does_not_match catches the threshold (MIN_OVERLAP is 0.6, so a 0.5 overlap is rejected); test_overlap_is_measured_against_the_longer_span catches IoU instead of overlap_ratio (6/10 versus 6/14); test_labels_are_compared_in_canonical_form needs canonical_label's alias table (PERSON -> PER, GPE -> LOC, Organization -> ORG); test_entity_types_outside_the_benchmark_are_ignored needs EVALUATED_LABELS (DATE and MISC are skipped). The running totals live in self._totals as an immutable MatchCounts, checked through the public totals and f_score properties in test_document_counts_accumulate_into_corpus_totals."
+}

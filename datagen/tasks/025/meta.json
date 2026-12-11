@@ -1,0 +1,39 @@
+{
+  "task_id": "025",
+  "namespace": "morsel.lexer.Lexer.lex",
+  "type": "method",
+  "class_name": "Lexer",
+  "function_name": "lex",
+  "completion_path": "morsel/lexer.py",
+  "dependencies": {
+    "intra_class": [
+      "morsel.lexer.Lexer._rules"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "morsel.guards.check_input",
+      "morsel.normalize.fold_marks"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `lex` on `Lexer` that takes the raw `text` and returns a list of `(kind, surface)` tuples.",
+    "2. Validate the raw input with `check_input(text)` from `morsel.guards`, which raises `LexError` with code `M101` for a non-string, `M102` for text longer than `MAX_CHARS`, and `M103` (the message names the character as U+XXXX and its offset) for a control character other than tab, newline or carriage return.",
+    "3. Normalize the text with `fold_marks` from `morsel.normalize`, which applies NFC and replaces curly quotes and apostrophes, dashes, the ellipsis character and no-break spaces with their ASCII forms; work on this normalized string from now on.",
+    "4. Build a list of candidates `(match.start(), rank, match.end(), kind)` for every `(kind, pattern)` pair in `self._rules` (compiled regexes in priority order, `rank` being the index of the pair) and every match of `pattern.finditer(...)` on the normalized text, then turn the list into a heap with `heapq.heapify`.",
+    "5. Pop candidates with `heapq.heappop` until the heap is empty, keeping a cursor, initially 0, at the end of the last accepted token.",
+    "6. Discard a candidate whose start is before the cursor; otherwise append `(kind, normalized[start:end])` to the result and move the cursor to `end`.",
+    "7. Return the list of tokens."
+  ],
+  "tests": [
+    "tests/test_lex.py::test_urls_emails_and_negative_clitics",
+    "tests/test_lex.py::test_typographic_marks_are_folded_before_matching",
+    "tests/test_lex.py::test_digits_and_letters_come_from_separate_rules",
+    "tests/test_lex.py::test_earlier_rule_wins_over_longer_match_at_same_position",
+    "tests/test_lex.py::test_blank_input_gives_no_tokens",
+    "tests/test_lex.py::test_non_string_input_is_rejected_with_its_code",
+    "tests/test_lex.py::test_control_character_is_reported_with_position",
+    "tests/test_lex.py::test_overlong_input_is_rejected_before_lexing"
+  ],
+  "naive_solution": "def lex(self, text):\n    import unicodedata\n    if not isinstance(text, str):\n        raise TypeError(\"text must be a string\")\n    text = unicodedata.normalize(\"NFKC\", text)\n    heap = []\n    for rank, (kind, pattern) in enumerate(self.rules):\n        for match in re.finditer(pattern, text):\n            heapq.heappush(heap, (match.start(), rank, match.end(), kind))\n    tokens = []\n    cursor = 0\n    while heap:\n        start, _, end, kind = heapq.heappop(heap)\n        if start >= cursor:\n            tokens.append((kind, text[start:end]))\n            cursor = end\n    return tokens\n",
+  "knowledge_notes": "The docstring only says that input goes through the library's standard checks and normalization. Without the repository a student raises TypeError (or nothing) instead of calling `check_input`, so the tests that assert `LexError` with codes M101, M102 and M103 and the message 'U+0007 at offset 4' fail; the 2000-character limit and the control-character rule are only known from that helper. NFKC or lower-casing instead of `fold_marks` leaves the curly apostrophe in 'They’re' as punctuation, so test_typographic_marks_are_folded_before_matching fails. The rules live in `self._rules` as compiled (kind, pattern) pairs in priority order; guessing the attribute or writing one's own regexes breaks the URL, email, clitic and digit/letter tests, and ordering candidates leftmost-longest instead of by rule rank fails test_earlier_rule_wins_over_longer_match_at_same_position."
+}

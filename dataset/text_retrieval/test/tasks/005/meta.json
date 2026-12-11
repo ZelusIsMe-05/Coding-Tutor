@@ -1,0 +1,37 @@
+{
+  "task_id": "005",
+  "namespace": "seekwell.index.InvertedIndex.iter_postings",
+  "type": "method",
+  "class_name": "InvertedIndex",
+  "function_name": "iter_postings",
+  "completion_path": "seekwell/index.py",
+  "dependencies": {
+    "intra_class": [
+      "seekwell.index.InvertedIndex._postings"
+    ],
+    "intra_file": [
+      "seekwell.index.PostingList.lookups"
+    ],
+    "cross_file": [
+      "seekwell.analysis.analyze"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a generator method named `iter_postings` on `InvertedIndex` that takes a free-text `query` and yields `(doc_id, term, term_frequency)` triples.",
+    "2. Turn the query into terms with `analyze` from `seekwell.analysis`, the same generator `add` uses for documents: it lower-cases and strips accents, drops stopwords, and applies `light_stem` (possessive \"'s\" removed, \"ies\" to \"y\", plural \"s\" dropped), so \"CAFÉS\" becomes \"cafe\" and \"cities\" becomes \"city\".",
+    "3. Keep a local set of the terms already walked and skip any term that is in it, so each distinct term is processed once, in first-occurrence order.",
+    "4. Look the term up in `self._postings`, the dict that maps each term to its `PostingList` (a dict from document id to term frequency), and skip the term if it is missing.",
+    "5. Before yielding anything for the term, add one to that posting list's `lookups` attribute; `hot_terms` reports from this counter, and doing it inside the generator means only terms that are actually reached get counted.",
+    "6. Yield `(doc_id, term, postings[doc_id])` for every document id of the posting list in ascending order, for example by iterating over `sorted(postings)`."
+  ],
+  "tests": [
+    "tests/test_iter_postings.py::test_postings_come_term_by_term_with_ascending_doc_ids",
+    "tests/test_iter_postings.py::test_query_is_analyzed_like_the_documents",
+    "tests/test_iter_postings.py::test_repeated_query_terms_are_walked_once",
+    "tests/test_iter_postings.py::test_each_walked_term_counts_one_lookup",
+    "tests/test_iter_postings.py::test_lookups_are_counted_only_for_terms_reached",
+    "tests/test_iter_postings.py::test_unknown_terms_and_stopwords_yield_and_count_nothing"
+  ],
+  "naive_solution": "def iter_postings(self, query):\n    import unicodedata\n    stopwords = {\"a\", \"an\", \"and\", \"the\", \"of\", \"in\", \"on\", \"to\", \"is\", \"for\"}\n    folded = unicodedata.normalize(\"NFKD\", query.lower())\n    folded = \"\".join(ch for ch in folded if not unicodedata.combining(ch))\n    seen = set()\n    for raw in folded.split():\n        term = raw.strip(\".,;:!?\\\"'()\")\n        if not term or term in stopwords or term in seen:\n            continue\n        seen.add(term)\n        postings = self.index.get(term)\n        if not postings:\n            continue\n        self.lookup_counts[term] = self.lookup_counts.get(term, 0) + 1\n        for doc_id in sorted(postings):\n            yield doc_id, term, postings[doc_id]\n",
+  "knowledge_notes": "Without the repository a student cannot know that postings live in `self._postings` as `PostingList` dicts, that lookup statistics are kept on each posting list's own `lookups` attribute (the counter `hot_terms` reads), or that terms come from `analyze`, which also stems ('cities' -> 'city', 'cafes' -> 'cafe', \"city's\" -> 'city'). A naive attempt that folds case and accents itself still misses the stemming (test_query_is_analyzed_like_the_documents, test_repeated_query_terms_are_walked_once). Counting lookups in an attribute of its own leaves `hot_terms` empty (test_each_walked_term_counts_one_lookup), and counting every query term up front instead of when its first posting is reached fails test_lookups_are_counted_only_for_terms_reached. The naive solution also guesses `self.index` for the postings."
+}

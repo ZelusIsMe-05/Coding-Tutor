@@ -1,0 +1,39 @@
+{
+  "task_id": "144",
+  "namespace": "brevity.segments.Segment.ngram_stats",
+  "type": "method",
+  "class_name": "Segment",
+  "function_name": "ngram_stats",
+  "completion_path": "brevity/segments.py",
+  "dependencies": {
+    "intra_class": [
+      "brevity.segments.Segment.hyp",
+      "brevity.segments.Segment.refs"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "brevity.lengths.effective_ref_length"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `ngram_stats` on the `Segment` NamedTuple that takes an optional `max_order` (default 4) and returns a tuple `(matches, totals, hyp_len, ref_len)`.",
+    "2. Raise a `ValueError` if `max_order` is smaller than 1.",
+    "3. Raise a `ValueError` if the `self.refs` field, the tuple of tokenized references, is empty.",
+    "4. Create empty `matches` and `totals` lists and loop over the orders `n` from 1 to `max_order` inclusive.",
+    "5. Count the hypothesis n-grams with a `Counter` over the slices `self.hyp[i:i + n]` of the tokenized hypothesis tuple (slices of a tuple are hashable).",
+    "6. Build the clipping ceiling by combining the n-gram `Counter` of every reference in `self.refs` with `|=`, so that each n-gram keeps its largest count in any single reference rather than the sum over references.",
+    "7. Append to `matches` the sum of `min(count, ceiling[gram])` over the hypothesis n-grams, and append to `totals` the value `max(len(self.hyp) - n + 1, 0)`.",
+    "8. After the loop, compute the effective reference length with `effective_ref_length(len(self.hyp), [len(ref) for ref in self.refs])` from `brevity.lengths`, which picks the reference length closest to the hypothesis length and breaks ties in favour of the shorter reference.",
+    "9. Return `(matches, totals, len(self.hyp), ref_len)`."
+  ],
+  "tests": [
+    "tests/test_ngram_stats.py::test_counts_clipped_matches_and_totals_per_order",
+    "tests/test_ngram_stats.py::test_repeats_are_clipped_by_the_best_single_reference",
+    "tests/test_ngram_stats.py::test_reference_length_tie_goes_to_the_shorter_reference",
+    "tests/test_ngram_stats.py::test_closest_reference_length_is_used",
+    "tests/test_ngram_stats.py::test_orders_longer_than_the_hypothesis_have_zero_totals",
+    "tests/test_ngram_stats.py::test_invalid_arguments_raise_value_error"
+  ],
+  "naive_solution": "def ngram_stats(self, max_order=4):\n    from collections import Counter\n\n    if max_order < 1:\n        raise ValueError(\"max_order must be positive\")\n    hyp = list(self.hypothesis)\n    refs = [list(ref) for ref in self.references]\n    if not refs:\n        raise ValueError(\"no references\")\n\n    def grams(tokens, n):\n        return Counter(tuple(tokens[i:i + n]) for i in range(len(tokens) - n + 1))\n\n    matches, totals = [], []\n    for n in range(1, max_order + 1):\n        hyp_grams = grams(hyp, n)\n        best = Counter()\n        for ref in refs:\n            for gram, count in grams(ref, n).items():\n                best[gram] = max(best[gram], count)\n        matches.append(sum(min(c, best[g]) for g, c in hyp_grams.items()))\n        totals.append(max(len(hyp) - n + 1, 0))\n    ref_len = min((len(ref) for ref in refs), key=lambda length: abs(length - len(hyp)))\n    return matches, totals, len(hyp), ref_len\n",
+  "knowledge_notes": "The `Segment` NamedTuple stores its tokens in the fields `hyp` and `refs`, which a student who sees only the method's docstring would likely call `hypothesis` and `references`. More importantly, the effective reference length must come from `effective_ref_length` in `brevity.lengths`, whose key function prefers the closest length and breaks distance ties in favour of the shorter reference. The common guess `min(lengths, key=lambda n: abs(n - hyp_len))` keeps whichever tied reference comes first, so it fails test_reference_length_tie_goes_to_the_shorter_reference (lengths 6 and 4 for a 5-token hypothesis), and guesses such as the shortest or the first reference fail test_closest_reference_length_is_used. test_repeats_are_clipped_by_the_best_single_reference catches clipping by the summed reference counts, and test_orders_longer_than_the_hypothesis_have_zero_totals checks the zero-total edge case."
+}

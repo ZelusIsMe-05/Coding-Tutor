@@ -1,0 +1,41 @@
+{
+  "task_id": "026",
+  "namespace": "gramophone.model.NgramModel.cross_entropy",
+  "type": "method",
+  "class_name": "NgramModel",
+  "function_name": "cross_entropy",
+  "completion_path": "gramophone/model.py",
+  "dependencies": {
+    "intra_class": [
+      "gramophone.model.NgramModel._order"
+    ],
+    "intra_file": [
+      "gramophone.model.lookup_smoother",
+      "gramophone.model.pad_sentence"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `cross_entropy` on `NgramModel` that takes `sentences` and an optional `smoothing` name (default \"laplace\") and returns a float.",
+    "2. Resolve the smoothing function with `lookup_smoother(smoothing)`, which looks the name up in the smoother registry case-insensitively and through aliases (\"add-one\" is laplace, \"mle\" is unsmoothed, plug-ins added with `registered` are found too) and raises `UnknownSmoother` for anything else; the returned function is called as `fn(model, context, word)`.",
+    "3. Start a running total of the log-loss at 0.0 and a counter of predicted tokens at 0.",
+    "4. For each sentence, pad it with `pad_sentence(sentence, self._order)`, which adds `self._order - 1` \"<bos>\" markers in front and one \"<eos>\" marker at the end, exactly as `fit` did.",
+    "5. Loop over every position `i` from `self._order - 1` to the end of the padded list; the word is `padded[i]` and the context is the tuple of the `self._order - 1` padded tokens before it.",
+    "6. Get the probability by calling the resolved smoothing function with `self`, the context tuple and the word.",
+    "7. If the probability is zero (or below), return `math.inf` immediately.",
+    "8. Otherwise add the negative base-2 logarithm of the probability (`-math.log2(p)`) to the total and increment the counter of predicted tokens.",
+    "9. After all sentences, raise `ValueError` if no token was predicted (no sentences were given); otherwise return the total divided by the number of predicted tokens."
+  ],
+  "tests": [
+    "tests/test_cross_entropy.py::test_laplace_cross_entropy_of_one_sentence",
+    "tests/test_cross_entropy.py::test_losses_are_averaged_over_all_tokens_of_all_sentences",
+    "tests/test_cross_entropy.py::test_trigram_model_pads_with_two_start_markers",
+    "tests/test_cross_entropy.py::test_aliases_resolve_case_insensitively",
+    "tests/test_cross_entropy.py::test_plugged_in_smoother_is_used_through_the_registry",
+    "tests/test_cross_entropy.py::test_zero_probability_gives_infinity",
+    "tests/test_cross_entropy.py::test_unknown_smoothing_name_raises_lookup_error",
+    "tests/test_cross_entropy.py::test_no_sentences_is_rejected"
+  ],
+  "naive_solution": "def cross_entropy(self, sentences, smoothing=\"laplace\"):\n    name = smoothing.lower()\n    vocab_size = len(self.vocab)\n    total = 0.0\n    n = 0\n    for sentence in sentences:\n        padded = [\"<s>\"] * (self.order - 1) + list(sentence) + [\"</s>\"]\n        for i in range(self.order - 1, len(padded)):\n            context = tuple(padded[i - self.order + 1:i])\n            count = self.counts[context + (padded[i],)]\n            context_count = self.context_counts[context]\n            if name in (\"laplace\", \"add-one\"):\n                p = (count + 1) / (context_count + vocab_size)\n            elif name in (\"mle\", \"unsmoothed\"):\n                p = count / context_count if context_count else 0.0\n            else:\n                raise ValueError(f\"unknown smoothing method: {smoothing}\")\n            if p == 0.0:\n                return math.inf\n            total -= math.log2(p)\n            n += 1\n    if n == 0:\n        raise ValueError(\"no sentences to score\")\n    return total / n\n",
+  "knowledge_notes": "The docstring only says that the smoothing name is resolved 'the same way as everywhere else' and that sentences are padded 'exactly as during training'. Without the repository a student hard-codes a few formulas, so the plug-in registered with the `registered` context manager is never found (test_plugged_in_smoother_is_used_through_the_registry) and unknown names raise ValueError instead of the registry's `UnknownSmoother` (test_unknown_smoothing_name_raises_lookup_error); only `lookup_smoother` knows the aliases 'mle' and 'add-one'. The padding symbols are '<bos>'/'<eos>' from `pad_sentence`, not the usual '<s>'/'</s>', so guessed markers give unseen contexts and wrong values in the laplace, trigram and spy-call tests. The order is stored in `self._order`, and the counts are only reachable through the smoothers, so guessing attributes such as `self.counts` fails as well."
+}

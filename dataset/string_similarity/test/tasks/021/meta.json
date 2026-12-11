@@ -1,0 +1,41 @@
+{
+  "task_id": "021",
+  "namespace": "closeby.shortlist.Shortlist.offer",
+  "type": "method",
+  "class_name": "Shortlist",
+  "function_name": "offer",
+  "completion_path": "closeby/shortlist.py",
+  "dependencies": {
+    "intra_class": [
+      "closeby.shortlist.Shortlist._entries",
+      "closeby.shortlist.Shortlist._query",
+      "closeby.shortlist.Shortlist._capacity"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "closeby.jaro.jaro_winkler",
+      "closeby.ordering.shortlist_key"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `offer` on `Shortlist` that takes a `candidate` string and returns True if the candidate is added to the shortlist, False otherwise.",
+    "2. Case-fold the candidate with `casefold()`; if any `(word, score)` pair in `self._entries` has a word whose case-folded form is the same, return False.",
+    "3. Score the candidate with `jaro_winkler(self._query, folded)` from `closeby.jaro`; `self._query` was already case-folded by the constructor.",
+    "4. Build the candidate's sort key with `shortlist_key(candidate, score)` from `closeby.ordering`. The key is the negated score rounded to two decimals, then the length, then the case-folded text, so nearly equal scores fall back to the shorter word.",
+    "5. Find where the key belongs with `bisect.bisect_right(self._entries, key, key=lambda entry: shortlist_key(*entry))`, because the entries are kept sorted by that same key.",
+    "6. If that position is at or beyond `self._capacity`, the candidate would rank below a full shortlist, so return False.",
+    "7. Insert the pair `(candidate, score)` at that position, keeping the candidate's original spelling.",
+    "8. Cut the list back to `self._capacity` entries (`del self._entries[self._capacity:]`), which drops the worst entry if the list grew too long.",
+    "9. Return True."
+  ],
+  "tests": [
+    "tests/test_shortlist.py::test_candidates_are_kept_best_first_with_jaro_winkler_scores",
+    "tests/test_shortlist.py::test_nearly_equal_scores_prefer_the_shorter_candidate",
+    "tests/test_shortlist.py::test_equal_scores_and_lengths_are_ordered_alphabetically_ignoring_case",
+    "tests/test_shortlist.py::test_full_shortlist_drops_its_worst_entry_and_rejects_weaker_candidates",
+    "tests/test_shortlist.py::test_candidate_already_listed_in_another_case_is_not_added_again",
+    "tests/test_shortlist.py::test_matching_ignores_case_and_keeps_the_original_spelling"
+  ],
+  "naive_solution": "def offer(self, candidate):\n    import bisect\n    import difflib\n\n    folded = candidate.lower()\n    if any(word.lower() == folded for word, _ in self.entries):\n        return False\n    score = difflib.SequenceMatcher(None, self.query.lower(), folded).ratio()\n    keys = [(-s, w) for w, s in self.entries]\n    position = bisect.bisect_right(keys, (-score, candidate))\n    if position >= self.capacity:\n        return False\n    self.entries.insert(position, (candidate, score))\n    del self.entries[self.capacity:]\n    return True\n",
+  "knowledge_notes": "From the docstring alone a student cannot know where the shortlist keeps its state (`self._entries` as sorted (candidate, score) pairs, the case-folded `self._query`, `self._capacity`), that similarity is the project's Jaro-Winkler (`jaro_winkler`) rather than difflib's ratio (test_candidates_are_kept_best_first_with_jaro_winkler_scores and test_matching_ignores_case_and_keeps_the_original_spelling check the exact scores 0.9667/0.9611/0.8756), or what 'the project's usual ordering' is. `shortlist_key` compares scores rounded to two decimals, then prefers the shorter candidate, then case-insensitive alphabetical order. Sorting by exact score puts 'marthas' (0.9714) before 'marta' (0.9667) (test_nearly_equal_scores_prefer_the_shorter_candidate), and plain string order or insertion order puts 'Marth' before 'marta' (test_equal_scores_and_lengths_are_ordered_alphabetically_ignoring_case). test_full_shortlist_drops_its_worst_entry_and_rejects_weaker_candidates checks the capacity, and test_candidate_already_listed_in_another_case_is_not_added_again checks case-insensitive de-duplication. The naive solution guesses `self.entries`, `self.query` and `self.capacity` and uses difflib with exact-score ordering."
+}

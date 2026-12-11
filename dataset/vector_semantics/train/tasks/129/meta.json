@@ -1,0 +1,37 @@
+{
+  "task_id": "129",
+  "namespace": "sememe.weights.ppmi_weights",
+  "type": "function",
+  "class_name": null,
+  "function_name": "ppmi_weights",
+  "completion_path": "sememe/weights.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "sememe.cells.split_cell"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `ppmi_weights` that takes a mapping `counts` from packed cell keys to integer counts, an optional smoothing exponent `alpha` (default 0.75) and an optional `min_count` (default 1), and returns a dict from each target word to a dict of context-word weights.",
+    "2. Raise a `ValueError` unless `0 < alpha <= 1`, and also raise a `ValueError` when `min_count` is less than 1.",
+    "3. Decode every key with `split_cell` from `sememe.cells`, which returns the pair `(context, target)` with the context word first, and build a dict comprehension from these pairs to their counts that keeps only the counts of at least `min_count`.",
+    "4. If no cell survives the filter, return an empty dict.",
+    "5. Compute the grand total of the surviving counts, then the total count of each target word and of each context word, for example by starting from dict comprehensions with zero values and adding every cell's count.",
+    "6. Smooth the context distribution: raise each context total to the power `alpha` with a dict comprehension and sum these smoothed values to get the normalizer.",
+    "7. For every cell, compute `math.log2(P(target, context) / (P(target) * P_alpha(context)))`, where the joint and target probabilities divide raw counts by the grand total and the context probability divides the smoothed context value by the smoothed normalizer.",
+    "8. Keep only strictly positive PMI values, storing each one under its target word and then its context word in a nested dict (for example with `setdefault`), so a target without any positive value never appears.",
+    "9. Return the nested dict of PPMI vectors."
+  ],
+  "tests": [
+    "tests/test_ppmi_weights.py::test_rows_are_target_words_and_columns_are_context_words",
+    "tests/test_ppmi_weights.py::test_context_totals_are_smoothed_by_alpha",
+    "tests/test_ppmi_weights.py::test_min_count_drops_cells_before_totals",
+    "tests/test_ppmi_weights.py::test_targets_without_positive_association_are_omitted",
+    "tests/test_ppmi_weights.py::test_counts_from_sentences_survive_a_json_round_trip",
+    "tests/test_ppmi_weights.py::test_empty_or_fully_filtered_counts_give_empty_result",
+    "tests/test_ppmi_weights.py::test_invalid_parameters_are_rejected"
+  ],
+  "naive_solution": "def ppmi_weights(counts, alpha=0.75, min_count=1):\n    if not 0 < alpha <= 1:\n        raise ValueError(\"alpha must be in (0, 1]\")\n    if min_count < 1:\n        raise ValueError(\"min_count must be at least 1\")\n    cells = {}\n    for key, n in counts.items():\n        if n >= min_count:\n            target, context = key.split()\n            cells[(target, context)] = n\n    if not cells:\n        return {}\n    total = sum(cells.values())\n    row_totals = {}\n    col_totals = {}\n    for (target, context), n in cells.items():\n        row_totals[target] = row_totals.get(target, 0) + n\n        col_totals[context] = col_totals.get(context, 0) + n\n    smoothed = {c: n ** alpha for c, n in col_totals.items()}\n    norm = sum(smoothed.values())\n    result = {}\n    for (target, context), n in cells.items():\n        pmi = math.log2((n / total) / ((row_totals[target] / total) * (smoothed[context] / norm)))\n        if pmi > 0:\n            result.setdefault(target, {})[context] = pmi\n    return result\n",
+  "knowledge_notes": "The keys of `counts` are packed strings that only `split_cell` decodes correctly: the two words are joined by a tab and the context word comes first, as fixed by `cell_key`/`count_cells` in `sememe.cells`. A student who sees only the signature must guess the packing; the natural guess (whitespace-separated, target word first) builds vectors for the context words instead of the targets. Every fixture uses disjoint context and target vocabularies, so test_rows_are_target_words_and_columns_are_context_words, test_context_totals_are_smoothed_by_alpha, test_min_count_drops_cells_before_totals, test_targets_without_positive_association_are_omitted and test_counts_from_sentences_survive_a_json_round_trip all fail on a swapped or mis-split key layout."
+}

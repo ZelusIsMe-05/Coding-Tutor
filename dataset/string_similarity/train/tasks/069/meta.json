@@ -1,0 +1,34 @@
+{
+  "task_id": "069",
+  "namespace": "refrain.stream.EchoFilter.admit",
+  "type": "method",
+  "class_name": "EchoFilter",
+  "function_name": "admit",
+  "completion_path": "refrain/stream.py",
+  "dependencies": {
+    "intra_class": [
+      "refrain.stream.EchoFilter._recent",
+      "refrain.stream.EchoFilter.similarity"
+    ],
+    "intra_file": [
+      "refrain.stream.ECHO_THRESHOLD"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `admit` on `EchoFilter` that takes one incoming `line` and returns True if it is kept and False otherwise.",
+    "2. Loop over the strings in `self._recent`, a `deque` created with `maxlen` equal to the window size that holds the recently admitted lines, oldest first.",
+    "3. Score each remembered line with `self.similarity(line, previous)`, the Dice coefficient of character-bigram multisets after lower-casing, deleting digits and collapsing whitespace, and return False as soon as a score is greater than or equal to the module constant `ECHO_THRESHOLD`, without storing the line.",
+    "4. If no remembered line is that similar, append the line unchanged to `self._recent`; the deque's `maxlen` silently drops the oldest line when the window is full.",
+    "5. Return True."
+  ],
+  "tests": [
+    "tests/test_admit.py::test_repeat_differing_only_in_numbers_and_case_is_turned_away",
+    "tests/test_admit.py::test_line_just_above_the_repeat_threshold_is_turned_away",
+    "tests/test_admit.py::test_line_just_below_the_repeat_threshold_is_admitted",
+    "tests/test_admit.py::test_line_whose_copy_left_the_window_is_admitted_again",
+    "tests/test_admit.py::test_turned_away_lines_do_not_take_a_window_slot"
+  ],
+  "naive_solution": "def admit(self, line):\n    for previous in self.recent_lines:\n        if self.similarity(line, previous) >= 0.8:\n            return False\n    self.recent_lines.append(line)\n    return True\n",
+  "knowledge_notes": "The docstring does not reveal that the remembered lines live in the bounded deque `self._recent`, nor the value of `ECHO_THRESHOLD` (0.78). A student who guesses the storage attribute fails every test; one who keeps an unbounded list of their own fails test_line_whose_copy_left_the_window_is_admitted_again, and one who stores turned-away lines fails test_turned_away_lines_do_not_take_a_window_slot. The two threshold tests sit on either side of 0.78 (Dice 18/23 and 14/18), so the usual guesses 0.8, 0.75 or 0.7 each fail one of them. Replacing `self.similarity` with difflib's ratio fails both threshold tests: on lower-cased input it scores the cache pair about 0.73 (admitted) and the disk pair 0.8 (turned away)."
+}

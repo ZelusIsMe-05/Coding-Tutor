@@ -1,0 +1,39 @@
+{
+  "task_id": "084",
+  "namespace": "scrivener.layers.SpanLayer.relabel",
+  "type": "method",
+  "class_name": "SpanLayer",
+  "function_name": "relabel",
+  "completion_path": "scrivener/layers.py",
+  "dependencies": {
+    "intra_class": [
+      "scrivener.layers.SpanLayer._spans",
+      "scrivener.layers.SpanLayer._tagset",
+      "scrivener.layers.SpanLayer._require_label"
+    ],
+    "intra_file": [
+      "scrivener.layers.check_tag_name"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `relabel` on `SpanLayer` that takes a `mapping` from old label to new label and returns a dict from new label to a count.",
+    "2. Loop over `mapping.items()` in order and, for each entry, first call `self._require_label(old)`, which raises `AnnotationError` with code `ANN-201` and the message \"label '<old>' is not in the tag set of layer '<name>'\" when the old label is not in `self._tagset`.",
+    "3. In the same loop, call `check_tag_name(new)`, which raises `AnnotationError` with code `ANN-102` and the message \"malformed tag name '<new>'\" unless the new label looks like `PER`, `B-LOC` or `GPE_2`; finish this whole validation loop before changing anything.",
+    "4. Count how many spans will be rewritten to each new label, for example with a `Counter` over `mapping[span.label]` for the spans in `self._spans.values()` whose label is a key of the mapping.",
+    "5. Rebuild `self._spans`, a dict from span id to a frozen `Span`, with a dict comprehension that keeps every id and stores `dataclasses.replace(span, label=mapping.get(span.label, span.label))`.",
+    "6. Rebuild `self._tagset` as `frozenset({mapping.get(tag, tag) for tag in self._tagset})` so that mapped labels are replaced by their new labels.",
+    "7. Return a dict comprehension that maps every new label in `mapping.values()` to its count, using 0 for new labels that no span was rewritten to."
+  ],
+  "tests": [
+    "tests/test_relabel.py::test_merging_labels_rewrites_spans_and_counts_them",
+    "tests/test_relabel.py::test_tag_set_follows_the_mapping",
+    "tests/test_relabel.py::test_counts_only_rewritten_spans_and_report_unused_targets",
+    "tests/test_relabel.py::test_unknown_old_label_uses_the_unknown_label_error",
+    "tests/test_relabel.py::test_malformed_new_label_uses_the_tag_name_error",
+    "tests/test_relabel.py::test_first_invalid_entry_wins_and_layer_is_untouched",
+    "tests/test_relabel.py::test_empty_mapping_changes_nothing"
+  ],
+  "naive_solution": "def relabel(self, mapping):\n    for old, new in mapping.items():\n        if old not in self.tagset:\n            raise ValueError(f\"unknown label {old!r}\")\n        if not new or not new.isupper():\n            raise ValueError(f\"malformed tag name {new!r}\")\n    counts = {new: 0 for new in mapping.values()}\n    for span in self.spans:\n        if span.label in mapping:\n            span.label = mapping[span.label]\n            counts[span.label] += 1\n    self.tags = {mapping.get(tag, tag) for tag in self.tagset}\n    return counts\n",
+  "knowledge_notes": "The layer reports problems through `AnnotationError` codes that other tools match on: unknown labels must go through `_require_label` (ANN-201, message naming the label and the layer) and new labels through `check_tag_name` (ANN-102, which also rejects names like 'Person' or 'CITY-'). A student who raises ValueError or KeyError, or invents the messages, fails test_unknown_old_label_uses_the_unknown_label_error, test_malformed_new_label_uses_the_tag_name_error and test_first_invalid_entry_wins_and_layer_is_untouched. Spans are frozen `Span` objects stored in the dict `self._spans` keyed by id and the tag set is the frozenset `self._tagset`, so guessing a `spans` list with mutable spans or a writable `tagset` fails test_merging_labels_rewrites_spans_and_counts_them and test_tag_set_follows_the_mapping; counting only rewritten spans is checked by test_counts_only_rewritten_spans_and_report_unused_targets."
+}

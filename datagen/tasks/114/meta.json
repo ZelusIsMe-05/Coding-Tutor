@@ -1,0 +1,35 @@
+{
+  "task_id": "114",
+  "namespace": "verdict.paired.PairedComparison.worst_regressions",
+  "type": "method",
+  "class_name": "PairedComparison",
+  "function_name": "worst_regressions",
+  "completion_path": "verdict/paired.py",
+  "dependencies": {
+    "intra_class": [
+      "verdict.paired.PairedComparison._validate_row"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `worst_regressions` on `PairedComparison` that takes an iterable of `rows` and an optional `k` (default 3) and returns a list of `(segment_id, delta)` pairs.",
+    "2. Loop over the rows with `enumerate(rows, 1)` so that positions are 1-based, and pass every row through `self._validate_row(position, row)`, which returns `(segment_id, baseline, candidate)` with float scores and raises the coded `ValueError`s ([CMP-01] not a triple, [CMP-02] missing, non-numeric or NaN score, [CMP-03] score outside [0, scale]) that name the metric and the row.",
+    "3. Compute the drop `baseline - candidate` and skip the row when the drop is not strictly positive or when `k <= 0`; the row has still been validated.",
+    "4. Keep a min-heap of at most `k` entries `(drop, -position, segment_id)`, so that among equal drops the earlier row compares as larger and survives.",
+    "5. Use `heapq.heappush` while the heap holds fewer than `k` entries and `heapq.heappushpop` afterwards, which discards the weakest entry.",
+    "6. After the loop, sort the heap entries by drop descending and then by position ascending, for example with `sorted(heap, key=lambda e: (-e[0], -e[1]))`, since the second field holds the negated position.",
+    "7. Return `[(segment_id, -drop) ...]` for the sorted entries, so each delta is candidate minus baseline and therefore negative."
+  ],
+  "tests": [
+    "tests/test_regressions.py::test_largest_drops_come_first",
+    "tests/test_regressions.py::test_equal_drops_keep_row_order_when_truncated",
+    "tests/test_regressions.py::test_no_regression_or_zero_k_gives_empty_list",
+    "tests/test_regressions.py::test_row_that_is_not_a_triple_reports_cmp01_and_position",
+    "tests/test_regressions.py::test_missing_or_nan_score_reports_cmp02",
+    "tests/test_regressions.py::test_score_range_follows_the_comparison_scale",
+    "tests/test_regressions.py::test_rows_are_checked_even_when_k_is_zero"
+  ],
+  "naive_solution": "def worst_regressions(self, rows, k=3):\n    import heapq\n\n    regressions = []\n    for index, (segment, baseline, candidate) in enumerate(rows):\n        baseline, candidate = float(baseline), float(candidate)\n        if not (0.0 <= baseline <= 1.0 and 0.0 <= candidate <= 1.0):\n            raise ValueError(f\"score out of range in row {index}\")\n        delta = candidate - baseline\n        if delta < 0:\n            regressions.append((delta, index, segment))\n    if k <= 0:\n        return []\n    worst = heapq.nsmallest(k, regressions)\n    return [(segment, delta) for delta, _, segment in worst]\n",
+  "knowledge_notes": "The ranking itself is easy to guess, but the class already owns a validator, `_validate_row`, whose coded messages (\"[CMP-01] chrf: row 2 ...\", [CMP-02], [CMP-03]) are what callers match on, with 1-based row numbers and a range taken from the comparison's own scale. A good-faith student unpacks rows directly (a short row gives Python's 'not enough values to unpack', failing test_row_that_is_not_a_triple_reports_cmp01_and_position), writes their own messages and 0-based positions (fails the CMP-02 and CMP-03 tests), and assumes scores lie in [0, 1], so the BLEU comparison with scale 100 in test_score_range_follows_the_comparison_scale is rejected."
+}

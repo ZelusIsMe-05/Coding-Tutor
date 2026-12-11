@@ -1,0 +1,38 @@
+{
+  "task_id": "043",
+  "namespace": "inkwash.cleaner.PageCleaner.mend_hyphenation",
+  "type": "method",
+  "class_name": "PageCleaner",
+  "function_name": "mend_hyphenation",
+  "completion_path": "inkwash/cleaner.py",
+  "dependencies": {
+    "intra_class": [
+      "inkwash.cleaner.PageCleaner._lexicon"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "inkwash.lexicon.join_weight"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `mend_hyphenation` on `PageCleaner` that takes the page `text` and returns the text with line-end hyphenation repaired.",
+    "2. Write a regular expression that captures a run of letters (`[^\\W\\d_]+`) as the head, then a hyphen, optional spaces or tabs, a newline (optionally preceded by `\\r`), optional spaces or tabs, and a second run of letters as the tail.",
+    "3. Define an inner replacement function that receives a match object and reads the head and the tail from its two groups.",
+    "4. Inside it, compute `join_weight(head, tail, self._lexicon)` from `inkwash.lexicon`; it is the log of the add-one smoothed ratio between the lexicon counts of the solid and the hyphenated spelling, minus a penalty when the tail starts with a capital letter.",
+    "5. If the weight is negative, return `head + \"-\" + tail`, which keeps the hyphen but drops the line break and the spaces around it.",
+    "6. Otherwise (including a weight of exactly zero for words the lexicon has never seen) return `head + tail`, the solid spelling.",
+    "7. Apply `re.sub` with the pattern and the replacement function to the whole text, so that every break is decided on its own.",
+    "8. Return the resulting string."
+  ],
+  "tests": [
+    "tests/test_mend_hyphenation.py::test_word_known_in_solid_form_is_closed_up",
+    "tests/test_mend_hyphenation.py::test_hyphen_kept_when_lexicon_prefers_the_compound",
+    "tests/test_mend_hyphenation.py::test_word_unseen_in_both_spellings_is_closed_up",
+    "tests/test_mend_hyphenation.py::test_capitalized_tail_keeps_hyphen_without_strong_evidence",
+    "tests/test_mend_hyphenation.py::test_strong_evidence_outweighs_the_capital_penalty",
+    "tests/test_mend_hyphenation.py::test_spaces_around_the_break_are_absorbed_and_other_text_is_untouched",
+    "tests/test_mend_hyphenation.py::test_every_break_in_a_page_is_decided_separately"
+  ],
+  "naive_solution": "def mend_hyphenation(self, text):\n    def rejoin(match):\n        head, tail = match.group(1), match.group(2)\n        solid = (head + tail).lower()\n        hyphenated = f\"{head}-{tail}\".lower()\n        if self.lexicon.count(hyphenated) > self.lexicon.count(solid):\n            return f\"{head}-{tail}\"\n        return head + tail\n\n    return re.sub(r\"(\\w+)-[ \\t]*\\n[ \\t]*(\\w+)\", rejoin, text)\n",
+  "knowledge_notes": "The decision rule lives in the project's weighting function `inkwash.lexicon.join_weight`: an add-one smoothed log-ratio of the solid and hyphenated lexicon counts with a fixed penalty when the tail is capitalized, evaluated against the lexicon stored in `self._lexicon`. A student who guesses a simpler rule fails: 'join only if the solid word is known' breaks test_word_unseen_in_both_spellings_is_closed_up ('crossover'); 'join if the solid word is known at all' breaks test_hyphen_kept_when_lexicon_prefers_the_compound ('well-known'); comparing raw counts without the capital penalty breaks test_capitalized_tail_keeps_hyphen_without_strong_evidence ('Anglo-Saxon', 'Mac-Arthur'); always keeping the hyphen for capitalized tails breaks test_strong_evidence_outweighs_the_capital_penalty ('McDonald'). Using `\\w` instead of letters breaks the digit cases in test_spaces_around_the_break_..."
+}

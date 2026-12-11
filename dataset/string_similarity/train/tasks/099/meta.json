@@ -1,0 +1,39 @@
+{
+  "task_id": "099",
+  "namespace": "galley.proof.LineAligner.line_report",
+  "type": "method",
+  "class_name": "LineAligner",
+  "function_name": "line_report",
+  "completion_path": "galley/proof.py",
+  "dependencies": {
+    "intra_class": [
+      "galley.proof.LineAligner._ops"
+    ],
+    "intra_file": [
+      "galley.proof.to_cigar"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `line_report` on `LineAligner` that takes the `recognized` lines, the `reference` lines and an optional `first_line` (default 1) and returns a list of `(line_number, cigar)` tuples.",
+    "2. Raise `ValueError` if `first_line` is negative.",
+    "3. Create an empty `report` list.",
+    "4. Pair the two pages with `itertools.zip_longest(recognized, reference, fillvalue=\"\")`, so a line that exists on only one side is compared with an empty string.",
+    "5. Loop over the pairs with `enumerate(..., start=first_line)` to get each line number together with the `(got, want)` pair.",
+    "6. Align `got.rstrip()` with `want.rstrip()` using `self._ops(...)`, which returns one op per column: '=' match, 'X' mismatch, 'I' extra recognized character, 'D' missing reference character, preferring 'X' over gaps on ties and comparing case-insensitively when the aligner was built with `ignore_case=True`.",
+    "7. Skip the pair when every op is '=' (this also skips two empty lines and case-only differences under `ignore_case`).",
+    "8. Otherwise convert the ops with `to_cigar(ops)`, which writes each run as its length followed by the op, even runs of one (for example '1=1X2=1I1='), and append `(number, cigar)` to the report.",
+    "9. Return the report after the loop."
+  ],
+  "tests": [
+    "tests/test_line_report.py::test_matching_lines_are_left_out_and_trailing_space_is_ignored",
+    "tests/test_line_report.py::test_substitution_and_extra_character_are_encoded_per_run",
+    "tests/test_line_report.py::test_missing_lines_on_either_side_are_compared_with_an_empty_line",
+    "tests/test_line_report.py::test_numbering_starts_at_first_line",
+    "tests/test_line_report.py::test_swapped_letters_are_aligned_as_two_mismatches",
+    "tests/test_line_report.py::test_case_handling_follows_the_aligner",
+    "tests/test_line_report.py::test_negative_first_line_is_rejected"
+  ],
+  "naive_solution": "def line_report(self, recognized, reference, first_line=1):\n    if first_line < 0:\n        raise ValueError(\"first_line must be non-negative\")\n    report = []\n    pairs = zip_longest(recognized, reference, fillvalue=\"\")\n    for number, (got, want) in enumerate(pairs, start=first_line):\n        got, want = got.rstrip(), want.rstrip()\n        if self.ignore_case:\n            got, want = got.lower(), want.lower()\n        if got == want:\n            continue\n        n, m = len(got), len(want)\n        d = [[0] * (m + 1) for _ in range(n + 1)]\n        for i in range(n + 1):\n            d[i][0] = i\n        for j in range(m + 1):\n            d[0][j] = j\n        for i in range(1, n + 1):\n            for j in range(1, m + 1):\n                d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (got[i - 1] != want[j - 1]))\n        ops = []\n        i, j = n, m\n        while i > 0 or j > 0:\n            if i > 0 and j > 0 and d[i][j] == d[i - 1][j - 1] + (got[i - 1] != want[j - 1]):\n                ops.append(\"M\")\n                i, j = i - 1, j - 1\n            elif i > 0 and d[i][j] == d[i - 1][j] + 1:\n                ops.append(\"I\")\n                i -= 1\n            else:\n                ops.append(\"D\")\n                j -= 1\n        ops.reverse()\n        cigar = \"\"\n        for op, run in groupby(ops):\n            cigar += f\"{len(list(run))}{op}\"\n        report.append((number, cigar))\n    return report\n",
+  "knowledge_notes": "The docstring only says 'the project's compact CIGAR notation'. The project's `to_cigar` uses the extended alphabet ('=' for a match, 'X' for a mismatch) and always writes the run length, even 1, while the classic SAM CIGAR a student remembers merges matches and mismatches into 'M'; the meaning of 'I' (extra recognized character) and 'D' (missing reference character) also has to come from `_ops`, together with its tie rule that prefers a mismatch over a pair of gaps. The naive solution re-implements the alignment with SAM 'M' ops, so test_substitution_and_extra_character_are_encoded_per_run ('1=1X2=1I1='), test_numbering_starts_at_first_line ('2=1X'), test_swapped_letters_are_aligned_as_two_mismatches ('2X') and test_case_handling_follows_the_aligner ('7=1D3=', '1X4=1X3=') fail; a student who prefers gaps on ties gets '1I1=1D' instead of '2X', and one who swaps the I/D convention fails test_missing_lines_on_either_side_are_compared_with_an_empty_line."
+}

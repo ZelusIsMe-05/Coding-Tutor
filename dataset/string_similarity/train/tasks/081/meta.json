@@ -1,0 +1,41 @@
+{
+  "task_id": "081",
+  "namespace": "doppel.history.QueryLog.recall",
+  "type": "method",
+  "class_name": "QueryLog",
+  "function_name": "recall",
+  "completion_path": "doppel/history.py",
+  "dependencies": {
+    "intra_class": [
+      "doppel.history.QueryLog._window",
+      "doppel.history.QueryLog._entries"
+    ],
+    "intra_file": [
+      "doppel.history.recall_order"
+    ],
+    "cross_file": [
+      "doppel.distance.transposition_distance"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `recall` on `QueryLog` that takes a `query` string, the current moment `now` (a `datetime`) and an optional `max_distance` (default 2), and returns a list of strings.",
+    "2. Raise a `ValueError` if `max_distance` is negative.",
+    "3. Compute the oldest accepted moment as `cutoff = now - self._window`, where `self._window` is the log's retention `timedelta`.",
+    "4. Loop over `self._entries`, which holds `(timestamp, text)` pairs, keep only the pairs with `cutoff <= timestamp <= now`, and build a dict that maps every distinct text to its latest timestamp.",
+    "5. For each distinct text, compute `transposition_distance(query, text)` from `doppel.distance` (case-insensitive, an adjacent swap costs one edit) and skip the text if the distance is larger than `max_distance`.",
+    "6. For every kept text, build its sort key with `recall_order(distance, now - latest_timestamp, text)`, passing the age as a `timedelta`; the key ranks by distance, then by whole days of age, then longer text first, then alphabetically.",
+    "7. Sort the `(key, text)` pairs by the key.",
+    "8. Return the texts in that sorted order."
+  ],
+  "tests": [
+    "tests/test_recall.py::test_closer_queries_come_first",
+    "tests/test_recall.py::test_adjacent_swap_is_one_edit_and_case_is_ignored",
+    "tests/test_recall.py::test_only_queries_inside_the_window_are_recalled",
+    "tests/test_recall.py::test_same_day_ties_prefer_the_longer_query",
+    "tests/test_recall.py::test_a_fresher_day_beats_a_longer_query",
+    "tests/test_recall.py::test_repeated_query_appears_once_aged_from_its_latest_use",
+    "tests/test_recall.py::test_negative_max_distance_is_rejected"
+  ],
+  "naive_solution": "def recall(self, query, now, max_distance=2):\n    if max_distance < 0:\n        raise ValueError(\"max_distance must be non-negative\")\n    cutoff = now - self.window\n    latest = {}\n    for text, at in self.entries:\n        if cutoff <= at <= now and (text not in latest or at > latest[text]):\n            latest[text] = at\n\n    def distance(a, b):\n        prev = list(range(len(b) + 1))\n        for i, ca in enumerate(a, 1):\n            cur = [i]\n            for j, cb in enumerate(b, 1):\n                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))\n            prev = cur\n        return prev[-1]\n\n    ranked = []\n    for text, at in latest.items():\n        d = distance(query.lower(), text.lower())\n        if d <= max_distance:\n            ranked.append((d, now - at, text))\n    ranked.sort()\n    return [text for _, _, text in ranked]\n",
+  "knowledge_notes": "The tie-break rule lives in `recall_order`: after distance, age counts in whole days (anything under 24 hours is equally fresh) and then the longer query wins, so ranking by exact age puts 'color' before 'colours' and fails test_same_day_ties_prefer_the_longer_query and test_repeated_query_appears_once_aged_from_its_latest_use. A plain Levenshtein distance makes 'recieve'/'receive' two edits apart and fails test_adjacent_swap_is_one_edit_and_case_is_ignored (the project uses the case-insensitive `transposition_distance`). The retention window is the instance's `self._window` (a timedelta) and entries are `(timestamp, text)` pairs in `self._entries`; guessing a fixed window or the attribute layout fails test_only_queries_inside_the_window_are_recalled."
+}

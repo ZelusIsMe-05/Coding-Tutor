@@ -1,0 +1,38 @@
+{
+  "task_id": "121",
+  "namespace": "vicinal.ingest.absorb_lines",
+  "type": "function",
+  "class_name": null,
+  "function_name": "absorb_lines",
+  "completion_path": "vicinal/ingest.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "vicinal.scrub.WORD_RE",
+      "vicinal.scrub.scrub_token",
+      "vicinal.space.CooccurrenceTable.bump",
+      "vicinal.windows.decay_weight"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `absorb_lines` that takes a `CooccurrenceTable` `table`, an iterable of raw text `lines` and an optional `window` (default 2), and returns the number of kept tokens as an int.",
+    "2. Raise a `ValueError` if `window` is smaller than 1, before touching the table.",
+    "3. Start a counter of kept tokens at 0 and loop over `lines`; for each line extract the raw tokens with `WORD_RE.findall(line)` from `vicinal.scrub`, which keeps inner apostrophes and hyphens so that \"well-known\" and \"Anna's\" stay single tokens.",
+    "4. Clean each raw token with `scrub_token` (it lower-cases, turns anything containing a digit into \"<num>\", drops a trailing \"'s\", squeezes a letter repeated three or more times down to two, and returns \"\" for stop tokens such as \"of\"), keep only the non-empty results, and add their number to the counter.",
+    "5. For each kept token at index `i`, loop over offsets from 1 to `window` and stop as soon as `i + offset` runs past the end of that line's kept tokens, so windows never reach into another line.",
+    "6. For each pair call `table.bump(word, tokens[i + offset], decay_weight(offset, window))` exactly once: `bump` already records the pair in both directions, and `decay_weight` from `vicinal.windows` returns (window - offset + 1) / window.",
+    "7. After all lines are processed, return the kept-token counter."
+  ],
+  "tests": [
+    "tests/test_absorb_lines.py::test_neighbours_get_linearly_decayed_weights",
+    "tests/test_absorb_lines.py::test_each_pair_is_recorded_once_in_both_directions",
+    "tests/test_absorb_lines.py::test_numbers_possessives_and_elongations_follow_the_scrubber",
+    "tests/test_absorb_lines.py::test_hyphenated_compounds_stay_single_tokens",
+    "tests/test_absorb_lines.py::test_discarded_stop_tokens_do_not_hold_a_window_position",
+    "tests/test_absorb_lines.py::test_windows_stop_at_line_boundaries",
+    "tests/test_absorb_lines.py::test_window_below_one_is_rejected"
+  ],
+  "naive_solution": "def absorb_lines(table, lines, window=2):\n    if window < 1:\n        raise ValueError(\"window must be at least 1\")\n    kept = 0\n    for line in lines:\n        tokens = [token.lower() for token in re.findall(r\"\\w+\", line)]\n        kept += len(tokens)\n        for i, word in enumerate(tokens):\n            for offset in range(1, window + 1):\n                j = i + offset\n                if j >= len(tokens):\n                    break\n                weight = 1.0 / offset\n                table.add(word, tokens[j], weight)\n                table.add(tokens[j], word, weight)\n    return kept\n",
+  "knowledge_notes": "Without the repository a student cannot know that the table is filled through `CooccurrenceTable.bump`, which already writes both directions (calling it twice doubles every weight, caught by test_each_pair_is_recorded_once_in_both_directions); that the project weights distance linearly with `decay_weight` ((window - offset + 1) / window, so 2/3 rather than the harmonic 1/2 at offset 2 of a window of 3, caught by test_neighbours_get_linearly_decayed_weights); that raw tokens come from `WORD_RE`, which keeps hyphenated compounds and possessives whole (test_hyphenated_compounds_stay_single_tokens); or that `scrub_token` maps digits to \"<num>\", strips \"'s\", squeezes elongated letters and discards stop tokens before windows are formed (test_numbers_possessives_and_elongations_follow_the_scrubber, test_discarded_stop_tokens_do_not_hold_a_window_position). A plain `\\w+` split with `.lower()` and 1/offset weights fails all of these."
+}

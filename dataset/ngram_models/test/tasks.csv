@@ -1,0 +1,11 @@
+task_id,fold,namespace,kind
+002,0,wordcast.backoff.BackoffModel.iter_predictions,method
+008,1,grammeter.counts.NgramCounter.good_turing,method
+014,2,perplex.lm.NgramModel.prune_vocabulary,method
+020,3,trigrove.generate.fill_blanks,function
+026,4,gramophone.model.NgramModel.cross_entropy,method
+032,0,chainlet.blend.blend_next,function
+038,1,backstep.scoring.backoff_score,function
+044,2,foreword.suggest.Autocomplete.shortlist,method
+050,3,gramjar.snapshot.encode_snapshot,function
+056,4,cadence.model.BigramModel.weigh_options,method

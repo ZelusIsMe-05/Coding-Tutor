@@ -1,0 +1,36 @@
+{
+  "task_id": "013",
+  "namespace": "splinter.lexer.RegexTokenizer.extra_rules",
+  "type": "method",
+  "class_name": "RegexTokenizer",
+  "function_name": "extra_rules",
+  "completion_path": "splinter/lexer.py",
+  "dependencies": {
+    "intra_class": [
+      "splinter.lexer.RegexTokenizer._rules",
+      "splinter.lexer.RegexTokenizer._precedence"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a generator method named `extra_rules` on `RegexTokenizer`, keeping the `@contextmanager` decorator above it, that takes any number of `Rule` objects as `*rules` and yields the tokenizer itself once.",
+    "2. Raise `ValueError` if no rule is given, or if the set of the given rules' names is smaller than the number of rules (two rules share a name); because the method is a generator, this happens when the `with` block is entered.",
+    "3. Keep a reference to the current rule list `self._rules` in a local variable such as `saved`, so it can be put back later.",
+    "4. Build a temporary list from the installed rules whose names are not among the new rules' names (a new rule replaces an installed rule with the same name) followed by the new rules.",
+    "5. Sort that list with `key=self._precedence`, the tokenizer's ordering rule: lower `priority` values are tried first and equal priorities are ordered alphabetically by name. Do not simply put the new rules in front of or behind the old ones.",
+    "6. Assign the sorted list to `self._rules`; `tokens` compiles this list, in order, into the alternation whose first matching rule wins.",
+    "7. Inside a `try` block, `yield self` so that the body of the `with` statement runs with the extra rules installed.",
+    "8. In the `finally` clause, assign `saved` back to `self._rules`, so that the previous rules return even when the block raises."
+  ],
+  "tests": [
+    "tests/test_extra_rules.py::test_new_rule_outranks_built_ins_with_higher_priority_values",
+    "tests/test_extra_rules.py::test_new_rule_yields_to_built_ins_with_lower_priority_values",
+    "tests/test_extra_rules.py::test_old_and_new_rules_are_tried_in_precedence_order",
+    "tests/test_extra_rules.py::test_rule_with_an_installed_name_replaces_it",
+    "tests/test_extra_rules.py::test_previous_rules_return_even_when_the_block_raises",
+    "tests/test_extra_rules.py::test_missing_or_repeated_rules_are_rejected"
+  ],
+  "naive_solution": "def extra_rules(self, *rules):\n    if not rules:\n        raise ValueError(\"at least one rule is required\")\n    names = [rule.name for rule in rules]\n    if len(set(names)) != len(names):\n        raise ValueError(\"rule names must be unique\")\n    saved = list(self.rules)\n    self.rules = list(rules) + [rule for rule in saved if rule.name not in names]\n    try:\n        yield self\n    finally:\n        self.rules = saved\n",
+  "knowledge_notes": "The docstring only promises that old and new rules are tried 'in the tokenizer's usual precedence order'. Without the repository a student does not know that the rules live in the list `self._rules`, which `tokens` compiles in order into one alternation where the first matching rule wins, or that the order is the key `self._precedence`: lower priority values first (the opposite of what 'priority' suggests to many), ties alphabetical. Every guessed ordering fails a test: putting new rules in front (the usual 'user rules override' guess, as in the naive solution) lets 'initials' cut 'j.r.' out of an email address (test_new_rule_yields_to_built_ins_with_lower_priority_values); appending them leaves 'e.g.' to the word rule and '#nlp' to punctuation (test_new_rule_outranks_built_ins_with_higher_priority_values, test_old_and_new_rules_are_tried_in_precedence_order); sorting by descending priority breaks all three. Keeping a same-named rule next to the new one makes the compiled pattern invalid (test_rule_with_an_installed_name_replaces_it), and not restoring the list in a `finally` clause fails test_previous_rules_return_even_when_the_block_raises. The naive solution also guesses the attribute name `self.rules`, which does not exist."
+}

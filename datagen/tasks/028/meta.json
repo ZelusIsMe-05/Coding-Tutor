@@ -1,0 +1,38 @@
+{
+  "task_id": "028",
+  "namespace": "syllabix.pacing.schedule_words",
+  "type": "function",
+  "class_name": null,
+  "function_name": "schedule_words",
+  "completion_path": "syllabix/pacing.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "syllabix.pacing.WordTiming",
+      "syllabix.pacing.frames_to_ms"
+    ],
+    "cross_file": [
+      "syllabix.counting.count_syllables"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `schedule_words` that takes an iterable of `words`, an optional `frames_per_syllable` (default 40) and an optional `gap_frames` (default 10) and returns a list of `WordTiming` records.",
+    "2. Raise `ValueError` if `frames_per_syllable` is zero or negative or if `gap_frames` is negative.",
+    "3. Create an empty result list and a frame cursor that starts at 0; all arithmetic on the timeline is done in vocoder frames.",
+    "4. For each word, count its syllables with `count_syllables` from `syllabix.counting`, which counts vowel groups ('y' included), drops a silent final 'e' except in a consonant + 'le' ending, gives at least 1 to any token with letters and 0 to a token without letters; skip the word when the count is 0.",
+    "5. Compute the word's end frame as `cursor + syllables * frames_per_syllable`.",
+    "6. Append `WordTiming(word, frames_to_ms(cursor), frames_to_ms(end), syllables)`, keeping the original token; the NamedTuple's field order is word, start_ms, end_ms, syllables, and `frames_to_ms` converts frames to whole milliseconds with the vocoder's 5 ms frame shift.",
+    "7. Move the cursor to `end + gap_frames` so the next spoken word starts after the gap, and return the list after the loop."
+  ],
+  "tests": [
+    "tests/test_schedule.py::test_words_follow_each_other_with_gaps",
+    "tests/test_schedule.py::test_syllables_follow_the_project_rules",
+    "tests/test_schedule.py::test_tokens_without_letters_are_skipped_and_add_no_gap",
+    "tests/test_schedule.py::test_frame_counts_are_converted_to_milliseconds",
+    "tests/test_schedule.py::test_timings_are_named_records",
+    "tests/test_schedule.py::test_empty_input_gives_no_timings",
+    "tests/test_schedule.py::test_invalid_frame_counts_are_rejected"
+  ],
+  "naive_solution": "def schedule_words(words, frames_per_syllable=40, gap_frames=10):\n    import re\n\n    if frames_per_syllable <= 0 or gap_frames < 0:\n        raise ValueError(\"frame counts must be positive\")\n    frame_ms = 10  # the usual 10 ms frame shift\n\n    def syllables(word):\n        word = word.lower()\n        count = len(re.findall(r\"[aeiouy]+\", word))\n        if word.endswith(\"e\") and count > 1:\n            count -= 1\n        return count\n\n    timings = []\n    cursor = 0\n    for word in words:\n        n = syllables(word)\n        if n == 0:\n            continue\n        end = cursor + n * frames_per_syllable\n        timings.append(WordTiming(word, cursor * frame_ms, end * frame_ms, n))\n        cursor = end + gap_frames\n    return timings\n",
+  "knowledge_notes": "The docstring only says that durations are counted in vocoder frames and reported in milliseconds. In this project a frame is 5 ms (`frames_to_ms`), while the usual guess is 10 ms; every test with a non-empty result (for example test_words_follow_each_other_with_gaps, which expects 450-650 ms for 'time', and test_frame_counts_are_converted_to_milliseconds) catches a wrong frame length. Syllables come from `count_syllables`, which keeps the final 'e' of a consonant + 'le' ending ('table', 'people' -> 2) but treats 'whale' as one syllable; a plain vowel-group count or a blanket silent-e rule fails test_syllables_follow_the_project_rules. Tokens without letters ('!', ',') count 0 syllables and are skipped without a gap (test_tokens_without_letters_are_skipped_and_add_no_gap). The return type is the module's `WordTiming` NamedTuple (word, start_ms, end_ms, syllables); plain tuples fail test_timings_are_named_records. The naive solution assumes 10 ms frames and drops every final 'e'."
+}

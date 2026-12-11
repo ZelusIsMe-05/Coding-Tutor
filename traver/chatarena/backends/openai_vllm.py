@@ -1,12 +1,20 @@
 from typing import List
 import re
-from openai import OpenAI
+import time
+from openai import OpenAI, APIConnectionError, APITimeoutError, RateLimitError, InternalServerError
 
 from .base import IntelligenceBackend
 from ..message import Message, SYSTEM_NAME
 
 END_OF_MESSAGE = "<EOS>"  # End of message token specified by us not OpenAI
 STOP_LLAMA3_INSTRUCT = ("<|end_of_text|>", "<|eot_id|>")
+MAX_ATTEMPTS = 6
+_THINK_BLOCK = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
+
+
+def _clean(text):
+    """Strip the reasoning block that some models (Qwen3, DeepSeek-R1 distills, ...) put before the answer."""
+    return _THINK_BLOCK.sub("", text or "").strip()
 
 
 class VLLMChat(IntelligenceBackend):
@@ -42,35 +50,33 @@ class VLLMChat(IntelligenceBackend):
         self.max_tokens = max_tokens
         self.max_latest_messages = max_latest_messages
 
-    def _get_response(self, messages, num_responses=1):
+    def _create(self, messages, n):
+        """One chat completion request, retried on transient server errors (rate limits, restarts).
+        The last error is re-raised so that the caller does not mistake a failure for an answer."""
+        kwargs = dict(model=self.model, messages=messages, temperature=self.temperature,
+                      top_p=self.top_p, max_tokens=self.max_tokens, n=n)
         if "llama-3" in self.model.lower():
-            completion = self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                temperature=self.temperature,
-                top_p=self.top_p,
-                max_tokens=self.max_tokens,
-                n=num_responses,
-                stop=STOP_LLAMA3_INSTRUCT
-            )
-        else:
-            completion = self.client.chat.completions.create(
-                model=self.model,
-                messages=messages,
-                temperature=self.temperature,
-                top_p=self.top_p,
-                max_tokens=self.max_tokens,
-                n=num_responses
-            )
+            kwargs["stop"] = STOP_LLAMA3_INSTRUCT
+        for attempt in range(MAX_ATTEMPTS):
+            try:
+                return self.client.chat.completions.create(**kwargs)
+            except (APIConnectionError, APITimeoutError, RateLimitError, InternalServerError):
+                if attempt == MAX_ATTEMPTS - 1:
+                    raise
+                time.sleep(min(60, 2 ** attempt * 2))
+
+    def _get_response(self, messages, num_responses=1):
+        completion = self._create(messages, num_responses)
+        response = [_clean(c.message.content) for c in completion.choices]
+        # Some OpenAI-compatible servers (Ollama, llama.cpp, several hosted APIs) ignore `n`
+        # and return a single choice: request the missing candidates one by one.
+        while len(response) < num_responses:
+            completion = self._create(messages, 1)
+            response.append(_clean(completion.choices[0].message.content))
 
         if num_responses > 1:
-            response = [c.message.content for c in completion.choices]
-            response = [r.strip() for r in response]
-        else:
-
-            response = completion.choices[0].message.content
-            response = response.strip()
-        return response
+            return response[:num_responses]
+        return response[0]
 
     def query(self, agent_name: str, role_desc: str, history_messages: List[Message], global_prompt: str = None,
               request_msg: Message = None, num_responses: int = 1, *args, **kwargs) -> str:

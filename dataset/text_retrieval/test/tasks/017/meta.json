@@ -1,0 +1,42 @@
+{
+  "task_id": "017",
+  "namespace": "ferret.ranking.Ranker.rank",
+  "type": "method",
+  "class_name": "Ranker",
+  "function_name": "rank",
+  "completion_path": "ferret/ranking.py",
+  "dependencies": {
+    "intra_class": [
+      "ferret.ranking.Ranker._index"
+    ],
+    "intra_file": [
+      "ferret.ranking.tfidf_weight"
+    ],
+    "cross_file": [
+      "ferret.textproc.analyze",
+      "ferret.postings.ImpactIndex.postings"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `rank` on `Ranker` that takes a query string and an optional `limit` (default 5) and returns a list of `(doc_id, score)` tuples.",
+    "2. Raise `ValueError` if `limit` is smaller than 1.",
+    "3. Read the collection size with `len(self._index)`, where `self._index` is the wrapped `ImpactIndex`, and start an empty dict of scores keyed by doc id.",
+    "4. Analyze the query with `analyze` from `ferret.textproc` (lower-case, split on non-alphanumerics, drop stopwords, strip plural endings) and deduplicate the terms while keeping their order, for example with `dict.fromkeys`.",
+    "5. For each term, fetch its posting list with `self._index.postings(term)`; the document frequency `df` is the length of that list.",
+    "6. Unpack every posting as `(tf, doc_id)`, because impact-ordered postings store the term frequency first, and add `tfidf_weight(tf, df, n_docs)` (sublinear tf times smoothed idf `ln((1 + n_docs) / (1 + df)) + 1`) to that document's score.",
+    "7. Sort the `(doc_id, score)` items by score descending and then by doc id ascending.",
+    "8. Return the first `limit` items of the sorted list."
+  ],
+  "tests": [
+    "tests/test_rank.py::test_query_is_analyzed_like_the_documents",
+    "tests/test_rank.py::test_scores_use_term_frequency_from_impact_ordered_postings",
+    "tests/test_rank.py::test_term_in_every_document_still_scores",
+    "tests/test_rank.py::test_terms_add_up_and_ties_go_to_smaller_id",
+    "tests/test_rank.py::test_limit_keeps_the_best_hits",
+    "tests/test_rank.py::test_repeated_query_terms_count_once",
+    "tests/test_rank.py::test_unmatched_or_stopword_query_returns_nothing",
+    "tests/test_rank.py::test_non_positive_limit_is_rejected"
+  ],
+  "naive_solution": "def rank(self, query, limit=5):\n    if limit < 1:\n        raise ValueError(\"limit must be at least 1\")\n    terms = set(query.lower().split())\n    n_docs = len(self.index)\n    scores = {}\n    for term in terms:\n        postings = self.index.postings(term)\n        if not postings:\n            continue\n        idf = math.log(n_docs / len(postings))\n        for doc_id, tf in postings:\n            scores[doc_id] = scores.get(doc_id, 0.0) + tf * idf\n    ranked = sorted(scores.items(), key=lambda item: (-item[1], item[0]))\n    return ranked[:limit]\n",
+  "knowledge_notes": "The signature and docstring do not reveal that the index lives in `self._index`, that postings come from `ImpactIndex.postings` as impact-ordered `(term_frequency, doc_id)` tuples (the usual guess `(doc_id, tf)` swaps ids and frequencies), that queries must go through `analyze` (stopwords, non-alphanumeric splitting, plural stripping: 'The CATS!' -> ['cat']), or that the weight is the project's `tfidf_weight` with sublinear tf and smoothed idf. test_query_is_analyzed_like_the_documents catches a lower()/split() guess, test_scores_use_term_frequency_from_impact_ordered_postings and test_terms_add_up_and_ties_go_to_smaller_id catch a swapped tuple order or a raw tf*log(N/df) weight, and test_term_in_every_document_still_scores catches an unsmoothed idf that drops to zero."
+}

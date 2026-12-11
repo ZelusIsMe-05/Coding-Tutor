@@ -1,0 +1,41 @@
+{
+  "task_id": "035",
+  "namespace": "packdex.index.PackedIndex.score_query",
+  "type": "method",
+  "class_name": "PackedIndex",
+  "function_name": "score_query",
+  "completion_path": "packdex/index.py",
+  "dependencies": {
+    "intra_class": [
+      "packdex.index.PackedIndex._postings",
+      "packdex.index.PackedIndex._idf"
+    ],
+    "intra_file": [
+      "packdex.index._POSTING"
+    ],
+    "cross_file": [
+      "packdex.weights.decode_tf"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `score_query` on `PackedIndex` that takes an iterable of query `terms` and an optional `limit` (default None) and returns a list of `(doc_id, score)` tuples.",
+    "2. Create a `defaultdict(float)` that accumulates a score per document id, and loop over the distinct query terms (`set(terms)`).",
+    "3. Look up the term's packed posting bytes in `self._postings` and skip the term when it is not there.",
+    "4. Get the term weight from `self._idf(term)`, which returns `log2(N / df)` (so 0.0 for a term found in every document).",
+    "5. Walk the posting list with `_POSTING.iter_unpack(blob)`; each little-endian `<IH` record yields a `(doc_id, raw_tf)` pair.",
+    "6. Convert `raw_tf` with `decode_tf` from `packdex.weights`, because the stored value counts quarter occurrences (a raw 10 means a weighted frequency of 2.5), multiply it by the idf and add the product to the document's total.",
+    "7. Sort the totals by score descending and then by document id ascending, and return the whole list, or only its first `limit` items when `limit` is given."
+  ],
+  "tests": [
+    "tests/test_score_query.py::test_stored_frequencies_are_weighted_by_field",
+    "tests/test_score_query.py::test_rare_terms_weigh_more",
+    "tests/test_score_query.py::test_equal_scores_are_ordered_by_document_id",
+    "tests/test_score_query.py::test_limit_keeps_the_best_results",
+    "tests/test_score_query.py::test_repeated_and_unknown_terms",
+    "tests/test_score_query.py::test_term_in_every_document_still_lists_them_with_zero_score",
+    "tests/test_score_query.py::test_empty_query_returns_no_results",
+    "tests/test_score_query.py::test_scores_survive_serialization"
+  ],
+  "naive_solution": "def score_query(self, terms, limit=None):\n    import math\n    import struct\n\n    totals = {}\n    for term in set(terms):\n        blob = self.postings.get(term)\n        if not blob:\n            continue\n        records = list(struct.iter_unpack(\"<II\", blob))\n        idf = math.log(self.doc_count / len(records))\n        for doc_id, tf in records:\n            totals[doc_id] = totals.get(doc_id, 0.0) + tf * idf\n    ranked = sorted(totals.items(), key=lambda item: (-item[1], item[0]))\n    return ranked if limit is None else ranked[:limit]\n",
+  "knowledge_notes": "The posting lists are raw bytes in `self._postings`, laid out as 6-byte little-endian `<IH` records described by the module constant `_POSTING`; a student who guesses the attribute or the record layout cannot read them. Even with the right bytes, the stored frequency is a fixed-point count of quarter occurrences that must go through `decode_tf` (a raw 10 is a weighted tf of 2.5): using it directly makes every score four times too large, caught by test_stored_frequencies_are_weighted_by_field and test_rare_terms_weigh_more. The idf is the index's own `_idf` (log2(N / df), no smoothing); a natural-log or smoothed idf changes the exact values in test_rare_terms_weigh_more, test_equal_scores_are_ordered_by_document_id and test_scores_survive_serialization."
+}

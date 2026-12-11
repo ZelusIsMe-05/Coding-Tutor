@@ -1,0 +1,6 @@
+task_id,fold,namespace,kind
+101,0,pigeonhole.splits.stratified_holdout,function
+111,1,holdback.corpus.LabeledCorpus.withhold,method
+123,2,posterior.model.NaiveBayes.evaluate,method
+131,3,labelwise.bayes.rank_labels,function
+141,4,docket.classifiers.TextClassifier.confusion_grid,method

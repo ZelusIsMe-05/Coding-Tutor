@@ -1,0 +1,39 @@
+{
+  "task_id": "051",
+  "namespace": "twinword.search.search_names",
+  "type": "function",
+  "class_name": null,
+  "function_name": "search_names",
+  "completion_path": "twinword/search.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "twinword.search.edit_units",
+      "twinword.search.NameHit"
+    ],
+    "cross_file": [
+      "twinword.units.to_units",
+      "twinword.units.from_units",
+      "twinword.phonetic.sound_key"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `search_names` that takes a `query`, an iterable `register` of names and an optional `max_edits` (default 1.0) and returns a list of `NameHit` objects.",
+    "2. Raise a `ValueError` if `max_edits` is negative; otherwise convert it to an integer budget with `to_units` from `twinword.units` (4 cost units per edit), because the module's distances are measured in cost units, not edits.",
+    "3. Compute the phonetic key of the query once with `sound_key` from `twinword.phonetic`, a Soundex variant that first rewrites silent onsets such as 'wr' and 'kn'.",
+    "4. Bind the query to the cached distance with `functools.partial(edit_units, query)`; `edit_units` returns the case-insensitive transcription-aware distance in cost units, where an insertion, deletion or ordinary substitution costs 4 units and a commonly confused letter pair (such as u/n or a/o) costs 1 unit.",
+    "5. Loop over the distinct names of the register (`set(register)`), compute each name's distance in units and keep only the names whose units do not exceed the budget.",
+    "6. For every kept name create `NameHit(name, from_units(units), sound_key(name) == query_key)`, converting the distance back to edits with `from_units` from `twinword.units`.",
+    "7. Sort the hits with the key `(hit.distance, not hit.sounds_alike, hit.name)` and return the list."
+  ],
+  "tests": [
+    "tests/test_search_names.py::test_hits_are_ranked_by_transcription_aware_distance",
+    "tests/test_search_names.py::test_threshold_is_given_in_edits",
+    "tests/test_search_names.py::test_names_that_sound_alike_win_distance_ties",
+    "tests/test_search_names.py::test_case_is_ignored_and_repeated_names_are_reported_once",
+    "tests/test_search_names.py::test_no_close_name_gives_empty_list",
+    "tests/test_search_names.py::test_negative_budget_is_rejected"
+  ],
+  "naive_solution": "def search_names(query, register, max_edits=1.0):\n    if max_edits < 0:\n        raise ValueError(\"max_edits must be non-negative\")\n\n    @lru_cache(maxsize=None)\n    def distance(a, b):\n        a, b = a.lower(), b.lower()\n        prev = list(range(len(b) + 1))\n        for i, ca in enumerate(a, 1):\n            cur = [i]\n            for j, cb in enumerate(b, 1):\n                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))\n            prev = cur\n        return prev[-1]\n\n    def soundex(name):\n        codes = {}\n        for letters, digit in ((\"bfpv\", \"1\"), (\"cgjkqsxz\", \"2\"), (\"dt\", \"3\"), (\"l\", \"4\"), (\"mn\", \"5\"), (\"r\", \"6\")):\n            for ch in letters:\n                codes[ch] = digit\n        name = \"\".join(ch for ch in name.lower() if ch.isalpha())\n        if not name:\n            return \"\"\n        result, last = name[0].upper(), codes.get(name[0], \"\")\n        for ch in name[1:]:\n            code = codes.get(ch, \"\")\n            if code and code != last:\n                result += code\n            if ch not in \"hw\":\n                last = code\n        return (result + \"000\")[:4]\n\n    key = soundex(query)\n    hits = []\n    for name in set(register):\n        d = distance(query, name)\n        if d <= max_edits:\n            hits.append(NameHit(name, float(d), soundex(name) == key))\n    hits.sort(key=lambda h: (h.distance, not h.sounds_alike, h.name))\n    return hits\n",
+  "knowledge_notes": "A student without the repository writes a plain Levenshtein distance in whole edits and a classic Soundex. They cannot know that the module's `edit_units` works in integer cost units (4 per edit, via `to_units`/`from_units`), that confusable handwriting letters (a/o, u/n, i/j, ...) cost a quarter edit, or that the project's `sound_key` rewrites silent onsets ('Wright' sounds like 'Right'). test_hits_are_ranked_by_transcription_aware_distance and test_case_is_ignored_and_repeated_names_are_reported_once expect 'Brawn' at 0.25 edits; test_threshold_is_given_in_edits needs the budget conversion (two confusions fit in 0.5 edits, which is 2 units) and the conversion back to edits; test_names_that_sound_alike_win_distance_ties needs the project's phonetic key rather than classic Soundex."
+}

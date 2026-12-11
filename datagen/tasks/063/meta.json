@@ -1,0 +1,42 @@
+{
+  "task_id": "063",
+  "namespace": "matchstick.mapper.SchemaMapper.assign",
+  "type": "method",
+  "class_name": "SchemaMapper",
+  "function_name": "assign",
+  "completion_path": "matchstick/mapper.py",
+  "dependencies": {
+    "intra_class": [
+      "matchstick.mapper.SchemaMapper._fields",
+      "matchstick.mapper.SchemaMapper._min_score",
+      "matchstick.mapper.SchemaMapper._clean"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "matchstick.metrics.abbreviation_score"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `assign` on `SchemaMapper` that takes a list of raw `headers` and returns a list of `(header, field, score)` tuples.",
+    "2. Raise a `ValueError` if the same raw header occurs more than once in `headers` (for example when `len(set(headers)) != len(headers)`).",
+    "3. Loop over the headers with their positions and clean each one with `self._clean`, which lower-cases it, turns every run of characters that are not letters or digits into a single underscore and strips underscores from both ends (so 'Date of Birth ' becomes 'date_of_birth').",
+    "4. For every cleaned header, loop over the schema fields in `self._fields` together with their positions and compute `abbreviation_score(cleaned, field)` from `matchstick.metrics`: 1.0 for identical strings, 0.0 unless the header keeps the field's first letter and is a subsequence of it, otherwise 0.5 + 0.3 * length ratio + 0.2 * share of the field's words whose first letter is matched, capped at 0.95 and rounded to 3 decimals.",
+    "5. Keep a candidate `(score, header_position, field_position)` only when the score is at least `self._min_score`.",
+    "6. Sort the candidates with the composite key `(-score, header_position, field_position)`, so higher scores come first, then earlier headers, then fields declared earlier in the schema.",
+    "7. Walk the sorted candidates while tracking which header positions and which field positions are already taken, and skip a candidate if either is taken.",
+    "8. For an accepted candidate, record `(headers[header_position], self._fields[field_position], score)` under its header position and mark the field as taken.",
+    "9. Build the result by visiting the accepted header positions in ascending order, so the triples follow the order of the incoming headers.",
+    "10. Return that list; headers that were never accepted simply do not appear in it."
+  ],
+  "tests": [
+    "tests/test_assign.py::test_header_that_cleans_to_a_field_scores_one",
+    "tests/test_assign.py::test_abbreviations_are_scored_with_the_project_metric",
+    "tests/test_assign.py::test_threshold_is_the_mappers_minimum_score",
+    "tests/test_assign.py::test_best_pairs_claim_fields_first",
+    "tests/test_assign.py::test_equal_scores_prefer_earlier_header_then_earlier_field",
+    "tests/test_assign.py::test_headers_without_a_good_field_are_left_out",
+    "tests/test_assign.py::test_duplicate_headers_are_rejected"
+  ],
+  "naive_solution": "def assign(self, headers):\n    from difflib import SequenceMatcher\n\n    if len(set(headers)) != len(headers):\n        raise ValueError(\"duplicate headers\")\n    pairs = []\n    for h_pos, header in enumerate(headers):\n        cleaned = header.strip().lower().replace(\" \", \"_\")\n        for f_pos, field in enumerate(self._fields):\n            score = round(SequenceMatcher(None, cleaned, field).ratio(), 3)\n            if score >= self._min_score:\n                pairs.append((-score, h_pos, f_pos, score))\n    pairs.sort()\n    chosen = {}\n    used_fields = set()\n    for _, h_pos, f_pos, score in pairs:\n        if h_pos in chosen or f_pos in used_fields:\n            continue\n        chosen[h_pos] = (headers[h_pos], self._fields[f_pos], score)\n        used_fields.add(f_pos)\n    return [chosen[pos] for pos in sorted(chosen)]\n",
+  "knowledge_notes": "From the docstring alone a student knows the greedy one-to-one procedure and the tie order, but not the project's scoring. They will reach for difflib or Levenshtein similarity, which gives different numbers: 'qnty' against 'quantity' scores 0.667 instead of 0.85, so it falls below min_score=0.8 (test_threshold_is_the_mappers_minimum_score), and the exact 0.85 / 0.91 / 0.769 values in test_abbreviations_are_scored_with_the_project_metric need `abbreviation_score`. Ad-hoc cleaning such as strip/lower/replace(' ', '_') leaves 'Unit Pr.' as 'unit_pr.' (the project's `_clean` collapses every run of punctuation and spaces and trims underscores, giving 'unit_pr'), and plain `.lower()` keeps 'Date of Birth ' from scoring an exact 1.0 (test_header_that_cleans_to_a_field_scores_one). The threshold has to come from `_min_score` and the field order from `_fields`; test_equal_scores_prefer_earlier_header_then_earlier_field fails if fields are ordered alphabetically instead of by schema position."
+}

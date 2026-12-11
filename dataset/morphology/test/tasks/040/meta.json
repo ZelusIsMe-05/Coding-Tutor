@@ -1,0 +1,41 @@
+{
+  "task_id": "040",
+  "namespace": "pareword.stemmer.RuleStemmer.base_form",
+  "type": "method",
+  "class_name": "RuleStemmer",
+  "function_name": "base_form",
+  "completion_path": "pareword/stemmer.py",
+  "dependencies": {
+    "intra_class": [
+      "pareword.stemmer.RuleStemmer._irregular",
+      "pareword.stemmer.RuleStemmer._rules",
+      "pareword.stemmer.RuleStemmer._undouble",
+      "pareword.stemmer.RuleStemmer._ends_cvc"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "pareword.settings.MIN_STEM_LETTERS",
+      "pareword.phonology.count_syllables"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `base_form` on `RuleStemmer` that takes a `word` and returns its lower-cased base form as a string.",
+    "2. Lower-case the word; if it is a key of the irregular table `self._irregular`, return the mapped base form right away, without any length check.",
+    "3. Loop over `self._rules`, a list of `SuffixRule` named tuples with fields `suffix`, `replacement` and `repair` that the constructor already sorted from the longest suffix to the shortest, and skip every rule whose `suffix` does not end the word.",
+    "4. Build the stem as the word without the suffix plus `rule.replacement`, and `continue` with the next rule when `len(stem)` is smaller than `MIN_STEM_LETTERS` from `pareword.settings` (which is 3), so that 'dies' falls through from 'dy' to 'die'.",
+    "5. If `rule.repair` is false, return the stem.",
+    "6. Otherwise call `self._undouble(stem)`, which drops one letter of a doubled final consonant after a consonant + vowel but keeps f, l, s and z doubled; if the result differs from the stem, return it.",
+    "7. Otherwise return `stem + \"e\"` when `count_syllables(stem)` from `pareword.phonology` (which treats 'y' after a consonant as a vowel) is exactly 1 and `self._ends_cvc(stem)` is true, else return the stem; if the loop ends without a usable rule, return the lower-cased word."
+  ],
+  "tests": [
+    "tests/test_base_form.py::test_irregular_forms_bypass_the_rules",
+    "tests/test_base_form.py::test_too_short_stem_falls_back_to_a_shorter_suffix",
+    "tests/test_base_form.py::test_word_is_kept_when_every_stem_is_too_short",
+    "tests/test_base_form.py::test_doubled_consonants_are_undoubled_only_where_allowed",
+    "tests/test_base_form.py::test_silent_e_returns_on_one_syllable_cvc_stems",
+    "tests/test_base_form.py::test_plural_rules_never_restore_e",
+    "tests/test_base_form.py::test_custom_rules_replace_the_defaults"
+  ],
+  "naive_solution": "def base_form(self, word):\n    word = word.lower()\n    if word in self.irregular:\n        return self.irregular[word]\n    vowels = \"aeiou\"\n    for suffix, replacement in sorted(self.rules, key=lambda r: -len(r[0])):\n        if not word.endswith(suffix):\n            continue\n        stem = word[: len(word) - len(suffix)] + replacement\n        if len(stem) < 3:\n            continue\n        if suffix in (\"ed\", \"ing\"):\n            if len(stem) >= 2 and stem[-1] == stem[-2] and stem[-1] not in vowels + \"lsz\":\n                return stem[:-1]\n            if (len(stem) >= 3 and stem[-3] not in vowels and stem[-2] in vowels\n                    and stem[-1] not in vowels + \"wxy\" and sum(ch in vowels for ch in stem) == 1):\n                return stem + \"e\"\n        return stem\n    return word\n",
+  "knowledge_notes": "The minimum stem length is a project setting (`MIN_STEM_LETTERS` = 3, measured after the replacement is added): guessing 2 turns 'dies' into 'dy' and 'being' into 'be', guessing 4 turns 'flies' into 'flie' (test_too_short_stem_falls_back_to_a_shorter_suffix, test_word_is_kept_when_every_stem_is_too_short). The irregular table and the rules live in `self._irregular` and `self._rules` (3-field `SuffixRule` tuples with a `repair` flag), so guessed attribute names or rule shapes break every test, and ignoring the instance fails test_irregular_forms_bypass_the_rules and test_custom_rules_replace_the_defaults. Porter-style undoubling (keep only l, s, z) gives 'stuf' and 'ad' instead of the project's `_undouble` ('stuff', 'add'), and a syllable count over a, e, i, o, u misses that `count_syllables` and `_ends_cvc` treat 'y' after a consonant as a vowel, so 'typed' stays 'typ' (test_doubled_consonants_are_undoubled_only_where_allowed, test_silent_e_returns_on_one_syllable_cvc_stems)."
+}

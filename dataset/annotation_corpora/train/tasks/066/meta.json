@@ -1,0 +1,42 @@
+{
+  "task_id": "066",
+  "namespace": "annotary.corpus.Document.import_bio",
+  "type": "method",
+  "class_name": "Document",
+  "function_name": "import_bio",
+  "completion_path": "annotary/corpus.py",
+  "dependencies": {
+    "intra_class": [
+      "annotary.corpus.Document._text",
+      "annotary.corpus.Document._tagset",
+      "annotary.corpus.Document._layers"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "annotary.tagsets.get_tagset",
+      "annotary.spans.Span"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `import_bio` on `Document` that takes a layer name and a sequence of `(start, end, tag)` token triples and returns the list of spans it added.",
+    "2. Look up the document's tag set with `get_tagset(self._tagset)` from `annotary.tagsets`; the registry accepts names or aliases in any case (e.g. 'ONTO' -> ontonotes5), and the returned `Tagset.resolve(code)` maps a code to its canonical label or raises `UnknownTag`.",
+    "3. Walk the tokens in order, keeping a list of finished spans and the currently open span (initially None), and raise `ValueError` as soon as a token's end is greater than `len(self._text)`.",
+    "4. For the tag 'O', move the open span (if any) to the finished list, reset it to None and continue with the next token.",
+    "5. Otherwise split the tag at its first hyphen into prefix and code, raise `ValueError` unless the prefix is 'B' or 'I' and the code is non-empty, and build a token span `Span(start, end, tagset.resolve(code))` with `Span` from `annotary.spans`.",
+    "6. If the prefix is 'I' and the open span has the same label, replace the open span with `open_span + token_span`, which `Span.__add__` defines as the smallest span covering both; otherwise finish the open span (if any) and make the token span the new open span.",
+    "7. After the loop, move the last open span (if any) to the finished list.",
+    "8. Get or create the layer's list with `self._layers.setdefault(layer, [])` and append every finished span that is not already in it (membership uses `Span.__eq__`, which compares start, end and label), collecting the appended spans.",
+    "9. Sort the layer list in place, which uses `Span.__lt__` (start ascending, then longer spans first, then label), and return the newly added spans sorted the same way."
+  ],
+  "tests": [
+    "tests/test_import_bio.py::test_bio_runs_become_spans_with_canonical_labels",
+    "tests/test_import_bio.py::test_codes_resolve_through_the_documents_tagset_alias",
+    "tests/test_import_bio.py::test_b_tag_or_label_change_starts_a_new_span",
+    "tests/test_import_bio.py::test_layer_keeps_span_order_with_longer_spans_first",
+    "tests/test_import_bio.py::test_reimporting_the_same_tags_adds_nothing",
+    "tests/test_import_bio.py::test_unknown_code_raises_the_tagsets_error",
+    "tests/test_import_bio.py::test_token_beyond_the_text_is_rejected"
+  ],
+  "naive_solution": "def import_bio(self, layer, tokens):\n    finished = []\n    current = None\n    for start, end, tag in tokens:\n        if end > len(self.text):\n            raise ValueError(\"token lies outside the document text\")\n        if tag == \"O\":\n            if current is not None:\n                finished.append(current)\n            current = None\n            continue\n        prefix, _, code = tag.partition(\"-\")\n        if prefix not in (\"B\", \"I\") or not code:\n            raise ValueError(f\"malformed tag {tag!r}\")\n        label = self.tagset[code]\n        if prefix == \"I\" and current is not None and current.label == label:\n            current = Span(current.start, end, label)\n        else:\n            if current is not None:\n                finished.append(current)\n            current = Span(start, end, label)\n    if current is not None:\n        finished.append(current)\n    existing = self.layers.setdefault(layer, [])\n    added = []\n    for span in finished:\n        if span not in existing:\n            existing.append(span)\n            added.append(span)\n    existing.sort(key=lambda s: (s.start, s.end))\n    return sorted(added, key=lambda s: (s.start, s.end))\n",
+  "knowledge_notes": "The docstring explains BIO decoding, but the canonical labels come from the tag-set registry: the document stores only a tag-set name or alias in `_tagset`, and `get_tagset` resolves it case-insensitively ('ONTO' -> ontonotes5) to a Tagset whose `resolve` turns 'PER'/'PERSON' into 'person' and 'GPE' into 'location' and raises `UnknownTag` for 'PERSON' under conll2003. Keeping raw codes or guessing a dict attribute fails test_bio_runs_become_spans_with_canonical_labels, test_codes_resolve_through_the_documents_tagset_alias and test_unknown_code_raises_the_tagsets_error. The spans must be `Span` objects, because the tests compare with `Span.__eq__` and tuples never equal a Span. The layer lives in `_layers` and must be ordered by `Span.__lt__` (longer spans first at equal starts); sorting by (start, end) puts Span(0, 3) before Span(0, 12) and fails test_layer_keeps_span_order_with_longer_spans_first. Deduplication against the existing layer is checked by test_reimporting_the_same_tags_adds_nothing, and the bounds check against `_text` by test_token_beyond_the_text_is_rejected."
+}

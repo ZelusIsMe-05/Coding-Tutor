@@ -1,0 +1,40 @@
+{
+  "task_id": "082",
+  "namespace": "wordlathe.affixes.suffix_profile",
+  "type": "function",
+  "class_name": null,
+  "function_name": "suffix_profile",
+  "completion_path": "wordlathe/affixes.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "wordlathe.affixes.split_suffix",
+      "wordlathe.affixes.SuffixStat"
+    ],
+    "cross_file": [
+      "wordlathe.units.per_million"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `suffix_profile` that takes `rows`, an iterable of `(word, count)` pairs, and an optional `min_types` (default 2), and returns a list of `SuffixStat` objects.",
+    "2. Raise a `ValueError` if `min_types` is smaller than 1.",
+    "3. Prepare two accumulators keyed by suffix: a set of the distinct words that carry the suffix, and the running total of their raw counts (for example two `defaultdict`s).",
+    "4. For every `(word, count)` row, strip and lower-case the word so that repeated words in different cases are the same word.",
+    "5. Split the word with `split_suffix`, which picks the longest listed suffix that leaves a stem of at least three letters and never treats the final 's' of a double 's' as a suffix; skip the row when it returns `None`.",
+    "6. Add the word to the set of its suffix and add `count` to that suffix's raw total.",
+    "7. Keep only the suffixes whose set holds at least `min_types` distinct words.",
+    "8. Convert each kept raw total with `per_million` from `wordlathe.units` (raw counts are relative to the 2.5-million-token reference corpus) and round the result to two decimals.",
+    "9. Build a `SuffixStat(suffix, types, per_million)` for each kept suffix, where `types` is the size of its word set.",
+    "10. Sort the stats with the composite key `(-stat.per_million, -stat.types, stat.suffix)` and return the list."
+  ],
+  "tests": [
+    "tests/test_suffix_profile.py::test_profile_reports_types_and_frequency_per_million",
+    "tests/test_suffix_profile.py::test_words_without_a_valid_suffix_are_ignored",
+    "tests/test_suffix_profile.py::test_min_types_one_keeps_single_word_suffixes",
+    "tests/test_suffix_profile.py::test_equal_frequencies_prefer_more_types_then_alphabetical_suffix",
+    "tests/test_suffix_profile.py::test_repeated_words_are_matched_case_insensitively_and_counted_once",
+    "tests/test_suffix_profile.py::test_min_types_below_one_is_rejected"
+  ],
+  "naive_solution": "def suffix_profile(rows, min_types=2):\n    if min_types < 1:\n        raise ValueError(\"min_types must be at least 1\")\n    suffixes = [\"ation\", \"ness\", \"less\", \"ment\", \"able\", \"ing\", \"ful\", \"ly\", \"ed\", \"er\", \"s\"]\n    words = {}\n    counts = {}\n    total = 0\n    for word, count in rows:\n        word = word.strip().lower()\n        total += count\n        for suffix in suffixes:\n            if word.endswith(suffix) and len(word) > len(suffix):\n                words.setdefault(suffix, set()).add(word)\n                counts[suffix] = counts.get(suffix, 0) + count\n                break\n    stats = []\n    for suffix, carriers in words.items():\n        if len(carriers) >= min_types:\n            freq = counts[suffix] * 1_000_000 / total if total else 0.0\n            stats.append(SuffixStat(suffix, len(carriers), round(freq, 2)))\n    stats.sort(key=lambda s: (-s.per_million, -s.types, s.suffix))\n    return stats\n",
+  "knowledge_notes": "The rows hold raw counts from the reference corpus, and the per-million figure must come from the unit helper `per_million` (2.5 million reference tokens, i.e. count x 0.4); reporting raw counts or normalizing by the total of the rows gives wrong numbers in test_profile_reports_types_and_frequency_per_million, test_min_types_one_keeps_single_word_suffixes, test_equal_frequencies_prefer_more_types_then_alphabetical_suffix and test_repeated_words_are_matched_case_insensitively_and_counted_once. The suffix rules live in `split_suffix` (minimum stem of three letters, no 's' after 's'), so a home-made stripper counts 'being', 'glass' or 'moss' and fails test_words_without_a_valid_suffix_are_ignored. Results must be `SuffixStat` objects ordered by the composite key frequency desc, types desc, suffix asc."
+}

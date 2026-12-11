@@ -1,0 +1,39 @@
+{
+  "task_id": "041",
+  "namespace": "archivo.timeline.DatedIndex.term_timeline",
+  "type": "method",
+  "class_name": "DatedIndex",
+  "function_name": "term_timeline",
+  "completion_path": "archivo/timeline.py",
+  "dependencies": {
+    "intra_class": [
+      "archivo.timeline.DatedIndex._postings",
+      "archivo.timeline.DatedIndex.UnknownTerm"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `term_timeline` on `DatedIndex` that takes a `term`, an exclusive `end` datetime, a `bucket` timedelta and an optional `buckets` count (default 7), and returns a list of integers.",
+    "2. Raise a `ValueError` if `bucket` is not longer than `timedelta(0)` or if `buckets` is smaller than 1.",
+    "3. Look the term up in `self._postings`, the dictionary that maps each term to its posting list, using `.get` so that a missing term gives `None`.",
+    "4. If the term has no posting list, raise the nested exception `self.UnknownTerm(term)` (a `LookupError` subclass defined inside `DatedIndex`) instead of a plain `KeyError` or `ValueError`.",
+    "5. Compute the start of the window as `end - bucket * buckets`.",
+    "6. Create a list of `buckets` zeros to hold the counts.",
+    "7. Loop over the posting list, unpacking every posting as a `(published, doc_id, term_frequency)` tuple, which is the layout `add` stores.",
+    "8. Skip postings whose `published` time is not in the half-open window `start <= published < end`; for the others compute the bucket index with timedelta floor division `(published - start) // bucket` and add the term frequency to that bucket.",
+    "9. Return the list of counts, which is already ordered from the oldest bucket to the newest."
+  ],
+  "tests": [
+    "tests/test_term_timeline.py::test_daily_buckets_sum_occurrences_oldest_first",
+    "tests/test_term_timeline.py::test_document_published_at_end_is_outside_the_window",
+    "tests/test_term_timeline.py::test_sub_day_buckets",
+    "tests/test_term_timeline.py::test_default_is_seven_buckets_across_leap_day",
+    "tests/test_term_timeline.py::test_known_term_outside_window_gives_zeros",
+    "tests/test_term_timeline.py::test_unknown_term_raises_the_index_error",
+    "tests/test_term_timeline.py::test_term_whose_documents_were_pruned_is_unknown",
+    "tests/test_term_timeline.py::test_invalid_bucket_arguments_raise_value_error"
+  ],
+  "naive_solution": "def term_timeline(self, term, end, bucket, buckets=7):\n    if bucket <= timedelta(0) or buckets < 1:\n        raise ValueError(\"bucket must be positive and buckets at least 1\")\n    if term not in self.index:\n        raise KeyError(term)\n    start = end - bucket * buckets\n    counts = [0] * buckets\n    for doc_id, tf in self.index[term].items():\n        published = self.dates[doc_id]\n        if start <= published < end:\n            counts[int((published - start) / bucket)] += tf\n    return counts\n",
+  "knowledge_notes": "Without the repository a student cannot know that posting lists live in `self._postings` as date-sorted `(published, doc_id, term_frequency)` tuples (publication times are stored inside each posting, not looked up per document), nor that the index defines its own nested `DatedIndex.UnknownTerm` exception. Every counting test needs the posting layout; test_unknown_term_raises_the_index_error and test_term_whose_documents_were_pruned_is_unknown fail for a student who raises KeyError/ValueError or returns zeros for an unknown term, while test_known_term_outside_window_gives_zeros checks that the error is reserved for terms with no postings at all. The boundary, end-exclusion and leap-day tests check the timedelta bucket arithmetic."
+}

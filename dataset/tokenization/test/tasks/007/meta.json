@@ -1,0 +1,41 @@
+{
+  "task_id": "007",
+  "namespace": "segmento.sentences.split_sentences",
+  "type": "function",
+  "class_name": null,
+  "function_name": "split_sentences",
+  "completion_path": "segmento/sentences.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "segmento.sentences._ABBREVIATIONS"
+    ],
+    "cross_file": [
+      "segmento.cleaning.clean_raw"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `split_sentences` that takes raw `text` and returns a list of sentence strings.",
+    "2. Plan to clean the input exactly once with `clean_raw` from `segmento.cleaning`: it re-joins words hyphenated at a line end (\"tok-\\nenizer\" -> \"tokenizer\", but \"Jean-\\nPaul\" -> \"Jean-Paul\" before a capital), straightens curly quotes, turns the ellipsis character into \"...\", drops soft hyphens and zero-width characters, keeps every run of blank lines as one \"\\n\\n\" paragraph break and turns all other line breaks into spaces.",
+    "3. Define an inner recursive function `take(rest)` that strips `rest` and returns an empty list when nothing is left.",
+    "4. Inside `take`, find the first paragraph break with `rest.find(\"\\n\\n\")` and use its index (or `len(rest)` if there is none) as the `limit` of the current search.",
+    "5. Loop over `re.finditer(r\"[.!?]+[\\\"')\\]]*\", rest[:limit])`, i.e. runs of terminal punctuation followed by optional closing quotes or brackets.",
+    "6. Skip a match whose end is before `limit` and is directly followed by a non-space character (decimal points like \"2.5\", the inner period of \"e.g.\").",
+    "7. Skip a match when the first non-space character after it (up to `limit`) is a lowercase letter.",
+    "8. Skip a match that is exactly \".\" when the last whitespace-separated word before it, with leading opening quotes/brackets stripped and lower-cased, is in `_ABBREVIATIONS`; that set holds words such as \"fig\", \"approx\", \"dr\" and \"e.g\", but deliberately not \"etc\".",
+    "9. For the first match that is not skipped, return `[rest[:match.end()]] + take(rest[match.end():])`; if no match survives, return `[rest[:limit].strip()] + take(rest[limit:])`, so a paragraph break ends the sentence even without punctuation.",
+    "10. Return `take(clean_raw(text))`."
+  ],
+  "tests": [
+    "tests/test_split_sentences.py::test_terminal_punctuation_ends_sentences_with_closing_quotes",
+    "tests/test_split_sentences.py::test_known_abbreviations_do_not_end_sentences",
+    "tests/test_split_sentences.py::test_etc_can_close_a_sentence",
+    "tests/test_split_sentences.py::test_decimals_and_lowercase_continuations_do_not_split",
+    "tests/test_split_sentences.py::test_paragraph_break_ends_a_sentence_without_punctuation",
+    "tests/test_split_sentences.py::test_line_end_hyphenation_is_mended_before_splitting",
+    "tests/test_split_sentences.py::test_typographic_punctuation_is_normalized",
+    "tests/test_split_sentences.py::test_text_without_visible_content_gives_no_sentences"
+  ],
+  "naive_solution": "def split_sentences(text):\n    abbreviations = {\"mr\", \"mrs\", \"ms\", \"dr\", \"prof\", \"sr\", \"jr\", \"st\", \"vs\", \"etc\", \"e.g\", \"i.e\", \"inc\", \"ltd\", \"co\"}\n    blocks = [\" \".join(block.split()) for block in re.split(r\"\\n\\s*\\n\", text)]\n    sentences = []\n    for block in blocks:\n        start = 0\n        for match in re.finditer(r\"[.!?]+[\\\"')\\]]*\", block):\n            end = match.end()\n            if end < len(block) and not block[end].isspace():\n                continue\n            if block[end:].lstrip()[:1].islower():\n                continue\n            words = block[start:match.start()].split()\n            word = words[-1].lstrip(\"\\\"'([\").lower() if words else \"\"\n            if match.group() == \".\" and word in abbreviations:\n                continue\n            sentences.append(block[start:end].strip())\n            start = end\n        tail = block[start:].strip()\n        if tail:\n            sentences.append(tail)\n    return [sentence for sentence in sentences if sentence]\n",
+  "knowledge_notes": "The boundary rules are in the docstring, but two pieces of project knowledge are not. First, the project's cleaner `clean_raw` (cross-file) decides how sentences are spelled and where paragraphs are: it mends end-of-line hyphenation, joining 'tok-\\nenizer' but keeping 'Jean-Paul' (test_line_end_hyphenation_is_mended_before_splitting), turns curly quotes and the ellipsis character into ASCII (test_typographic_punctuation_is_normalized), and deletes zero-width characters and BOMs that `str.split` does not treat as whitespace (test_text_without_visible_content_gives_no_sentences). Second, the abbreviation list `_ABBREVIATIONS` (intra-file) contains domain words like 'fig' and 'approx' that common lists lack (test_known_abbreviations_do_not_end_sentences) and deliberately leaves out 'etc', which most guessed lists include (test_etc_can_close_a_sentence). The naive solution only squeezes whitespace and guesses a textbook abbreviation list, so it fails all five of these tests."
+}

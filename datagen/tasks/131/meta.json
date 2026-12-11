@@ -1,0 +1,37 @@
+{
+  "task_id": "131",
+  "namespace": "labelwise.bayes.rank_labels",
+  "type": "function",
+  "class_name": null,
+  "function_name": "rank_labels",
+  "completion_path": "labelwise/bayes.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "labelwise.bayes.NaiveBayesModel.log_priors",
+      "labelwise.bayes.NaiveBayesModel.log_likelihoods"
+    ],
+    "cross_file": [
+      "labelwise.features.tokenize",
+      "labelwise.errors.EmptyDocumentError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `rank_labels` that takes a trained `NaiveBayesModel` and a raw `text` and returns a list of `(label, log score)` tuples, best first.",
+    "2. Collect the model vocabulary, which is the set of words in the inner dicts of `model.log_likelihoods` (label -> word -> log likelihood; all labels share the same words), then tokenize the text with `tokenize` from `labelwise.features` (lower-cases, keeps alphabetic words, drops stopwords and rewrites words after 'not'/'no'/'never' as `not_<word>` until the next punctuation mark) and keep only the tokens that are in the vocabulary, duplicates included.",
+    "3. If no token remains, raise `EmptyDocumentError(text)` from `labelwise.errors`, not a built-in exception.",
+    "4. For every `(label, prior)` pair in `model.log_priors`, compute the score as the prior plus the sum of `model.log_likelihoods[label][token]` over the kept tokens.",
+    "5. Sort the `(label, score)` pairs by score descending and then by label ascending, for example with the key `(-score, label)`.",
+    "6. Return the sorted list."
+  ],
+  "tests": [
+    "tests/test_rank_labels.py::test_scores_are_log_prior_plus_word_likelihoods",
+    "tests/test_rank_labels.py::test_negated_words_are_scored_as_their_own_features",
+    "tests/test_rank_labels.py::test_unknown_words_are_skipped_and_repeats_count",
+    "tests/test_rank_labels.py::test_document_without_known_words_raises_empty_document_error",
+    "tests/test_rank_labels.py::test_label_priors_shift_the_scores",
+    "tests/test_rank_labels.py::test_ties_are_broken_alphabetically"
+  ],
+  "naive_solution": "def rank_labels(model, text):\n    import re\n\n    words = re.findall(r\"[a-z']+\", text.lower())\n    vocabulary = set()\n    for table in model.log_likelihoods.values():\n        vocabulary.update(table)\n    known = [w for w in words if w in vocabulary]\n    if not known:\n        raise ValueError(\"the document has no known word\")\n    scores = []\n    for label, prior in model.log_priors.items():\n        score = prior + sum(model.log_likelihoods[label][w] for w in known)\n        scores.append((label, score))\n    scores.sort(key=lambda item: (-item[1], item[0]))\n    return scores\n",
+  "knowledge_notes": "The docstring only says that the text is split 'exactly as the training texts were' and that 'the project's dedicated error' is raised when nothing is known. A student without the repository raises ValueError and splits words with a plain regex. test_document_without_known_words_raises_empty_document_error requires labelwise.errors.EmptyDocumentError (it is not a ValueError subclass), and its 'not great' case only fails to classify because tokenize turns 'great' into the unknown feature 'not_great'. test_negated_words_are_scored_as_their_own_features needs the same negation marking: a plain split scores 'boring' and ranks 'neg' first. The model's fields (log_priors, log_likelihoods with label -> word layout) are defined by NaiveBayesModel in the same module; a wrong guess of their names fails every scoring test."
+}

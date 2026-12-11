@@ -1,0 +1,38 @@
+{
+  "task_id": "072",
+  "namespace": "umpire.review.review_queue",
+  "type": "function",
+  "class_name": null,
+  "function_name": "review_queue",
+  "completion_path": "umpire/review.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "umpire.review.compare_spans"
+    ],
+    "cross_file": [
+      "umpire.exports.read_export",
+      "umpire.priority.review_key"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `review_queue` that takes two JSON export strings `first` and `second` and an optional `limit` (default None) and returns a JSON string.",
+    "2. Raise a `ValueError` if `limit` is not None and smaller than 1.",
+    "3. Decode each export with `read_export` from `umpire.exports`, which reads the `doc` field and the `spans` list of `{\"s\", \"e\", \"tag\"}` objects and returns `(doc_id, {(start, end): LABEL})` with labels upper-cased.",
+    "4. Raise a `ValueError` if the two document ids differ.",
+    "5. Build the dispute records with `compare_spans(first_spans, second_spans)`, which returns dicts `{\"start\", \"end\", \"kind\", \"labels\"}` where kind is \"clash\" or \"missing\" and labels is `[first_label, second_label]` with None for an absent side.",
+    "6. Sort the records with `key=review_key` from `umpire.priority` (clashes before missing spans, then by start offset, then longer spans first), store the number of records as `total`, and keep only the first `limit` records when a limit is given.",
+    "7. Return `json.dumps({\"doc\": doc_id, \"total\": total, \"disputes\": records})`."
+  ],
+  "tests": [
+    "tests/test_review_queue.py::test_clashes_are_listed_before_one_sided_spans",
+    "tests/test_review_queue.py::test_spans_starting_together_put_the_longer_one_first",
+    "tests/test_review_queue.py::test_labels_differing_only_in_case_agree",
+    "tests/test_review_queue.py::test_limit_keeps_the_most_urgent_disputes_and_reports_the_total",
+    "tests/test_review_queue.py::test_matching_annotations_give_an_empty_queue",
+    "tests/test_review_queue.py::test_exports_of_different_documents_are_rejected",
+    "tests/test_review_queue.py::test_limit_below_one_is_rejected"
+  ],
+  "naive_solution": "def review_queue(first, second, limit=None):\n    if limit is not None and limit < 1:\n        raise ValueError(\"limit must be at least 1\")\n    a = json.loads(first)\n    b = json.loads(second)\n    if a[\"doc\"] != b[\"doc\"]:\n        raise ValueError(\"exports describe different documents\")\n    left = {(s[\"start\"], s[\"end\"]): s[\"label\"].upper() for s in a[\"spans\"]}\n    right = {(s[\"start\"], s[\"end\"]): s[\"label\"].upper() for s in b[\"spans\"]}\n    disputes = []\n    for start, end in sorted(left.keys() | right.keys()):\n        x, y = left.get((start, end)), right.get((start, end))\n        if x == y:\n            continue\n        kind = \"clash\" if x is not None and y is not None else \"missing\"\n        disputes.append({\"start\": start, \"end\": end, \"kind\": kind, \"labels\": [x, y]})\n    total = len(disputes)\n    if limit is not None:\n        disputes = disputes[:limit]\n    return json.dumps({\"doc\": a[\"doc\"], \"total\": total, \"disputes\": disputes})\n",
+  "knowledge_notes": "Without the repository a student does not know the front-end export layout that `read_export` decodes (span objects use the keys \"s\", \"e\" and \"tag\", and labels are upper-cased), the dispute-record format built by `compare_spans`, or the review order kept in the key function `review_key` (clashes before one-sided spans, then start offset, then longer spans first). Guessing \"start\"/\"end\"/\"label\" keys fails every test that has spans; even a student who reads the spans correctly but lists disputes by position fails test_clashes_are_listed_before_one_sided_spans, test_spans_starting_together_put_the_longer_one_first (position order puts (3, 5) before (3, 12)) and test_limit_keeps_the_most_urgent_disputes_and_reports_the_total (the missing span at offset 0 would take a slot from a clash). test_labels_differing_only_in_case_agree checks the label normalization done by `read_export`."
+}

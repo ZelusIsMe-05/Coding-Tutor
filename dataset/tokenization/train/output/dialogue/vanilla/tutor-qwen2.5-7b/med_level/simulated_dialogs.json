@@ -1,0 +1,259 @@
+[
+  {
+    "namespace": "parsnip.tokenizer.Tokenizer.annotate",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to work with you today. Let's start by discussing your current understanding of the `annotate` function. Have you worked with dependency paths before, or do you need a quick refresher on how they relate to the `annotate` function?"
+      },
+      {
+        "student": "I'm familiar with dependency paths, but I'd like a quick refresher on how they relate to the `annotate` function. Are they used to import necessary modules or functions from other files?"
+      },
+      {
+        "tutor": "Exactly! Dependency paths are used to import necessary modules or functions from other files. In this case, `find_spans` from `parsnip.detectors` and `split_plain` from the current file are crucial for the `annotate` function. Shall we start by defining the `annotate` method? What do you think about the first step: collecting candidate spans using `find_spans`?"
+      },
+      {
+        "student": "I think that's a good starting point. To collect candidate spans using `find_spans`, I would need to call `find_spans` with the `text` and `labels` as arguments. But I'm not sure how to handle the `labels` part. Should I use `parsnip.tokenizer.LABEL_PRIORITY` to get the labels?"
+      },
+      {
+        "tutor": "That's a great approach! You can use `self._protect` to get the labels. Let's write the first part of the `annotate` method together:\n\n```python\ndef annotate(self, text: str) -> List[Tuple[str, str]]:\n    # Collect candidate spans using find_spans\n    spans = find_spans(text, self._protect)\n    # Continue with the next steps...\n```\n\nThis initializes the process by collecting the spans. What do you think about the next step: sorting these spans based on the given criteria?"
+      },
+      {
+        "student": "To sort the spans, I would use the `sorted` function with a custom key function that takes into account the offset, length, and label of each span. I'll look up how to implement this in Python."
+      },
+      {
+        "tutor": "Perfect! Sorting the spans is the next logical step. Here’s how you can do it:\n\n```python\ndef annotate(self, text: str) -> List[Tuple[str, str]]:\n    # Collect candidate spans using find_spans\n    spans = find_spans(text, self._protect)\n    \n    # Sort the spans based on the given criteria\n    spans = sorted(spans, key=lambda span: (span.offset, -span.length, LABEL_PRIORITY[span.label]))\n    \n    # Continue with the next steps...\n```\n\nThis sorts the spans by their offset, then by their length in descending order, and finally by their label priority.\n\nNext, let's move on to the third step: walking through the sorted spans to keep the non-overlapping ones. How do you think we should approach this?"
+      },
+      {
+        "student": "To keep the non-overlapping spans, I would iterate through the sorted spans and use a variable to keep track of the last non-overlapping span. If a span does not overlap with the last non-overlapping span, I would add it to the list of non-overlapping spans. Is that correct?"
+      },
+      {
+        "tutor": "Exactly! That's the right approach. Let's implement this step. We'll use a cursor to keep track of the end of the last non-overlapping span. Here’s how you can do it:\n\n```python\ndef annotate(self, text: str) -> List[Tuple[str, str]]:\n    # Collect candidate spans using find_spans\n    spans = find_spans(text, self._protect)\n    \n    # Sort the spans based on the given criteria\n    spans = sorted(spans, key=lambda span: (span.offset, -span.length, LABEL_PRIORITY[span.label]))\n    \n    # Initialize the result list and the cursor\n    result = []\n    cursor = 0\n    \n    # Walk through the sorted spans\n    for span in spans:\n        if span.offset >= cursor:\n            # Split the text between the cursor and the start of the span\n            result.extend(split_plain(text[cursor:span.offset]))\n            # Add the span to the result\n            result.append((text[span.offset:span.offset + span.length], span.label))\n            # Update the cursor\n            cursor = span.offset + span.length\n    \n    # Add any remaining text after the last span\n    result.extend(split_plain(text[cursor:]))\n    \n    return result\n```\n\nThis code iterates through the sorted spans, checks if they don't overlap with the last non-overlapping span, and processes them accordingly. Now, let's test this implementation with a sample text to ensure it"
+      },
+      {
+        "student": "I think the implementation looks good! I'd like to test it with a sample text to see if it produces the expected output. Can we use a simple text like \"Hello, world!\" to test the `annotate` method?"
+      }
+    ]
+  },
+  {
+    "namespace": "quillet.tokenizer.render_sheet",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by assessing your current understanding. Have you worked with the `Token` class and the `scan` function before?"
+      },
+      {
+        "student": "Hello! I'm familiar with the `Token` class and the `scan` function from the `quillet.tokenizer` module. The `scan` function tokenizes already-scrubbed text into `Token` objects, which have attributes for `form`, `start`, and `end`. Is that correct?"
+      },
+      {
+        "tutor": "That's correct! Great to hear you're familiar with the `Token` class and `scan` function. Let's move on to the next step. \n\n**Describe a dependency path:**\nThe `scan` function is used to tokenize the cleaned text, which is obtained by cleaning the raw text with the `scrub` function from the `quillet.cleaning` module. This cleaned text is then passed to `scan` to generate `Token` objects. \n\nDo you have any questions about this dependency path?"
+      },
+      {
+        "student": "I'm a bit confused about the order of operations. You said the raw text is cleaned with `scrub` and then passed to `scan`, but the docstring for `scan` says it tokenizes \"already-scrubbed text\". Does that mean the text should already be cleaned before passing it to `scan`, or is there something I'm missing?"
+      },
+      {
+        "tutor": "Great question! The `scan` function indeed expects text that has already been cleaned. So, the process is:\n\n1. Clean the raw text with `scrub`.\n2. Pass the cleaned text to `scan` to get `Token` objects.\n\nLet's clarify this in the code flow:\n\n1. Clean the raw text with `scrub`.\n2. Tokenize the cleaned text with `scan`.\n\nDo you think you can handle the next step, which is to tokenize the cleaned text?"
+      },
+      {
+        "student": "I think I can handle it. I'll use the `scan` function to tokenize the cleaned text. So, I'll call `scan` with the cleaned text as an argument, like this: `quillet.tokenizer.scan(scrub(text))`. This should give me a list of `Token` objects. Is that correct?"
+      },
+      {
+        "tutor": "Exactly! That's the right approach. Calling `quillet.tokenizer.scan(scrub(text))` will give you a list of `Token` objects. \n\nNext, let's proceed to the next step: building the header line. \n\nDo you want to try writing the code to create the header line using `SHEET_HEADER` from `quillet.formats`?"
+      },
+      {
+        "student": "I'll use `SHEET_HEADER` to create the header line. I'll pass the `doc_id` and the token count to `SHEET_HEADER` to get the header line. The token count can be obtained by getting the length of the list of `Token` objects. Here's my attempt:\n\n```python\nheader_line = quillet.formats.SHEET_HEADER(doc_id, len(quillet.tokenizer.scan(scrub(text))))\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks perfect! You've correctly used `SHEET_HEADER` to create the header line. \n\nHere's a slightly refined version to ensure clarity:\n\n```python\nheader_line = quillet.formats.SHEET_HEADER.substitute(doc_id=doc_id, count=len(quillet.tokenizer.scan(scrub(text))))\n```\n\nThis uses `substitute` to format the header line with the `doc_id` and the token count.\n\nNext, we'll move on to generating the rows for each token. Do you want to handle that next?"
+      },
+      {
+        "student": "I'll generate the rows for each token. I'll use a loop to iterate over the list of `Token` objects, and for each token, I'll create a row with its 1-based position, character span, kind, and form. If `mask_urls` is `True`, I'll replace the form of URL tokens with the link placeholder. Here's my attempt:\n\n```python\nrows = []\nfor token in quillet.tokenizer.scan(scrub(text)):\n    row = f\"{token.start+1}\\t{token.start+1}:{token.end}\\t{token.kind}\\t{token.form}\"\n    if mask_urls and token.form.startswith(\"http\"):\n        row = row.replace(token.form, quillet.formats.LINK_PLACEHOLDER)\n    rows.append(row)\n```\n\nIs that correct?"
+      }
+    ]
+  },
+  {
+    "namespace": "quipu.tokenizer.Tokenizer.locate_tokens",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with `locate_tokens`. First, let's start by understanding the dependency paths. Can you tell me what you know about the `scan` function from `quipu.scanner`?"
+      },
+      {
+        "student": "I'm glad to be here! I think I understand the `scan` function from `quipu.scanner`. It scans the input `text` and yields triples of `(start, kind, text)` that cover the whole input, in order. It handles URLs, words with inner apostrophes, numbers with inner dots or commas, and other non-space characters as \"punct\" pieces. Is that correct?"
+      },
+      {
+        "tutor": "That's correct! Great understanding. Let's move on to the next step. According to KC-7, we need to loop over the output of `scan(text)` and process each piece. Do you have any questions about how we should handle the pieces based on their `kind`?"
+      },
+      {
+        "student": "I'm not sure how to handle the pieces based on their `kind`. Can you tell me what the different `kind`s represent? For example, what does it mean if a piece has `kind` as \"URL\", \"word\", \"punct\", etc.?"
+      },
+      {
+        "tutor": "Sure! Here’s a quick breakdown:\n\n- `\"url\"`: Represents a URL, like `http://example.com`.\n- `\"word\"`: Represents a word, like `hello`.\n- `\"number\"`: Represents a number, like `1234`.\n- `\"space\"`: Represents a space character.\n- `\"punct\"`: Represents punctuation, like `!`, `,`, etc.\n\nWhen you encounter these, you'll need to handle them differently. For example, URLs and words might need special processing. Do you want to try handling the `\"url\"` piece first based on KC-9?"
+      },
+      {
+        "student": "For the `\"url\"` piece, I think I should use the `split_clitic` function from `quipu.tokenizer` to split the URL into its components, and then create a token with the URL's text as the token text, and the span of the entire URL as the token's span. Is that correct?"
+      },
+      {
+        "tutor": "Exactly! For a `\"url\"` piece, you'll use `split_clitic` to handle any contractions within the URL, and then create a token with the URL's text (or the masked URL if `self._url_mask` is set). The span will be from `start` to `start + len(piece)`.\n\nLet's write a small snippet to handle this:\n\n```python\nif kind == \"url\":\n    parts = split_clitic(piece)\n    token_text = self._url_mask if self._url_mask else piece\n    for part in parts:\n        token_start = start\n        token_end = start + len(part)\n        yield (self._fold(part), token_start, token_end)\n        start = token_end\n```\n\nThis handles splitting the URL and creating tokens for each part. Next, we'll move on to handling `\"word\"` pieces. Do you want to try that next?"
+      },
+      {
+        "student": "For the `\"word\"` piece, I think I should use the `split_clitic` function again to split the word into its host and clitic parts, and then create separate tokens for each part. I'll also need to case-fold the token text according to the tokenizer's settings. How should I handle the case-folding? Should I use the `_fold` method like I did for the URL parts?"
+      },
+      {
+        "tutor": "That's a great approach! Yes, you can use the `_fold` method to handle case-folding. Here’s a snippet to handle the `\"word\"` piece:\n\n```python\nelif kind == \"word\":\n    parts = split_clitic(piece)\n    for part in parts:\n        token_start = start\n        token_end = start + len(part)\n        yield (self._fold(part), token_start, token_end)\n        start = token_end\n```\n\nThis will split the word into parts, apply case-folding, and create tokens for each part.\n\nNow, let's integrate this into the full `locate_tokens` function. Here’s a complete example:\n\n```python\nfrom itertools import accumulate, chain, pairwise\nfrom typing import List, Tuple\n\nfrom quipu.scanner import scan\n\nToken = Tuple[str, int, int]\n\nclass Tokenizer:\n    # ... (previous code)\n\n    def locate_tokens(self, text: str) -> List[Token]:\n        tokens: List[Token] = []\n        for start, kind, piece in scan(text):\n            if kind in self._skip_kinds:\n                continue\n            \n            if kind == \"url\":\n                parts = split_clitic(piece)\n                token_text = self._url_mask if self._url_mask else piece\n                for part in parts:\n                    token_start = start\n                    token_end = start + len(part)\n                    tokens.append((self._fold(part), token_start, token_end))\n                    start"
+      },
+      {
+        "student": "I think I've integrated the code correctly. I've also added a check to skip the kinds specified in `self._skip_kinds`. But I have a question: what should I do if the input `text` is empty? Should I return an empty list or raise an exception?"
+      }
+    ]
+  },
+  {
+    "namespace": "whittle.lines.analyze_line",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with this. Let's start by assessing your current understanding. Have you worked with regular expressions before, specifically with the `_TOKEN_RE` pattern provided?"
+      },
+      {
+        "student": "I'm familiar with regular expressions, but I haven't worked with the `_TOKEN_RE` pattern specifically. Can you tell me what it matches?"
+      },
+      {
+        "tutor": "Sure! The `_TOKEN_RE` pattern matches three types of tokens:\n\n1. URLs without trailing punctuation.\n2. Words with allowed inner apostrophes or hyphens.\n3. Any other single non-whitespace character.\n\nIt uses named groups `url`, `word`, and `other` to distinguish between these types. Does this help clarify how the pattern works?"
+      },
+      {
+        "student": "That makes sense. So, `_TOKEN_RE` is a regex pattern that splits the input text into tokens, and it has named groups for different types of tokens. I'll use this to implement the `analyze_line` function. What's the next step? Should I start by compiling the `_TOKEN_RE` pattern or using it directly in the function?"
+      },
+      {
+        "tutor": "Great! Let's start by importing the necessary modules and compiling the `_TOKEN_RE` pattern. This will ensure it's ready to use. Here’s a snippet to get you started:\n\n```python\nimport re\nfrom typing import Dict, Iterable, List, Tuple\n\nfrom whittle.lexicon import ABBREVIATIONS, CONTRACTIONS\nfrom whittle.normalize import fold_apostrophes\n\n_TOKEN_RE = re.compile(\n    r\"\"\"\n    (?P<url>(?:https?://|www\\.)[^\\s<>\"]*[^\\s<>\".,;:!?)\\]'])   # URL without trailing punctuation\n    | (?P<word>[^\\W_]+(?:['-][^\\W_]+)*)                         # word, inner ' or - allowed\n    | (?P<other>\\S)                                             # any other single character\n    \"\"\",\n    re.VERBOSE,\n)\n```\n\nNext, we'll define the `analyze_line` function. Should we start by handling the case where the input line is blank?"
+      },
+      {
+        "student": "To handle the case where the input line is blank, I'll add a simple return statement at the beginning of the `analyze_line` function. It should return an empty list if the input text is an empty string. Here's the code:\n\n```python\ndef analyze_line(text: str, keep: Iterable[str] = ()) -> List[Tuple[str, str]]:\n    if not text.strip():\n        return []\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! Adding the check for an empty or blank line is a good start. Let's continue by moving on to the next step. We'll proceed with the main logic of the function, which involves processing the tokens using the `_TOKEN_RE` pattern. Here’s how you can do it:\n\n```python\ndef analyze_line(text: str, keep: Iterable[str] = ()) -> List[Tuple[str, str]]:\n    if not text.strip():\n        return []\n\n    # Replace typographic apostrophes with plain ones\n    text = fold_apostrophes(text)\n\n    # Build the set of protected words\n    protected_words = {fold_apostrophes(word).lower() for word in keep}\n\n    # Process each token\n    result = []\n    for match in _TOKEN_RE.finditer(text):\n        if match.lastgroup == \"url\":\n            result.append((match.group(), match.group()))\n        elif match.lastgroup == \"other\":\n            result.append((match.group(), match.group()))\n        else:  # match.lastgroup == \"word\"\n            word = match.group().lower()\n            if word in protected_words:\n                result.append((match.group(), match.group()))\n            else:\n                for contraction, (split_at, host_norm, clitic_norm) in CONTRACTIONS.items():\n                    if word == contraction:\n                        result.append((match.group()[:split_at], host_norm))\n                        result.append((match.group()[split_at:], clitic_norm))"
+      },
+      {
+        "student": "It looks like we're almost there. I'll add the final piece of the puzzle: handling the case where the token is a known English contraction. Here's the updated code:\n\n```python\ndef analyze_line(text: str, keep: Iterable[str] = ()) -> List[Tuple[str, str]]:\n    if not text.strip():\n        return []\n\n    # Replace typographic apostrophes with plain ones\n    text = fold_apostrophes(text)\n\n    # Build the set of protected words\n    protected_words = {fold_apostrophes(word).lower() for word in keep}\n\n    # Process each token\n    result = []\n    for match in _TOKEN_RE.finditer(text):\n        if match.lastgroup == \"url\":\n            result.append((match.group(), match.group()))\n        elif match.lastgroup == \"other\":\n            result.append((match.group(), match.group()))\n        else:  # match.lastgroup == \"word\"\n            word = match.group().lower()\n            if word in protected_words:\n                result.append((match.group(), match.group()))\n            else:\n                for contraction, (split_at, host_norm, clitic_norm) in CONTRACTIONS.items():\n                    if word == contraction:\n                        result.append((match.group()[:split_at], host_norm))\n                        result.append((match.group()[split_at:], clitic_norm))\n                # If the word is not a contraction, just normalize it to lower case\n                result.append((match.group(), word))"
+      }
+    ]
+  },
+  {
+    "namespace": "punctum.document.Document.excerpt",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by assessing your current understanding. Can you explain what the `Document` class does and how it tokenizes text?"
+      },
+      {
+        "student": "Hi! I think the `Document` class is responsible for tokenizing text and returning the tokens in their canonical form. It seems to have a method `excerpt` which takes a character span and returns the tokens within that span. Is that correct?"
+      },
+      {
+        "tutor": "That's a great start! The `Document` class indeed tokenizes text and provides methods to work with tokens. Can you explain how the `scan_tokens` function tokenizes the text into `Token` objects?"
+      },
+      {
+        "student": "I'm not sure about the `scan_tokens` function, but I think it's related to tokenization. Can you tell me more about how it works or where I can find its implementation? I only see the `excerpt` method and some dependencies, but not the `scan_tokens` function itself."
+      },
+      {
+        "tutor": "Sure! The `scan_tokens` function is defined in the same file. It uses a regular expression to find tokens and splits them into `Token` objects, keeping track of their start and end positions. This function is called during the `Document` class initialization to prepare the tokens. Would you like to see the implementation of `scan_tokens`?"
+      },
+      {
+        "student": "No, I think I'll take a look at the implementation myself. I'd like to review the `excerpt` function again and see how I can use the dependencies to implement it. Can I ask, what's the purpose of the `AtomicSplitError` class in relation to the `excerpt` function?"
+      },
+      {
+        "tutor": "Great approach! The `AtomicSplitError` class is used when a character span would cut an atomic token (like a URL or email) in two. This is important for the `excerpt` function because it ensures we handle such cases properly by raising an error instead of silently skipping the token.\n\nLet's break it down step by step. First, we need to handle the input validation. Can you write the code to raise a `ValueError` if `start` is negative or if `end` is smaller than `start`?"
+      },
+      {
+        "student": "Here's the input validation code:\n\n```python\nif start < 0 or end < start:\n    raise ValueError(\"Invalid span: start must be non-negative and end must be greater than start\")\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! Great job. Now, let's move on to the next step. We need to find the first and last token indices that are relevant to the span. Can you write the code to use `bisect_left` and `bisect_right` to find `first` and `stop`?"
+      },
+      {
+        "student": "Here's the code to find the first and last token indices:\n\n```python\nimport bisect\n\nfirst = bisect.bisect_left(punctum.document.Document._starts, start)\nstop = bisect.bisect_right(punctum.document.Document._starts, end - 1)\n```\n\nDid I get it right?"
+      },
+      {
+        "tutor": "That looks good! You've correctly used `bisect_left` and `bisect_right` to find the relevant token indices. Let's ensure we handle the edge cases properly. \n\nHere's a slightly refined version:\n\n```python\nimport bisect\n\nfirst = bisect.bisect_left(self._starts, start)\nstop = bisect.bisect_right(self._ends, end)\n```\n\nThis ensures that `first` points to the first token that starts at or after `start`, and `stop` points to the first token that ends after `end`.\n\nNext, let's proceed to the next step: checking each token boundary. Can you write the code to check if the `start` and `end` boundaries fall within any token and handle atomic tokens appropriately?"
+      },
+      {
+        "student": "Here's the code to check each token boundary:\n\n```python\nfor i in range(first, stop):\n    token = self._starts[i]\n    if token.start <= start < token.end or token.start < end <= token.end:\n        if token.is_atomic():\n            raise punctum.errors.AtomicSplitError(token.text, start)\n```\n\nI've used the `is_atomic` method to check if a token is atomic, and raised an `AtomicSplitError` if the boundaries fall within an atomic token. Is that correct?"
+      },
+      {
+        "tutor": "That's correct! You've handled the boundary checks and atomic token checks well. Now, let's finalize the implementation by collecting the fully covered tokens and converting them to their canonical forms.\n\nHere's the complete `excerpt` function with the necessary steps:\n\n```python\nfrom typing import List\nfrom bisect import bisect_left, bisect_right\nfrom punctum.errors import AtomicSplitError\nfrom punctum.normalize import canonical_form\n\nclass Document:\n    def excerpt(self, start: int, end: int) -> List[str]:\n        if start < 0 or end < start:\n            raise ValueError(\"Invalid span: start must be non-negative and end must be greater than start\")\n        \n        first = bisect.bisect_left(self._starts, start)\n        stop = bisect.bisect_right(self._ends, end)\n        \n        excerpted_tokens = []\n        \n        for i in range(first, stop):\n            token = self._tokens[i]\n            if token.start <= start < token.end or token.start < end <= token.end:\n                if token.is_atomic():\n                    raise AtomicSplitError(token.text, start)\n                else:\n                    excerpted_tokens.append(token.text)\n        \n        return [canonical_form(token) for token in excerpted_tokens]\n```\n\nThis completes the `excerpt` function. You've done a great job following the steps! Do you have any questions about the implementation or would you like to test it with some sample data?"
+      },
+      {
+        "student": "I'm glad I could complete the implementation correctly. I do have a question about the `canonical_form` function. Where is it defined, and what does it do? Is it a function from the `punctum.normalize` module?"
+      }
+    ]
+  },
+  {
+    "namespace": "cleaver.words.cleave",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with the `cleave` function. Let's start by discussing your current understanding. Have you worked with regular expressions or the `re` module before?"
+      },
+      {
+        "student": "Hi! I'm familiar with the `re` module, but I haven't used it extensively. We've covered the basics in class, like matching patterns and groups. What's the role of the `_URL_RE` in the `cleave` function?"
+      },
+      {
+        "tutor": "Great to hear you're familiar with the `re` module! `_URL_RE` is a regular expression used to identify URLs in the text. It helps us recognize when a chunk of text is a URL and handle it specially. Do you have any questions about how it works or how it might be used in the `cleave` function?"
+      },
+      {
+        "student": "I'm curious about how `_URL_RE` is used to handle URLs specially. Does it, for example, preserve the original casing of the URL's letters, as mentioned in the docstring?"
+      },
+      {
+        "tutor": "Exactly! `_URL_RE` checks if a chunk is a URL. When it is, the URL is kept whole, and its casing is preserved. Let's focus on how to use `_URL_RE` in the `cleave` function. Do you think you can add a condition to check if a chunk matches `_URL_RE` and handle it accordingly?"
+      },
+      {
+        "student": "I can try to add a condition to check if a chunk matches `_URL_RE`. I'll use the `re.search` function to check if the chunk matches the URL pattern. If it does, I'll return the chunk as a single token with its original casing preserved. If not, I'll proceed with the rest of the tokenization process. Should I use `re.search(_URL_RE, chunk)` to check the chunk?"
+      },
+      {
+        "tutor": "That's a great approach! Yes, you can use `re.search(_URL_RE, chunk)` to check if the chunk is a URL. If it matches, you can return it as a single pair with the URL as both the surface and norm. \n\nWould you like to add this part to the function now, or do you need more guidance on how to integrate it with the rest of the tokenization process?"
+      },
+      {
+        "student": "I'd like to add this part to the function now. I think I have a good idea of how to integrate it with the rest of the tokenization process. I'll check if the chunk matches `_URL_RE`, and if it does, I'll return it as a single pair. If not, I'll proceed with the regular tokenization process. Can I proceed with adding the code, or is there anything else you'd like me to consider?"
+      },
+      {
+        "tutor": "Great, let's proceed with adding the code to handle URLs. Here’s a snippet to get you started:\n\n```python\nif re.search(_URL_RE, chunk):\n    return [(chunk, chunk)]\n```\n\nYou can add this condition right after splitting the chunk with `peel_punctuation`. This will handle URLs as special cases. Do you want to add this code now, or would you like to see how it fits into the full function first?"
+      },
+      {
+        "student": "I'd like to add the code now. I'll insert the condition after `peel_punctuation` and see how it affects the rest of the function. I'll make sure to test it thoroughly to ensure it works as expected. May I proceed with adding the code?"
+      },
+      {
+        "tutor": "Sure, go ahead and add the code. Here’s a step-by-step guide to help you integrate it properly:\n\n1. **Import the necessary modules and define the `Pair` type.**\n2. **Define the `cleave` function.**\n3. **Add the condition to handle URLs.**\n\nHere’s a complete example to get you started:\n\n```python\nfrom typing import Iterable, List, Optional, Tuple\nimport re\n\nfrom cleaver.errors import TokenLimitError\nfrom cleaver.special import SPECIAL_CASES\n\nPair = Tuple[str, str]\n\n_OPENERS = \"([{\\\"'\"\n_CLOSERS = \")]}\\\"'.,;:!?\"\n_URL_RE = re.compile(r\"^(?:[a-z][a-z0-9+.-]*://|www\\.)\\S+$\", re.IGNORECASE)\n\n_ATTACH_LEFT = frozenset(\")]},;:!?.\") | {\"...\", \"n't\", \"'m\", \"'re\", \"'s\"}\n_ATTACH_RIGHT = frozenset(\"([{\")\n\ndef peel_punctuation(chunk: str) -> Tuple[List[str], str, List[str]]:\n    \"\"\"Split a whitespace-free chunk into (leading, core, trailing) punctuation.\n    \n    Opening and closing marks are peeled one character at a time, except that a\n    trailing run of periods (an ellipsis) stays together as a single piece.\n    \"\"\"\n    start = 0\n    leading: List[str] = []\n    while start < len(chunk) and"
+      },
+      {
+        "student": "I'll add the condition to handle URLs. Here's the updated `cleave` function:\n\n```python\ndef cleave(text: str, max_tokens: Optional[int] = None) -> List[Pair]:\n    ...\n    chunk = peel_punctuation(chunk)\n    if re.search(_URL_RE, chunk[1]):\n        return [(chunk[1], chunk[1])]\n    ...\n```\n\nI added the condition `if re.search(_URL_RE, chunk[1]):` to check if the chunk matches the URL pattern. If it does, I return the chunk as a single pair with the URL as both the surface and norm."
+      }
+    ]
+  },
+  {
+    "namespace": "kerf.terms.index_terms",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with `index_terms`. Let's start by discussing the function signature. Do you understand what each part does, especially the `*` before `keep_case`?"
+      },
+      {
+        "student": "Hello! I'm glad to be working on this function. I think I understand the function signature. The `*` before `keep_case` is called a \"positional-only parameter\" or \"star parameter\" in Python, right? It means that `keep_case` can only be specified after all required arguments have been provided, and it can't be used as a keyword argument before them."
+      },
+      {
+        "tutor": "Exactly! You got it. Positional-only parameters are specified with a `*` before the parameter name. This means `keep_case` must be passed as a keyword argument. \n\nNext, let's import the necessary modules and define the `re` pattern for links. We'll use the `MAX_TERM_CHARS` from `kerf.settings`. Shall we start by importing the required modules and defining the link pattern?"
+      },
+      {
+        "student": "I'll start by importing the required modules. We'll need `re` for regular expressions and `kerf.settings` for the `MAX_TERM_CHARS` constant. I'll also import the `List` type from the `typing` module. Here's the code:\n\n```python\nimport re\nfrom typing import List\nfrom kerf.settings import MAX_TERM_CHARS\n```\n\nNow, I'll define the link pattern. I think it should match strings that start with \"http://\" or \"https://\", followed by any characters that aren't whitespace, until the end of the string or a whitespace character. Here's the pattern:\n\n```python\nlink_pattern = r\"(https?://\\S+)\"\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's a good start! Your pattern is close, but it needs a small adjustment to handle the trailing punctuation correctly. Let's modify it to include the trailing punctuation and ensure it stops at the next whitespace. Here’s the updated pattern:\n\n```python\nlink_pattern = r\"(https?://\\S*?[^\\s.,;:!?)]*)\"\n```\n\nThis pattern will match links and stop before trailing punctuation or whitespace. Next, we'll define the piece pattern to handle long words. Let's move on to that."
+      },
+      {
+        "student": "I'll define the piece pattern to handle long words. I think it should match a maximum of `MAX_TERM_CHARS` characters. Here's the pattern:\n\n```python\npiece_pattern = r\".{0,\" + str(MAX_TERM_CHARS) + \"}\"\n```\n\nThis pattern will match any characters up to the maximum term length. Is that correct?"
+      },
+      {
+        "tutor": "That looks great! Your piece pattern is almost correct. We need to double the braces to ensure the quantifier is treated as a literal. Here’s the corrected version:\n\n```python\npiece_pattern = rf\".{{{0,{MAX_TERM_CHARS}}}}\"\n```\n\nThis will match up to `MAX_TERM_CHARS` characters, including the braces. Next, let's move on to the main function implementation. We'll start by initializing the `terms` list and setting up the regular expressions. \n\nWould you like to implement the main logic of the function now?"
+      },
+      {
+        "student": "I'll start implementing the main logic of the function. Here's the initial code:\n\n```python\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    terms = []\n    link_pattern = re.compile(r\"(https?://\\S*?[^\\s.,;:!?)]*)\")\n    piece_pattern = re.compile(rf\".{{{0,{kerf.settings.MAX_TERM_CHARS}}}}\")\n\n    # Split the text into links and words\n    for match in link_pattern.finditer(text):\n        link = match.group()\n        host = link.split(\"://\")[-1].split(\"/\")[0].lower().replace(\"www.\", \"\")\n        terms.append(f\"url:{host}\")\n\n    # Split the text into words\n    word = \"\"\n    for char in text:\n        if char.isalnum() or char in \"'\":\n            word += char\n        elif word:\n            # Handle long words\n            while len(word) > kerf.settings.MAX_TERM_CHARS:\n                terms.append(word[:kerf.settings.MAX_TERM_CHARS])\n                word = word[kerf.settings.MAX_TERM_CHARS:]\n            # Add the word to the terms list\n            if keep_case:\n                terms.append(word)\n            else:\n                terms.append(word.lower())\n            word = \"\"\n    if word:\n        # Handle the last word\n        while len(word) > kerf.settings.MAX_TERM_CHARS:\n            terms.append(word[:kerf.settings.MAX_TERM_CHARS])\n            word = word[ker"
+      },
+      {
+        "tutor": "That's a good start! Let's refine the logic to ensure it handles both links and words correctly. We'll use the `re` module to find both links and words, and then process them according to the rules you've outlined.\n\nHere’s a more structured approach:\n\n1. **Find and process links**.\n2. **Find and process words**.\n3. **Handle the last word if any**.\n\nLet's update the function:\n\n```python\nimport re\nfrom typing import List\nfrom kerf.settings import MAX_TERM_CHARS\n\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    terms = []\n    link_pattern = re.compile(r\"(https?://\\S*?[^\\s.,;:!?)]*)\")\n    piece_pattern = re.compile(rf\".{{{0,{MAX_TERM_CHARS}}}}\")\n\n    # Process links\n    for match in link_pattern.finditer(text):\n        link = match.group()\n        host = link.split(\"://\")[-1].split(\"/\")[0].replace(\"www.\", \"\").lower()\n        terms.append(f\"url:{host}\")\n\n    # Process words\n    word = \"\"\n    for char in text:\n        if char.isalnum() or char in \"'\":\n            word += char\n        else:\n            if word:\n                # Handle long words\n                while len(word) > MAX_TERM_CHARS:\n                    terms.append(word[:MAX_TERM_CHARS])\n                    word = word[MAX_TERM_CHARS:]\n                #"
+      },
+      {
+        "student": "I'll finish implementing the function. Here's the updated code:\n\n```python\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    terms = []\n    link_pattern = re.compile(r\"(https?://\\S*?[^\\s.,;:!?)]*)\")\n    piece_pattern = re.compile(rf\".{{{0,{MAX_TERM_CHARS}}}}\")\n\n    # Process links\n    for match in link_pattern.finditer(text):\n        link = match.group()\n        host = link.split(\"://\")[-1].split(\"/\")[0].replace(\"www.\", \"\").lower()\n        terms.append(f\"url:{host}\")\n\n    # Process words\n    word = \"\"\n    for char in text:\n        if char.isalnum() or char in \"'\":\n            word += char\n        else:\n            if word:\n                # Handle long words\n                while len(word) > MAX_TERM_CHARS:\n                    terms.append(word[:MAX_TERM_CHARS])\n                    word = word[MAX_TERM_CHARS:]\n                # Add the word to the terms list\n                if keep_case:\n                    terms.append(word)\n                else:\n                    terms.append(word.lower())\n                word = \"\"\n    if word:\n        # Handle the last word\n        while len(word) > MAX_TERM_CHARS:\n            terms.append(word[:MAX_TERM_CHARS])\n            word = word[MAX_TERM_CHARS:]\n        if keep_case:\n            terms.append(word)\n        else:\n            terms.append(word.lower())\n\n    return terms\n```\n\nI"
+      }
+    ]
+  }
+]

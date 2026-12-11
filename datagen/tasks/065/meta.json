@@ -1,0 +1,36 @@
+{
+  "task_id": "065",
+  "namespace": "burrow.segment.Segment.postings",
+  "type": "method",
+  "class_name": "Segment",
+  "function_name": "postings",
+  "completion_path": "burrow/segment.py",
+  "dependencies": {
+    "intra_class": [
+      "burrow.segment.Segment._blocks",
+      "burrow.segment.Segment._RECORD"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "burrow.validation.validate_term"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `postings` on `Segment` that takes a `term` and returns a list of `(doc_id, tf)` tuples.",
+    "2. Pass the term through `validate_term` from `burrow.validation`, which returns its case-folded, NFC-normalized form and raises `TermError` with code 'T001' (empty or blank), 'T002' (contains whitespace) or 'T003' (longer than 255 UTF-8 bytes); let that error propagate unchanged.",
+    "3. Look the normalized term up in the dictionary `self._blocks`, which maps each normalized term to its packed bytes, and return an empty list if it is not there.",
+    "4. Decode the block with `self._RECORD.iter_unpack(block)`; the class-level `struct.Struct('<IH')` yields one `(gap, tf)` pair per 6-byte record, where `gap` is the difference from the previous document id (the first gap is the id itself).",
+    "5. Keep a running sum of the gaps to rebuild the absolute document ids, append each `(doc_id, tf)` pair to the result list in block order, and return the list."
+  ],
+  "tests": [
+    "tests/test_postings.py::test_postings_restore_absolute_ascending_doc_ids",
+    "tests/test_postings.py::test_lookup_uses_the_writers_normalization",
+    "tests/test_postings.py::test_absent_term_has_no_postings",
+    "tests/test_postings.py::test_blank_term_raises_the_validation_code",
+    "tests/test_postings.py::test_term_with_whitespace_raises_the_validation_code",
+    "tests/test_postings.py::test_overlong_term_is_measured_in_utf8_bytes",
+    "tests/test_postings.py::test_round_trip_through_bytes_keeps_postings"
+  ],
+  "naive_solution": "def postings(self, term):\n    import struct\n\n    term = term.strip().lower()\n    if not term:\n        raise ValueError(\"empty term\")\n    if any(ch.isspace() for ch in term):\n        raise ValueError(\"a term must be a single word\")\n    if len(term) > 255:\n        raise ValueError(\"term too long\")\n    block = self._blocks.get(term)\n    if block is None:\n        return []\n    return sorted(struct.iter_unpack(\"<II\", block))\n",
+  "knowledge_notes": "The docstring only says that the term goes through the segment's shared validation and that the block is packed. The tests check the exact `TermError` codes produced by `validate_term` ('T001', 'T002', 'T003'), so raising ValueError with an invented message fails test_blank_term_raises_the_validation_code, test_term_with_whitespace_raises_the_validation_code and test_overlong_term_is_measured_in_utf8_bytes; the last one also needs the UTF-8 byte limit rather than a character count (128 x 'é' is 256 bytes). The validator case-folds rather than lower-cases, so 'Straße' must find the block stored under 'strasse' (test_lookup_uses_the_writers_normalization). Decoding needs the record layout in `_RECORD` (uint32 gap + uint16 tf, little-endian) and the gap encoding used by `from_postings`; guessing '<II' or forgetting to sum the gaps breaks test_postings_restore_absolute_ascending_doc_ids and test_round_trip_through_bytes_keeps_postings."
+}

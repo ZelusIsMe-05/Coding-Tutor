@@ -1,0 +1,5 @@
+task_id,fold,namespace,kind
+105,0,chaffer.triage.triage_stream,function
+119,1,satchel.features.BagOfWords.vectorize,method
+127,2,sortilege.perceptron.run_epochs,function
+137,3,credence.report.most_confused,function

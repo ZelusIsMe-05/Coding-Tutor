@@ -1,0 +1,11 @@
+task_id,fold,namespace,kind
+004,0,rootline.stemming.repeated_stems,function
+010,1,inflecta.lemmas.lemmatize,function
+016,2,paradigma.table.Paradigm.from_rows,method
+022,3,partwise.splitter.CompoundSplitter.split,method
+028,4,syllabix.pacing.schedule_words,function
+034,0,suffixer.induce.SuffixInducer.find_signatures,method
+040,1,pareword.stemmer.RuleStemmer.base_form,method
+046,2,harmonica.morphotactics.Agglutinator.surface,method
+052,3,stemcraft.lemmatizer.Lemmatizer.best_lemmas,method
+058,4,conjugo.lexicon.compile_lexicon,function

@@ -1,0 +1,36 @@
+{
+  "task_id": "004",
+  "namespace": "rootline.stemming.repeated_stems",
+  "type": "function",
+  "class_name": null,
+  "function_name": "repeated_stems",
+  "completion_path": "rootline/stemming.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "rootline.stemming.stem",
+      "rootline.stemming.MIN_STEM_LENGTH"
+    ],
+    "cross_file": [
+      "rootline.cleaning.clean_word"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `repeated_stems` that takes raw `tokens` and an optional `window` (default 10) and returns a list of `(index, stem)` tuples; raise `ValueError` first if `window` is smaller than 1.",
+    "2. Create `recent = deque(maxlen=window)` to hold the stems of the most recent kept tokens, plus an empty result list.",
+    "3. For each `(index, token)` from `enumerate(tokens)`, compute `stem(clean_word(token))`: `clean_word` from `rootline.cleaning` returns \"\" for any token containing a digit, lower-cases, strips accents, drops a possessive 's and removes non-letters, and `stem` applies the module's ordered suffix rules (for example \"happiness\" and \"happily\" both become \"happy\", \"stopped\" becomes \"stop\").",
+    "4. Skip the token entirely, without touching the deque, when its stem is shorter than `MIN_STEM_LENGTH` (4); this also skips tokens that cleaned to an empty string.",
+    "5. Otherwise, if the stem is already in `recent`, append `(index, stem)` to the result; then append the stem to `recent` (the deque drops the oldest stem by itself) and, after the loop, return the result list."
+  ],
+  "tests": [
+    "tests/test_repeats.py::test_inflected_forms_of_one_stem_are_reported",
+    "tests/test_repeats.py::test_suffix_rules_map_derived_forms_to_one_stem",
+    "tests/test_repeats.py::test_short_stems_are_ignored",
+    "tests/test_repeats.py::test_tokens_are_cleaned_like_the_rest_of_the_package",
+    "tests/test_repeats.py::test_ignored_tokens_take_no_place_in_the_window",
+    "tests/test_repeats.py::test_repeats_outside_the_window_are_not_reported",
+    "tests/test_repeats.py::test_window_below_one_is_rejected"
+  ],
+  "naive_solution": "def repeated_stems(tokens, window=10):\n    import string\n    from collections import deque\n\n    if window < 1:\n        raise ValueError(\"window must be at least 1\")\n\n    def simple_stem(word):\n        for suffix in (\"ingly\", \"ness\", \"ment\", \"ing\", \"ies\", \"ed\", \"ly\", \"es\", \"s\"):\n            if word.endswith(suffix) and len(word) - len(suffix) >= 3:\n                word = word[: -len(suffix)]\n                break\n        if len(word) > 2 and word[-1] == word[-2] and word[-1] not in \"aeiouls\":\n            word = word[:-1]\n        return word\n\n    recent = deque(maxlen=window)\n    repeats = []\n    for index, token in enumerate(tokens):\n        word = token.lower().strip(string.punctuation)\n        if word.endswith(\"'s\"):\n            word = word[:-2]\n        word = \"\".join(ch for ch in word if ch.isalpha())\n        if not word:\n            continue\n        root = simple_stem(word)\n        if len(root) < 3:\n            continue\n        if root in recent:\n            repeats.append((index, root))\n        recent.append(root)\n    return repeats\n",
+  "knowledge_notes": "The project's cleaning helper has rules a student cannot guess: tokens with any digit are dropped entirely ('player2' would otherwise become 'player' and occupy the window, test_ignored_tokens_take_no_place_in_the_window) and accents are stripped so 'Café'/'cafés' report the stem 'cafe' (test_tokens_are_cleaned_like_the_rest_of_the_package). The stemmer's ordered rules map 'happiness' and 'happily' to 'happy' rather than a Porter-like 'happi' (test_suffix_rules_map_derived_forms_to_one_stem), and the minimum stem length is 4, not the usual guess of 3, so 'cat' and 'the' are never reported (test_short_stems_are_ignored). The deque window over kept words only is checked by test_repeats_outside_the_window_are_not_reported."
+}

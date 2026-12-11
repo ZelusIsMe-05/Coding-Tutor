@@ -1,0 +1,6 @@
+task_id,fold,namespace,kind
+104,0,yardstick.errorrate.corpus_error_rate,function
+114,1,verdict.paired.PairedComparison.worst_regressions,method
+126,2,tallyho.tally.SpanTally.from_sentence,method
+134,3,rubricate.scores.standings,function
+144,4,brevity.segments.Segment.ngram_stats,method

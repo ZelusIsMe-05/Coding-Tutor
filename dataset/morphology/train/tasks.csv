@@ -1,0 +1,9 @@
+task_id,fold,namespace,kind
+064,0,lemmabox.lemmatizer.Lemmatizer.find_lemma,method
+070,1,comparo.degrees.DegreeInflector.comparative,method
+076,2,morphemia.lemmatizer.SuffixLemmatizer.induce_rules,method
+082,3,wordlathe.affixes.suffix_profile,function
+088,4,declina.tables.decline,function
+094,0,rootstock.stripper.SuffixStripper.stem_word,method
+100,1,compositor.hyphenation.Hyphenator.split_to_fit,method
+115,2,affixal.spelling.attach_suffix,function

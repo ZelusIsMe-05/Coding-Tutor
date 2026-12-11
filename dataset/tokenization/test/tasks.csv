@@ -1,0 +1,11 @@
+task_id,fold,namespace,kind
+001,0,lexmill.tokenizer.Tokenizer.tokenize,method
+007,1,segmento.sentences.split_sentences,function
+013,2,splinter.lexer.RegexTokenizer.extra_rules,method
+019,3,chirptok.hashtags.expand_hashtags,function
+025,4,morsel.lexer.Lexer.lex,method
+031,0,brackish.treebank.surface_tokens,function
+037,1,shardline.noise.noisy_spans,function
+043,2,inkwash.cleaner.PageCleaner.mend_hyphenation,method
+049,3,tickword.tokenizer.StampTokenizer.stamp,method
+055,4,chisel.words.word_tokens,function

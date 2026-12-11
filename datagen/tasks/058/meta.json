@@ -1,0 +1,41 @@
+{
+  "task_id": "058",
+  "namespace": "conjugo.lexicon.compile_lexicon",
+  "type": "function",
+  "class_name": null,
+  "function_name": "compile_lexicon",
+  "completion_path": "conjugo/lexicon.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "conjugo.lexicon.conjugate"
+    ],
+    "cross_file": [
+      "conjugo.validation.validate_entry"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `compile_lexicon` that takes the lexicon source `document` and an optional `indent` (default None) and returns JSON text.",
+    "2. Create an empty dict `tables` for the results (it keeps insertion order) and an empty dict `seen` that will map each accepted lemma to the line number that defined it.",
+    "3. Loop over `document.splitlines()` with `enumerate(..., start=1)` so that every physical line, including skipped ones, gets its 1-based line number.",
+    "4. Strip each line and skip it if it is empty or starts with '#'.",
+    "5. Decode the stripped line with `json.loads`, letting `json.JSONDecodeError` propagate for malformed lines.",
+    "6. Call `validate_entry(entry, number, seen)` from `conjugo.validation`; it raises `LexiconError` with a stable code (LX01 not an object ... LX04 lemma lacks the class ending, LX06 unknown irregular slot, LX07 duplicate lemma) and a message of the form 'LXnn line N: detail'.",
+    "7. After validation succeeds, record `seen[lemma] = number`, so that a later duplicate is reported as already defined on this line.",
+    "8. Build the table with `conjugate(lemma, entry['class'], entry.get('stem'), entry.get('irregular'))` from the same module; the 'class' value is a paradigm name such as 'first' (-ar), the optional 'stem' replaces the regular stem in the stressed slots 1sg, 2sg, 3sg and 3pl, and 'irregular' overrides whole forms by slot.",
+    "9. Store the table in `tables` under the lemma.",
+    "10. Return `json.dumps(tables, ensure_ascii=False, indent=indent)` so that accented forms such as 'habláis' are written unescaped."
+  ],
+  "tests": [
+    "tests/test_compile_lexicon.py::test_regular_verbs_compile_to_unescaped_json_in_input_order",
+    "tests/test_compile_lexicon.py::test_stressed_stem_and_irregular_forms_are_applied",
+    "tests/test_compile_lexicon.py::test_comments_and_blank_lines_are_skipped_and_indent_is_used",
+    "tests/test_compile_lexicon.py::test_wrong_class_ending_reports_code_and_source_line",
+    "tests/test_compile_lexicon.py::test_duplicate_lemma_names_the_line_that_first_defined_it",
+    "tests/test_compile_lexicon.py::test_unknown_irregular_slot_is_rejected",
+    "tests/test_compile_lexicon.py::test_line_that_is_not_json_raises_the_decoder_error",
+    "tests/test_compile_lexicon.py::test_empty_lexicon_compiles_to_empty_object"
+  ],
+  "naive_solution": "def compile_lexicon(document, indent=None):\n    import json\n\n    endings = {\n        \"ar\": [\"o\", \"as\", \"a\", \"amos\", \"áis\", \"an\"],\n        \"er\": [\"o\", \"es\", \"e\", \"emos\", \"éis\", \"en\"],\n        \"ir\": [\"o\", \"es\", \"e\", \"imos\", \"ís\", \"en\"],\n    }\n    persons = [\"1sg\", \"2sg\", \"3sg\", \"1pl\", \"2pl\", \"3pl\"]\n    tables = {}\n    first_line = {}\n    for number, line in enumerate(document.splitlines(), start=1):\n        line = line.strip()\n        if not line or line.startswith(\"#\"):\n            continue\n        entry = json.loads(line)\n        if not isinstance(entry, dict) or not entry.get(\"lemma\"):\n            raise ValueError(f\"line {number}: entry has no lemma\")\n        lemma = entry[\"lemma\"]\n        if lemma in first_line:\n            raise ValueError(f\"line {number}: {lemma!r} already defined on line {first_line[lemma]}\")\n        suffixes = endings.get(lemma[-2:])\n        if suffixes is None:\n            raise ValueError(f\"line {number}: cannot conjugate {lemma!r}\")\n        first_line[lemma] = number\n        stem = lemma[:-2]\n        table = {person: stem + suffix for person, suffix in zip(persons, suffixes)}\n        table.update(entry.get(\"irregular\", {}))\n        tables[lemma] = table\n    return json.dumps(tables, ensure_ascii=False, indent=indent)\n",
+  "knowledge_notes": "Without the repository a student does not know that entries must be checked with `validate_entry`, which raises `LexiconError` (not a bare ValueError) with stable codes such as LX04/LX06/LX07 and the exact message format 'LXnn line N: detail', nor that the caller has to keep the lemma-to-line map `seen` up to date. They also cannot know the entry schema ('class' names a paradigm such as 'first' rather than being inferred from the lemma, 'stem' is the stressed stem) or that `conjugate` applies the stressed stem only in 1sg, 2sg, 3sg and 3pl. Even a student who guesses Spanish endings and slot labels fails test_stressed_stem_and_irregular_forms_are_applied (stem change ignored), test_wrong_class_ending_reports_code_and_source_line (class not checked, no LexiconError), test_duplicate_lemma_names_the_line_that_first_defined_it and test_unknown_irregular_slot_is_rejected (ValueError instead of LexiconError with codes)."
+}

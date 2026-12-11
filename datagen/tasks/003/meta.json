@@ -1,0 +1,37 @@
+{
+  "task_id": "003",
+  "namespace": "likeness.ranking.rank_candidates",
+  "type": "function",
+  "class_name": null,
+  "function_name": "rank_candidates",
+  "completion_path": "likeness/ranking.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "likeness.ranking.Match"
+    ],
+    "cross_file": [
+      "likeness.metrics.resolve_metric"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `rank_candidates` that takes `query`, `candidates`, and optional `metric` (default \"lev\"), `cutoff` (default 0.0) and `limit` (default None), and returns a list of `Match` objects.",
+    "2. Raise `ValueError` if `cutoff` is not between 0 and 1 inclusive.",
+    "3. Look up the similarity function with `resolve_metric(metric)` from `likeness.metrics`; it ignores case and surrounding spaces, accepts aliases such as \"lev\", \"edit\", \"bigram\" or \"sorensen\", and raises the registry's own `UnknownMetric` for unregistered names, so do not catch or translate that error.",
+    "4. Remove duplicate candidates (for example with `set(candidates)`) and wrap each distinct one as `Match(candidate, similarity(query, candidate))`.",
+    "5. Keep only the matches whose `score` is greater than or equal to `cutoff`.",
+    "6. Sort the kept matches with plain `sorted()` and no key: `Match` overloads `__lt__` and `__eq__` so that higher scores come first, then shorter texts, then alphabetical order.",
+    "7. Return all sorted matches when `limit` is None, otherwise only the first `limit` of them."
+  ],
+  "tests": [
+    "tests/test_rank.py::test_default_metric_ranks_by_normalized_edit_similarity",
+    "tests/test_rank.py::test_equal_scores_prefer_the_shorter_candidate",
+    "tests/test_rank.py::test_metric_alias_is_resolved_ignoring_case_and_spaces",
+    "tests/test_rank.py::test_unknown_metric_raises_the_registry_error",
+    "tests/test_rank.py::test_duplicates_are_scored_once_and_limit_truncates",
+    "tests/test_rank.py::test_cutoff_outside_unit_interval_is_rejected",
+    "tests/test_rank.py::test_no_candidates_give_an_empty_list"
+  ],
+  "naive_solution": "def rank_candidates(query, candidates, metric=\"lev\", cutoff=0.0, limit=None):\n    if not 0.0 <= cutoff <= 1.0:\n        raise ValueError(\"cutoff must be between 0 and 1\")\n\n    def levenshtein(a, b):\n        prev = list(range(len(b) + 1))\n        for i, ca in enumerate(a, 1):\n            cur = [i]\n            for j, cb in enumerate(b, 1):\n                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))\n            prev = cur\n        return prev[-1]\n\n    def lev_similarity(a, b):\n        longest = max(len(a), len(b))\n        return 1.0 if longest == 0 else 1.0 - levenshtein(a, b) / longest\n\n    def jaccard_similarity(a, b):\n        x, y = set(a), set(b)\n        return 1.0 if not (x | y) else len(x & y) / len(x | y)\n\n    measures = {\"lev\": lev_similarity, \"levenshtein\": lev_similarity, \"jaccard\": jaccard_similarity}\n    if metric not in measures:\n        raise KeyError(f\"unknown metric: {metric}\")\n    similarity = measures[metric]\n    unique = list(dict.fromkeys(candidates))\n    matches = [Match(c, similarity(query, c)) for c in unique]\n    matches = [m for m in matches if m.score >= cutoff]\n    matches.sort(key=lambda m: m.score, reverse=True)\n    return matches if limit is None else matches[:limit]\n",
+  "knowledge_notes": "A student who sees only the signature cannot know which measure names the project registers or how they are resolved: `resolve_metric` accepts aliases like 'bigram' regardless of case and spaces (test_metric_alias_is_resolved_ignoring_case_and_spaces checks the exact bigram-Dice scores) and raises the project's `UnknownMetric` rather than KeyError or ValueError (test_unknown_metric_raises_the_registry_error). Nor can they know that `Match` defines its own ordering through `__lt__`/`__eq__` (best score first, then the shorter text, then alphabetical): sorting by score alone keeps input order on ties, which fails test_default_metric_ranks_by_normalized_edit_similarity ('mitten' before 'bitten'), test_equal_scores_prefer_the_shorter_candidate and test_duplicates_are_scored_once_and_limit_truncates."
+}

@@ -1,0 +1,36 @@
+{
+  "task_id": "008",
+  "namespace": "grammeter.counts.NgramCounter.good_turing",
+  "type": "method",
+  "class_name": "NgramCounter",
+  "function_name": "good_turing",
+  "completion_path": "grammeter/counts.py",
+  "dependencies": {
+    "intra_class": [
+      "grammeter.counts.NgramCounter._checked_table"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `good_turing` on `NgramCounter` that takes an n-gram `order` and an optional threshold `k` (default 5) and returns a pair `(adjusted, unseen_mass)`.",
+    "2. Get the count table with `table = self._checked_table(order)`: it raises `NgramError` with code NG-201 and the message \"NG-201: order <order> is outside 1..<model order>\" for an order the counter does not keep, and NG-202 \"no sentences counted yet\" before the first update; otherwise it returns the `Counter` that maps n-gram tuples of that order (boundary markers included) to their counts. Do not add any validation of your own.",
+    "3. Build the frequency of frequencies `freq = Counter(table.values())`, which maps each count r to N(r), the number of distinct n-grams seen exactly r times.",
+    "4. Compute the total number of n-gram occurrences of that order as `sum(table.values())`.",
+    "5. Create an empty dict `adjusted` and loop over every `(gram, r)` pair in `table.items()`.",
+    "6. If `r < k` and `freq[r + 1]` is non-zero, store `(r + 1) * freq[r + 1] / freq[r]` as `adjusted[gram]`.",
+    "7. Otherwise store the raw count as a float, `float(r)`.",
+    "8. Return `adjusted` together with `freq[1] / total`, the probability mass reserved for unseen n-grams."
+  ],
+  "tests": [
+    "tests/test_good_turing.py::test_rare_counts_are_discounted_with_good_turing",
+    "tests/test_good_turing.py::test_unseen_mass_is_the_share_of_singletons",
+    "tests/test_good_turing.py::test_counts_reaching_k_keep_their_raw_value",
+    "tests/test_good_turing.py::test_k_of_one_leaves_every_count_unchanged",
+    "tests/test_good_turing.py::test_each_order_is_smoothed_from_its_own_table",
+    "tests/test_good_turing.py::test_order_outside_the_model_is_rejected_with_its_code",
+    "tests/test_good_turing.py::test_counter_without_sentences_is_rejected_with_its_code"
+  ],
+  "naive_solution": "def good_turing(self, order, k=5):\n    if not 1 <= order <= self.order:\n        raise ValueError(f\"order must be between 1 and {self.order}\")\n    counts = self.counts[order]\n    if not counts:\n        raise ValueError(\"no n-grams have been counted yet\")\n    freq = Counter(counts.values())\n    total = sum(counts.values())\n    adjusted = {}\n    for gram, r in counts.items():\n        if r < k and freq[r + 1]:\n            adjusted[gram] = (r + 1) * freq[r + 1] / freq[r]\n        else:\n            adjusted[gram] = float(r)\n    return adjusted, freq[1] / total\n",
+  "knowledge_notes": "The Good-Turing formula is fully specified in the docstring, so the difficulty is in the repository. The counts live in a private list of per-order Counters that is only meant to be reached through the validation helper `_checked_table`, and that helper raises the project's `NgramError` (defined in another module and not visible from the docstring) with stable codes and exact messages: 'NG-201: order 3 is outside 1..2' and 'NG-202: no sentences counted yet'. test_order_outside_the_model_is_rejected_with_its_code and test_counter_without_sentences_is_rejected_with_its_code check the exception type, the `code` attribute and the message, so a student who validates with ValueError, or writes their own wording, fails them. The value tests (test_rare_counts_are_discounted_with_good_turing, test_each_order_is_smoothed_from_its_own_table, and the others) need the real per-order tables, including the '<s>'/'</s>' boundary n-grams the counter adds; the naive solution guesses `self.counts[order]`, which does not exist."
+}

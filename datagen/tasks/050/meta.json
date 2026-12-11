@@ -1,0 +1,37 @@
+{
+  "task_id": "050",
+  "namespace": "gramjar.snapshot.encode_snapshot",
+  "type": "function",
+  "class_name": null,
+  "function_name": "encode_snapshot",
+  "completion_path": "gramjar/snapshot.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "gramjar.snapshot.ngram_key"
+    ],
+    "cross_file": [
+      "gramjar.config.PRUNE_THRESHOLDS"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `encode_snapshot` that takes a mapping from n-gram tuples to counts and returns the JSON text of a snapshot.",
+    "2. Collect the set of n-gram lengths with a set comprehension; if it does not contain exactly one length (the table is empty or mixes orders), raise a `ValueError`, otherwise take that length as `order`.",
+    "3. Look up the pruning threshold for this order in `PRUNE_THRESHOLDS` from `gramjar.config`, which is `(0, 1, 2)` for orders 1, 2 and 3; orders above 3 reuse the last entry, so index it with `min(order, len(PRUNE_THRESHOLDS)) - 1`.",
+    "4. Keep only the n-grams whose count is strictly greater than that threshold: a count equal to the threshold is pruned, so unigrams are never pruned, bigrams lose their singletons and trigrams and longer n-grams need at least 3.",
+    "5. Build the `counts` dictionary by turning every kept n-gram into its string key with `ngram_key`, which joins the tokens with a tab character.",
+    "6. Assemble the document `{\"order\": order, \"total\": <sum of the kept counts>, \"counts\": <that dictionary>}`.",
+    "7. Return `json.dumps(document, sort_keys=True)` so that the object keys are written in sorted order."
+  ],
+  "tests": [
+    "tests/test_snapshot.py::test_bigram_snapshot_drops_singletons",
+    "tests/test_snapshot.py::test_trigrams_use_a_stricter_threshold",
+    "tests/test_snapshot.py::test_higher_orders_reuse_the_last_threshold",
+    "tests/test_snapshot.py::test_unigrams_are_never_pruned",
+    "tests/test_snapshot.py::test_snapshot_round_trips_through_the_decoder",
+    "tests/test_snapshot.py::test_keys_are_written_in_sorted_order",
+    "tests/test_snapshot.py::test_empty_or_mixed_tables_are_rejected"
+  ],
+  "naive_solution": "def encode_snapshot(counts):\n    if not counts:\n        raise ValueError(\"empty count table\")\n    orders = {len(ngram) for ngram in counts}\n    if len(orders) > 1:\n        raise ValueError(\"n-grams of different orders\")\n    order = orders.pop()\n    kept = {\" \".join(ngram): count for ngram, count in counts.items() if count >= 2}\n    document = {\"order\": order, \"total\": sum(kept.values()), \"counts\": kept}\n    return json.dumps(document, sort_keys=True)\n",
+  "knowledge_notes": "The docstring only says that n-grams 'too rare for their order' are pruned and that keys use 'the string key the module uses'. A student without the repository does not know that the thresholds are per order in `PRUNE_THRESHOLDS = (0, 1, 2)` with an inclusive cut-off and the last value reused for longer n-grams, nor that `ngram_key` joins tokens with a tab. A uniform 'drop singletons' guess fails test_unigrams_are_never_pruned (keeps the unigram singleton), test_trigrams_use_a_stricter_threshold and test_higher_orders_reuse_the_last_threshold (a count of 2 must be pruned); a space-joined key fails every test that inspects keys and test_snapshot_round_trips_through_the_decoder, whose decoder splits on tabs."
+}

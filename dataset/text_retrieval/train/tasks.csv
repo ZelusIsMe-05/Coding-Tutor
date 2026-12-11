@@ -1,0 +1,9 @@
+task_id,fold,namespace,kind
+065,0,burrow.segment.Segment.postings,method
+071,1,riffle.engine.SearchEngine.search,method
+077,2,beacon.scoring.retrieve,function
+083,3,lantern.index.InvertedIndex.top_documents,method
+089,4,lookout.fusion.fuse_rankings,function
+095,0,cuepoint.track.SubtitleTrack.jump_points,method
+110,1,asterism.wildcard.WildcardIndex.expand,method
+136,2,scoutlex.index.serve,function

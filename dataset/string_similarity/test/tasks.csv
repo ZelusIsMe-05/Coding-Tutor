@@ -1,0 +1,11 @@
+task_id,fold,namespace,kind
+003,0,likeness.ranking.rank_candidates,function
+009,1,nearmiss.lexicon.FuzzyLexicon.match_all,method
+015,2,verbatim.locate.find_quote,function
+021,3,closeby.shortlist.Shortlist.offer,method
+027,4,akin.report.render_alignment,function
+033,0,namesake.variants.variant_groups,function
+039,1,typoscope.confusion.ConfusionModel.observe,method
+045,2,sievelet.bags.BagSieve.within_bag_distance,method
+051,3,twinword.search.search_names,function
+057,4,fuzzbox.linker.link_mentions,function

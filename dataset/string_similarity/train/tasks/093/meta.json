@@ -1,0 +1,38 @@
+{
+  "task_id": "093",
+  "namespace": "parallax.matching.best_match",
+  "type": "function",
+  "class_name": null,
+  "function_name": "best_match",
+  "completion_path": "parallax/matching.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "parallax.matching.pair_key"
+    ],
+    "cross_file": [
+      "parallax.distance.osa_distance",
+      "parallax.memo.DistanceMemo.fetch",
+      "parallax.memo.DistanceMemo.keep"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `best_match` that takes `query`, `candidates`, a `memo` and an optional `max_distance` (default 2.0) and returns a `(candidate, distance)` tuple or None.",
+    "2. Case-fold the query once and, for every candidate, build the memo key with `pair_key(folded_query, candidate.casefold())`, which sorts the two strings and packs them with `struct` into bytes, so the key does not depend on argument order.",
+    "3. Look the key up with `memo.fetch(key)`; this call itself increments the memo's `hits` or `misses` counter and returns None when no distance is stored.",
+    "4. On a miss, compute `osa_distance` from `parallax.distance` on the two folded strings (an adjacent swap costs 1, unlike plain Levenshtein) and store it with `memo.keep(key, distance)`; on a hit, use the stored distance as is.",
+    "5. Track the best `(candidate, distance)` pair, replacing it only when a strictly smaller distance appears so the earliest candidate wins ties, and keep the candidate's original spelling.",
+    "6. After the loop, return None if there was no candidate or the best distance is greater than `max_distance`; otherwise return the best pair."
+  ],
+  "tests": [
+    "tests/test_best_match.py::test_adjacent_swap_counts_as_one_edit",
+    "tests/test_best_match.py::test_swap_fits_a_tight_threshold_case_insensitively",
+    "tests/test_best_match.py::test_each_candidate_is_one_lookup_and_new_distances_are_stored",
+    "tests/test_best_match.py::test_pairs_are_memoized_regardless_of_order",
+    "tests/test_best_match.py::test_distance_already_in_the_memo_is_trusted",
+    "tests/test_best_match.py::test_ties_keep_the_earliest_candidate",
+    "tests/test_best_match.py::test_nothing_close_enough_returns_none_but_still_memoizes"
+  ],
+  "naive_solution": "def best_match(query, candidates, memo, max_distance=2.0):\n    def edit_distance(a, b):\n        prev = list(range(len(b) + 1))\n        for i, ca in enumerate(a, 1):\n            cur = [i]\n            for j, cb in enumerate(b, 1):\n                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))\n            prev = cur\n        return prev[-1]\n\n    q = query.lower()\n    best = None\n    for candidate in candidates:\n        c = candidate.lower()\n        key = tuple(sorted((q, c)))\n        distance = memo.get(key)\n        if distance is None:\n            distance = edit_distance(q, c)\n            memo.put(key, distance)\n        if best is None or distance < best[1]:\n            best = (candidate, distance)\n    if best is None or best[1] > max_distance:\n        return None\n    return best\n",
+  "knowledge_notes": "The side effect on the memo is the core trap: the student must know that `DistanceMemo` is driven through `fetch` (which itself updates the public `hits`/`misses` counters) and `keep` (which only accepts bytes keys), and that keys are built with `pair_key`, which packs the sorted pair with struct. Guessing a dict-like `get`/`put` API or a tuple key breaks test_each_candidate_is_one_lookup_and_new_distances_are_stored, test_pairs_are_memoized_regardless_of_order and test_nothing_close_enough_returns_none_but_still_memoizes, and only `pair_key` finds the preloaded distance in test_distance_already_in_the_memo_is_trusted. The distance is the project's `osa_distance`, where an adjacent swap costs 1, so plain Levenshtein fails test_adjacent_swap_counts_as_one_edit ('recieve' -> 'receive' is 1, not 2) and test_swap_fits_a_tight_threshold_case_insensitively."
+}

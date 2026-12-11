@@ -1,0 +1,40 @@
+{
+  "task_id": "141",
+  "namespace": "docket.classifiers.TextClassifier.confusion_grid",
+  "type": "method",
+  "class_name": "TextClassifier",
+  "function_name": "confusion_grid",
+  "completion_path": "docket/classifiers.py",
+  "dependencies": {
+    "intra_class": [
+      "docket.classifiers.TextClassifier._labels",
+      "docket.classifiers.TextClassifier.lookup",
+      "docket.classifiers.TextClassifier.decision_scores"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `confusion_grid` on the abstract base class `TextClassifier` that takes `texts`, `gold` and an optional `skip_unknown` flag (default False) and returns a list of lists of integers.",
+    "2. Raise a `ValueError` if `texts` and `gold` have different lengths.",
+    "3. Take the size of the label scheme from `self._labels`, the canonical label names in code order, and build a square grid of zeros of that size, so that an empty or fully skipped input still returns a full-size zero grid.",
+    "4. Loop over the `(text, key)` pairs obtained by zipping `texts` with `gold`.",
+    "5. Resolve each gold key to its integer code with `self.lookup(key)`, the label registry lookup that accepts canonical names and aliases case-insensitively as well as integer codes, and raises `UnknownLabel` (a `KeyError` subclass) for anything outside the scheme, including out-of-range codes.",
+    "6. Catch that `KeyError`: if `skip_unknown` is true, continue with the next text; otherwise re-raise it unchanged so the caller sees `UnknownLabel`.",
+    "7. Score the text with `self.decision_scores(text)`, the abstract method that every concrete classifier implements and that returns one score per label code.",
+    "8. Take the predicted code as the index of the first maximum score, `scores.index(max(scores))`, so that ties go to the smaller code.",
+    "9. Increment `grid[gold_code][predicted_code]`, and after the loop return the grid."
+  ],
+  "tests": [
+    "tests/test_confusion_grid.py::test_counts_gold_rows_against_predicted_columns",
+    "tests/test_confusion_grid.py::test_gold_aliases_and_case_are_resolved",
+    "tests/test_confusion_grid.py::test_gold_may_be_integer_codes",
+    "tests/test_confusion_grid.py::test_score_ties_go_to_the_smaller_code",
+    "tests/test_confusion_grid.py::test_unknown_gold_label_raises_the_project_error",
+    "tests/test_confusion_grid.py::test_skipped_texts_still_leave_a_full_size_grid",
+    "tests/test_confusion_grid.py::test_length_mismatch_is_rejected",
+    "tests/test_confusion_grid.py::test_works_for_a_fitted_naive_bayes_model"
+  ],
+  "naive_solution": "def confusion_grid(self, texts, gold, skip_unknown=False):\n    if len(texts) != len(gold):\n        raise ValueError(\"texts and gold must have the same length\")\n    labels = list(self.labels)\n    index = {label: code for code, label in enumerate(labels)}\n    grid = [[0] * len(labels) for _ in labels]\n    for text, key in zip(texts, gold):\n        if isinstance(key, int) and 0 <= key < len(labels):\n            actual = key\n        elif key in index:\n            actual = index[key]\n        elif skip_unknown:\n            continue\n        else:\n            raise KeyError(key)\n        predicted = index[self.predict(text)]\n        grid[actual][predicted] += 1\n    return grid\n",
+  "knowledge_notes": "Without the repository a student cannot know that the label names live in `self._labels` (there is no public `labels` attribute), that there is no `predict` method and per-label scores come from the abstract `decision_scores`, or that gold labels must go through the registry lookup `lookup`, which folds case, resolves aliases such as '+' or 'neg', accepts integer codes and raises the project's `UnknownLabel` for unknown names and out-of-range codes. test_gold_aliases_and_case_are_resolved and test_skipped_texts_still_leave_a_full_size_grid catch a hand-rolled exact-name lookup; test_unknown_gold_label_raises_the_project_error catches a plain KeyError; the empty-input case of test_skipped_texts_still_leave_a_full_size_grid catches sizing the grid from the scores instead of `self._labels`; test_works_for_a_fitted_naive_bayes_model checks that the template method works through the subclass's `decision_scores`."
+}

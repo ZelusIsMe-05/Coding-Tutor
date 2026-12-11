@@ -1,0 +1,10 @@
+Post-test Evaluation for output/student_posttest/vanilla/Qwen2-7B-Instruct ...
+Low Recall: 48.963% ± 3.149%	Low TOR-Recall: 99.388%
+Med Recall: 57.296% ± 2.797%	Med TOR-Recall: 10.081%
+High Recall: 62.966% ± 2.799%	High TOR-Recall: 2.974%
+Avg Recall: 56.408% ± 1.572%	Avg TOR-Recall: 22.847%
+
+Low Pass: 21.079% ± 3.118%	Low TOR-Pass: 69.813%
+Med Pass: 25.830% ± 4.928%	Med TOR-Pass: 37.462%
+High Pass: 32.202% ± 5.141%	High TOR-Pass: -0.343%
+Avg Pass: 26.371% ± 3.371%	Avg TOR-Pass: 24.552%
