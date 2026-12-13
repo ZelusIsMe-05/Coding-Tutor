@@ -1,0 +1,33 @@
+{
+  "task_id": "197",
+  "namespace": "hopper.online.IncrementalBayes.retract",
+  "type": "method",
+  "class_name": "IncrementalBayes",
+  "function_name": "retract",
+  "completion_path": "hopper/online.py",
+  "dependencies": {
+    "intra_class": [
+      "hopper.online.IncrementalBayes._log",
+      "hopper.online.IncrementalBayes._counts"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `retract` on `IncrementalBayes` that takes an optional count `n` (default 1) and returns the labels of the documents it takes back, newest first.",
+    "2. Before changing anything, raise a `ValueError` if `n` is smaller than 1 or larger than `len(self._log)`; `self._log` is the training log, a list with one `(label, bag)` entry per learned document, oldest first, where `bag` is the document's term `Counter`.",
+    "3. Pop the last `n` entries from `self._log` one at a time, so the list of retracted entries is ordered newest first.",
+    "4. For each retracted `(label, bag)` entry, subtract `bag` from `self._counts[label]` (the label's term `Counter`) and replace that Counter with `Counter({term: c for term, c in ... if c > 0})`, because the vocabulary is the set of keys left in these Counters and zero entries would keep dead terms in it.",
+    "5. Build the set of labels that still occur in `self._log` with a set comprehension and rebuild `self._counts` with a dict comprehension that keeps only those labels; the known labels are the keys of `self._counts`, so a label must stay while any of its documents remains, even one whose bag is empty.",
+    "6. Return the labels of the retracted entries in the order they were popped."
+  ],
+  "tests": [
+    "tests/test_retract.py::test_documents_are_retracted_newest_first",
+    "tests/test_retract.py::test_retracting_is_the_same_as_never_learning",
+    "tests/test_retract.py::test_a_label_disappears_with_its_last_document",
+    "tests/test_retract.py::test_a_document_without_terms_keeps_its_label",
+    "tests/test_retract.py::test_invalid_amounts_are_rejected_without_changes"
+  ],
+  "naive_solution": "def retract(self, n=1):\n    if n < 1 or n > len(self.history):\n        raise ValueError(\"n must be between 1 and the number of learned documents\")\n    removed = []\n    for _ in range(n):\n        text, label = self.history.pop()\n        for word in text.lower().split():\n            self.word_counts[label][word] -= 1\n            if self.word_counts[label][word] <= 0:\n                del self.word_counts[label][word]\n        self.doc_counts[label] -= 1\n        if self.doc_counts[label] == 0:\n            del self.doc_counts[label]\n            del self.word_counts[label]\n        removed.append(label)\n    return removed\n",
+  "knowledge_notes": "The behaviour is a pair of stateful side effects that must stay in sync, and only the repository says where that state lives and how it is shaped. The training log is `self._log`, holding (label, bag-of-words Counter) pairs rather than raw texts, so the student cannot re-tokenize (the project drops stop words such as 'for' and 'the'). Term counts live in `self._counts`, a dict of per-label Counters whose keys are also the classifier's labels and whose keys define the vocabulary; there is no separate document-count table, because priors are derived from the log. A student who guesses attribute names (`self.history`, `self.word_counts`, `self.doc_counts[...]`) fails every test. A student who uses `Counter.subtract` without dropping zero entries leaves 'bonus' in the vocabulary and changes every smoothing denominator, which test_retracting_is_the_same_as_never_learning catches with exact log scores. Dropping a label as soon as its Counter is empty fails test_a_document_without_terms_keeps_its_label; keeping an emptied label in `self._counts` breaks labels and scoring in test_a_label_disappears_with_its_last_document and test_documents_are_retracted_newest_first."
+}

@@ -8,3 +8,4 @@ task_id,fold,namespace,kind
 110,1,asterism.wildcard.WildcardIndex.expand,method
 136,2,scoutlex.index.serve,function
 162,3,querent.boolean.boolean_match,function
+188,4,dragnet.store.ingest,function

@@ -1,0 +1,39 @@
+{
+  "task_id": "187",
+  "namespace": "marginalia.readers.LayerReader.materialize",
+  "type": "method",
+  "class_name": "LayerReader",
+  "function_name": "materialize",
+  "completion_path": "marginalia/readers.py",
+  "dependencies": {
+    "intra_class": [
+      "marginalia.readers.LayerReader._rows",
+      "marginalia.readers.LayerReader._tagset",
+      "marginalia.readers.LayerReader._text"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "marginalia.offsets.byte_to_char"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `materialize` on the abstract base class `LayerReader` that takes an optional `keep` iterable of labels and returns a list of `(start, end, label, covered_text)` tuples.",
+    "2. Turn `keep` into a set when it is given; `None` means every label is kept.",
+    "3. Loop over `self._rows()`, the abstract method that each concrete reader (TSV, JSON) implements; it yields `(tag, start, end)` triples whose offsets are UTF-8 byte offsets into the document, not character offsets.",
+    "4. Translate the raw tag into its canonical label with the dict `self._tagset` (by default CoNLL tags such as PER -> 'person', LOC and GPE -> 'place'); skip the row when the tag is missing from it or when the label is not in the keep set.",
+    "5. Convert both offsets with `byte_to_char(self._text, offset)` from `marginalia.offsets`, which raises ValueError for an offset that is out of range or inside a multi-byte character (let it propagate).",
+    "6. Raise `ValueError` if the converted end is smaller than the converted start; otherwise append `(start, end, label, self._text[start:end])`.",
+    "7. Sort the list of tuples (start, then end, then label) and return it."
+  ],
+  "tests": [
+    "tests/test_materialize.py::test_byte_offsets_become_character_spans",
+    "tests/test_materialize.py::test_tags_are_mapped_to_canonical_labels_and_unknown_tags_dropped",
+    "tests/test_materialize.py::test_keep_selects_canonical_labels_not_raw_tags",
+    "tests/test_materialize.py::test_tag_set_given_to_the_reader_is_used",
+    "tests/test_materialize.py::test_spans_sort_by_start_then_end_then_label",
+    "tests/test_materialize.py::test_span_ending_before_its_start_is_rejected",
+    "tests/test_materialize.py::test_offset_inside_a_character_is_rejected"
+  ],
+  "naive_solution": "def materialize(self, keep=None):\n    wanted = set(keep) if keep is not None else None\n    spans = []\n    for tag, start, end in self.rows():\n        label = self.tagset.get(tag)\n        if label is None:\n            continue\n        if wanted is not None and label not in wanted:\n            continue\n        if end < start:\n            raise ValueError(f\"invalid span {start}..{end}\")\n        spans.append((start, end, label, self.text[start:end]))\n    spans.sort()\n    return spans\n",
+  "knowledge_notes": "The docstring only says that the export tool's offsets are 'converted into positions in the document string' and that tags go through 'the reader's tag set'. A student without the repository does not know that the rows come from the abstract `_rows()` hook, that the tag set and text are kept in `self._tagset` and `self._text`, that the canonical labels are 'person', 'place' (for both LOC and GPE), 'organization' and 'other', or that offsets are UTF-8 byte offsets that `byte_to_char` turns into character offsets. Slicing with the raw offsets gives 'Zoë ' instead of 'Zoë' (test_byte_offsets_become_character_spans, test_tags_are_mapped_to_canonical_labels_and_unknown_tags_dropped, test_spans_sort_by_start_then_end_then_label) and does not reject an offset inside 'ë' (test_offset_inside_a_character_is_rejected); guessing labels such as 'PER' or 'location' fails the label tests."
+}

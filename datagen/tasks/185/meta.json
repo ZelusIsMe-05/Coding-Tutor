@@ -1,0 +1,35 @@
+{
+  "task_id": "185",
+  "namespace": "sameness.pairs.PairJudge.bucket_pairs",
+  "type": "method",
+  "class_name": "PairJudge",
+  "function_name": "bucket_pairs",
+  "completion_path": "sameness/pairs.py",
+  "dependencies": {
+    "intra_class": [
+      "sameness.pairs.PairJudge._bands",
+      "sameness.pairs.PairJudge.similarity"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `bucket_pairs` on `PairJudge` that takes an iterable of `(left, right)` name pairs and returns a dict that maps each `Verdict` to a list of pairs.",
+    "2. Build a working dict with an empty list for every verdict in `self._bands`, the tuple of `(floor, verdict)` pairs ordered from the highest floor (MATCH, 0.86 by default) through REVIEW (0.72 by default) down to the catch-all `(0.0, Verdict.DISTINCT)`, so the keys come out in that order.",
+    "3. For each pair, compute `score = self.similarity(left, right)`, which squashes both names (case-folds, drops punctuation, collapses spaces) and returns 1 - Levenshtein distance / length of the longer squashed name.",
+    "4. Walk `self._bands` in order and put `(score, (left, right))` into the list of the first verdict whose floor is less than or equal to the score, then stop looking.",
+    "5. Sort every bucket by score descending with a stable sort (for example `sorted(..., key=lambda item: -item[0])`) so that equal scores keep their input order; do not break ties on the names.",
+    "6. Return a new dict with the same verdict keys whose values are the pairs alone, without their scores."
+  ],
+  "tests": [
+    "tests/test_bucket_pairs.py::test_pairs_fall_into_the_audited_default_bands",
+    "tests/test_bucket_pairs.py::test_case_punctuation_and_spacing_are_ignored_but_pairs_are_kept_as_given",
+    "tests/test_bucket_pairs.py::test_each_bucket_lists_the_most_similar_pair_first",
+    "tests/test_bucket_pairs.py::test_equal_scores_keep_their_input_order",
+    "tests/test_bucket_pairs.py::test_floors_come_from_the_judge_configuration",
+    "tests/test_bucket_pairs.py::test_a_score_equal_to_a_floor_reaches_that_band",
+    "tests/test_bucket_pairs.py::test_empty_input_still_has_every_verdict_in_order"
+  ],
+  "naive_solution": "def bucket_pairs(self, pairs):\n    def similarity(a, b):\n        a, b = a.lower().strip(), b.lower().strip()\n        if not a and not b:\n            return 1.0\n        prev = list(range(len(b) + 1))\n        for i, ca in enumerate(a, 1):\n            cur = [i]\n            for j, cb in enumerate(b, 1):\n                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))\n            prev = cur\n        return 1.0 - prev[-1] / max(len(a), len(b))\n\n    buckets = {verdict: [] for verdict in Verdict}\n    for left, right in pairs:\n        score = similarity(left, right)\n        if score >= self.match_floor:\n            verdict = Verdict.MATCH\n        elif score >= self.review_floor:\n            verdict = Verdict.REVIEW\n        else:\n            verdict = Verdict.DISTINCT\n        buckets[verdict].append((score, (left, right)))\n    return {\n        verdict: [pair for _, pair in sorted(scored, key=lambda item: -item[0])]\n        for verdict, scored in buckets.items()\n    }\n",
+  "knowledge_notes": "The docstring speaks of the judge's similarity and its configured floors but cannot reveal that the floors live in `self._bands` as (floor, verdict) pairs, that the audited defaults are 0.86 and 0.72, or that `similarity` squashes punctuation and spaces before a length-normalized Levenshtein. A student who guesses round thresholds such as 0.85/0.7 or 0.9/0.75 misplaces 'Jansson'/'Janssen' (0.857) or 'Carlson'/'Karlsen' (0.714) in test_pairs_fall_into_the_audited_default_bands, and one who ignores the instance floors fails test_floors_come_from_the_judge_configuration and test_a_score_equal_to_a_floor_reaches_that_band. Breaking ties alphabetically instead of keeping input order fails test_equal_scores_keep_their_input_order."
+}

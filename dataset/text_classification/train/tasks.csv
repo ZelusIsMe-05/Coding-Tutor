@@ -8,3 +8,4 @@ task_id,fold,namespace,kind
 167,1,winnow.models.LabelModel.predict,method
 175,2,gleaner.corpus.encode_examples,function
 189,3,sluice.stream.RollingScorecard.observe,method
+197,4,hopper.online.IncrementalBayes.retract,method

@@ -8,3 +8,4 @@ task_id,fold,namespace,kind
 097,1,kerf.terms.index_terms,function
 118,2,wringer.scrub.Scrubber.mask_urls,method
 152,3,fencepost.tokens.OffsetTokenizer.partition,method
+186,4,rejoinder.glue.Detokenizer.detokenize,method

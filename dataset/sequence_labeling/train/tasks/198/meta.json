@@ -1,0 +1,39 @@
+{
+  "task_id": "198",
+  "namespace": "spoor.hmm.HmmTagger.sentence_logprob",
+  "type": "method",
+  "class_name": "HmmTagger",
+  "function_name": "sentence_logprob",
+  "completion_path": "spoor/hmm.py",
+  "dependencies": {
+    "intra_class": [
+      "spoor.hmm.HmmTagger.BOUNDARY",
+      "spoor.hmm.HmmTagger._log_transition",
+      "spoor.hmm.HmmTagger._emission_logps"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `sentence_logprob` on `HmmTagger` that takes a sequence of `words` and returns the log probability of the sentence summed over all taggings, as a float.",
+    "2. Raise a plain `ValueError` if `words` is empty.",
+    "3. Call `self._emission_logps(words[0])`, which returns a dict mapping every learned tag to the smoothed log P(word | tag) (lower-casing the word itself) and raises `UntrainedTaggerError` when nothing has been learned; let that error propagate.",
+    "4. Initialize the forward scores with a dict comprehension: for each `(tag, logp)` of the first word, `self._log_transition(self.BOUNDARY, tag) + logp`, where the class constant `self.BOUNDARY` is the single symbol the tagger uses for both the opening and the closing sentence boundary.",
+    "5. Loop over the remaining words and get each word's emission dict from `self._emission_logps(word)`.",
+    "6. For every tag in that dict, collect `forward[prev] + self._log_transition(prev, tag)` for every previous tag `prev` in the current forward scores.",
+    "7. Combine those values with log-sum-exp (take the maximum `top`, then `top + math.log(sum(math.exp(x - top) for x in values))`) and add the tag's emission log probability.",
+    "8. Replace the forward scores with the new dict after each word.",
+    "9. After the last word, build the closing terms `forward[tag] + self._log_transition(tag, self.BOUNDARY)` for every tag.",
+    "10. Return the log-sum-exp of those closing terms."
+  ],
+  "tests": [
+    "tests/test_sentence_logprob.py::test_two_words_sum_over_every_tagging",
+    "tests/test_sentence_logprob.py::test_single_word_includes_the_closing_boundary",
+    "tests/test_sentence_logprob.py::test_unseen_words_use_the_smoothed_estimates",
+    "tests/test_sentence_logprob.py::test_matches_the_sum_of_joint_probabilities_over_all_taggings",
+    "tests/test_sentence_logprob.py::test_untrained_tagger_raises_the_tagger_error",
+    "tests/test_sentence_logprob.py::test_empty_sentence_is_a_value_error"
+  ],
+  "naive_solution": "def sentence_logprob(self, words):\n    if not words:\n        raise ValueError(\"cannot score an empty sentence\")\n    tags = self.tags\n    if not tags:\n        raise RuntimeError(\"the tagger has not been trained\")\n\n    def logsumexp(values):\n        top = max(values)\n        return top + math.log(sum(math.exp(v - top) for v in values))\n\n    def emission(tag, word):\n        counts = self.emission_counts[tag]\n        return math.log((counts[word.lower()] + self.k) / (sum(counts.values()) + self.k * len(self.vocab)))\n\n    forward = {t: math.log(self.transition_prob(\"<s>\", t)) + emission(t, words[0]) for t in tags}\n    for word in words[1:]:\n        forward = {\n            t: logsumexp([forward[p] + math.log(self.transition_prob(p, t)) for p in tags]) + emission(t, word)\n            for t in tags\n        }\n    return logsumexp([forward[t] + math.log(self.transition_prob(t, \"</s>\")) for t in tags])\n",
+  "knowledge_notes": "The forward recursion itself is textbook, but the repository fixes three things a student cannot guess. The sentence boundary is one class constant, `HmmTagger.BOUNDARY` (the value '#'), used for both the opening and the closing move; the common guesses '<s>' and '</s>' (or None) make `_log_transition` raise `UnknownTagError`, so the naive solution fails every probability test. The smoothed estimates come from private helpers: `_log_transition(prev, tag)` (add-k over all tags plus the boundary) and `_emission_logps(word)` (add-k with one spare vocabulary slot for unseen words, lower-casing the word); re-deriving them with guessed attribute names or a different vocabulary size gives wrong numbers in test_two_words_sum_over_every_tagging and test_unseen_words_use_the_smoothed_estimates. Forgetting the closing boundary move is caught by test_single_word_includes_the_closing_boundary (1/80 + 4/81 instead of 1/16 + 2/27). The untrained case must surface the project's `UntrainedTaggerError` (a `TaggerError`, not a ValueError), which is what `_emission_logps` raises; a built-in RuntimeError or ValueError fails test_untrained_tagger_raises_the_tagger_error."
+}

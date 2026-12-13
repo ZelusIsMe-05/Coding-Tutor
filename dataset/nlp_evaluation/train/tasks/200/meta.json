@@ -1,0 +1,37 @@
+{
+  "task_id": "200",
+  "namespace": "jurybox.board.Leaderboard.metric_agreement",
+  "type": "method",
+  "class_name": "Leaderboard",
+  "function_name": "metric_agreement",
+  "completion_path": "jurybox/board.py",
+  "dependencies": {
+    "intra_class": [
+      "jurybox.board.Leaderboard._lookup",
+      "jurybox.board.Leaderboard._outputs",
+      "jurybox.board.Leaderboard._references"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `metric_agreement` on `Leaderboard` that takes a sequence of metric names `metrics` and returns a dict mapping pairs of canonical metric names to the share of system pairs on which both metrics agree.",
+    "2. Resolve every requested name with `self._lookup(name)`, which normalizes case and separators, follows aliases, returns `(canonical_name, scorer, higher_is_better)` and raises `UnknownMetricError` for unknown names; store each result in a dict keyed by the canonical name together with a sign of 1.0 when higher is better and -1.0 otherwise, so repeated names of one metric collapse into one entry.",
+    "3. Sort the system names (the keys of `self._outputs`, which maps each system to its list of hypotheses) and raise a `ValueError` if fewer than two distinct metrics or fewer than two systems are available.",
+    "4. For every metric, compute each system's oriented corpus score as `sign * scorer(self._outputs[system], self._references)`, where `self._references` is the list of reference segments, using a nested dict comprehension.",
+    "5. Build the list of system pairs with `itertools.combinations(systems, 2)`.",
+    "6. Loop over `itertools.combinations(sorted(canonical_names), 2)` so that each metric pair key is in alphabetical order.",
+    "7. For each metric pair, count the system pairs `(x, y)` where `(a[x] - a[y]) * (b[x] - b[y]) > 0`, so a tie under either metric counts as a disagreement, and divide by the number of system pairs.",
+    "8. Store that share under the `(first, second)` tuple and return the dict."
+  ],
+  "tests": [
+    "tests/test_metric_agreement.py::test_aliases_resolve_and_error_rates_count_lower_as_better",
+    "tests/test_metric_agreement.py::test_every_pair_of_distinct_metrics_is_reported",
+    "tests/test_metric_agreement.py::test_registered_metrics_keep_their_direction_and_canonical_name",
+    "tests/test_metric_agreement.py::test_names_of_one_metric_count_once",
+    "tests/test_metric_agreement.py::test_unknown_metric_raises_the_registry_error",
+    "tests/test_metric_agreement.py::test_a_single_system_cannot_be_compared"
+  ],
+  "naive_solution": "def metric_agreement(self, metrics):\n    import itertools\n\n    names = []\n    for name in metrics:\n        key = name.lower()\n        if key not in self.metrics:\n            raise KeyError(f\"unknown metric: {name}\")\n        if key not in names:\n            names.append(key)\n    systems = sorted(self.outputs)\n    if len(names) < 2 or len(systems) < 2:\n        raise ValueError(\"need at least two metrics and two systems\")\n    lower_is_better = {\"wer\", \"cer\", \"ter\"}\n    oriented = {}\n    for name in names:\n        sign = -1.0 if name in lower_is_better else 1.0\n        metric = self.metrics[name]\n        oriented[name] = {s: sign * metric(self.outputs[s], self.references) for s in systems}\n    pairs = list(itertools.combinations(systems, 2))\n    result = {}\n    for m1, m2 in itertools.combinations(sorted(names), 2):\n        a, b = oriented[m1], oriented[m2]\n        same = sum(1 for x, y in pairs if (a[x] - a[y]) * (b[x] - b[y]) > 0)\n        result[(m1, m2)] = same / len(pairs)\n    return result\n",
+  "knowledge_notes": "The comparison logic follows from the docstring, but everything about metric names lives in the repository's registry helper `_lookup`: it normalizes case and runs of spaces, dashes and underscores, follows per-leaderboard aliases ('em' -> 'exact', 'word_error_rate' -> 'wer', user aliases such as 'len' -> 'verbosity'), returns the canonical name used for the result keys, the corpus-level scorer, and whether higher is better, and raises the project's `UnknownMetricError`. A student who guesses a `self.metrics` dict, lower-cases names, or hard-codes which metrics are error rates fails test_aliases_resolve_and_error_rates_count_lower_as_better (wrong keys, WER not flipped: 0.0 instead of 2/3), test_names_of_one_metric_count_once ('word error rate' must collapse into 'wer'), test_registered_metrics_keep_their_direction_and_canonical_name (a user metric where fewer words is better: 0.0, not 1/3) and test_unknown_metric_raises_the_registry_error (KeyError is not UnknownMetricError). The system outputs and references are stored in `self._outputs` (name -> hypotheses) and `self._references`; there is no public per-system scoring method above the target to fall back on."
+}

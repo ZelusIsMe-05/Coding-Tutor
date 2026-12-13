@@ -1,0 +1,38 @@
+{
+  "task_id": "188",
+  "namespace": "dragnet.store.ingest",
+  "type": "function",
+  "class_name": null,
+  "function_name": "ingest",
+  "completion_path": "dragnet/store.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "dragnet.store.PositionalIndex.postings",
+      "dragnet.store.PositionalIndex.lengths"
+    ],
+    "cross_file": [
+      "dragnet.analysis.term_positions",
+      "dragnet.errors.DuplicateDocument"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `ingest` that takes a `PositionalIndex`, a `doc_id` and the raw `text`, updates the index in place and returns the number of indexed terms as an int.",
+    "2. Before touching anything, raise `DuplicateDocument(doc_id)` from `dragnet.errors` if `doc_id` is already a key of `index.lengths`, the dict doc_id -> number of indexed terms that also serves as the registry of known documents.",
+    "3. Analyze the text with `term_positions(text)` from `dragnet.analysis`, which lower-cases, splits into runs of letters and digits and returns `(term, position)` pairs in that order; stopwords such as 'the' or 'in' are dropped but still use up a position.",
+    "4. Loop over the pairs and get the term's `{doc_id: [positions]}` dict with `index.postings.setdefault(term, {})`, since `index.postings` maps term -> doc_id -> list of positions.",
+    "5. Append the position to that dict's list for this document with `.setdefault(doc_id, []).append(position)`, which keeps the positions in increasing order.",
+    "6. Set `index.lengths[doc_id] = len(pairs)`, even when it is 0: this registers the document for `len(index)` and duplicate checks, and because the index version used to key the `lru_cache`d phrase lookups is `len(index.lengths)`, it also makes earlier cached phrase results stale so new searches see the document.",
+    "7. Return `len(pairs)`, the number of indexed terms counting repeats."
+  ],
+  "tests": [
+    "tests/test_ingest.py::test_ingest_records_positions_and_counts_indexed_terms",
+    "tests/test_ingest.py::test_skipped_words_keep_their_positions_for_phrases",
+    "tests/test_ingest.py::test_document_frequency_counts_documents_not_occurrences",
+    "tests/test_ingest.py::test_new_documents_appear_in_phrase_results_answered_before",
+    "tests/test_ingest.py::test_duplicate_id_is_rejected_and_index_left_unchanged",
+    "tests/test_ingest.py::test_document_without_indexable_words_is_still_registered"
+  ],
+  "naive_solution": "def ingest(index, doc_id, text):\n    import re\n\n    if doc_id in index.documents:\n        raise ValueError(f\"document {doc_id!r} is already indexed\")\n    tokens = re.findall(r\"\\w+\", text.lower())\n    for position, token in enumerate(tokens):\n        index.postings.setdefault(token, {}).setdefault(doc_id, []).append(position)\n    index.documents.add(doc_id)\n    return len(tokens)\n",
+  "knowledge_notes": "The docstring promises that the document is registered, that earlier phrase answers are refreshed and that skipped words still take positions, but not how. Without the repository a student does not know that the analyzer is `term_positions` with its (term, position) layout and stopword gaps (test_ingest_records_positions_and_counts_indexed_terms expects 6 terms and positions [1, 6] for 'red'; test_skipped_words_keep_their_positions_for_phrases), that `index.postings` is term -> doc_id -> positions (test_document_frequency_counts_documents_not_occurrences), that `index.lengths` is both the document registry and the source of the version that keys the lru_cache of phrase results, so forgetting to write it serves stale cached answers (test_new_documents_appear_in_phrase_results_answered_before, test_document_without_indexable_words_is_still_registered), or that duplicates raise `DuplicateDocument` rather than ValueError or KeyError (test_duplicate_id_is_rejected_and_index_left_unchanged)."
+}

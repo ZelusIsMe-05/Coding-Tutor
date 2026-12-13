@@ -59,14 +59,10 @@ Chạy `build` lại mỗi khi có task mới, hoặc khi có hội thoại mớ
 
 | | Task đã có / mục tiêu | Theo domain | Hội thoại vanilla Qwen | Student pass (low / med / high) |
 |---|---|---|---|---|
-| train | 92 / 100 | morphology, ngram_models: 10; 8 domain còn lại: 9 mỗi domain | 120 (chỉ task 061–100) | 5 / 5 / 7 |
+| train | 100 / 100 | 10 mỗi domain | 120 (chỉ task 061–100) | 5 / 5 / 7 |
 | test | 100 / 100 | 10 mỗi domain | 180 (chỉ task 001–060) | 5 / 7 / 16 |
 
 - 4 domain mới: text_classification, sequence_labeling, vector_semantics, nlp_evaluation.
 - Seed của task 101–200 tạo bằng `datagen/add_seeds.py`.
-- 92 task từ 101 trở lên đã sinh xong, đều pass, nhưng chưa có hội thoại vanilla.
-- Test đã đủ. Còn 8 task train chưa sinh, làm trong một cửa sổ quota (mỗi phiên 4 task tốn khoảng $3–4, tức khoảng 15–25% quota 5 giờ):
-  - đợt cuối: 185–188, 197–200
-
-  Mỗi phiên chạy `python datagen/run_gen.py --task-ids <4 id> --max-batches 1 --max-consecutive-errors 1`.
-- Hiện cv5 chưa đều (các fold có 40/40/40/40/32 task). Khi đủ 200 task, mỗi fold có 40.
+- Task 101–200 đã sinh xong, đều pass, nhưng chưa có hội thoại vanilla.
+- Đủ 200 task (`validate.py check-all`: 200 PASS). Mỗi fold cv5 có 40 task (20 train + 20 test).

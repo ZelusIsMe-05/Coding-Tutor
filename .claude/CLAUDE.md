@@ -39,7 +39,7 @@ Details are in `datagen/README.md`, `dataset/README.md` and `freerun/README.md`.
   - whether cv5 runs only for Qwen;
   - which other tutor families to use.
 
-## Generating tasks (left, all train: 185–188, 197–200)
+## Generating tasks (done: all 200 pass)
 - `run_gen.py` starts `claude -p --model claude-opus-5-5 --effort xhigh` sessions, 4 tasks each, about 15 min per session. It needs a logged-in Claude Code.
 - Each member generates their **own** ids, so two machines never take the same seed: `python datagen/run_gen.py --task-ids 145 146 147 148`.
   - `--dry-run` shows the plan.

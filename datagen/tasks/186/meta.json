@@ -1,0 +1,35 @@
+{
+  "task_id": "186",
+  "namespace": "rejoinder.glue.Detokenizer.detokenize",
+  "type": "method",
+  "class_name": "Detokenizer",
+  "function_name": "detokenize",
+  "completion_path": "rejoinder/glue.py",
+  "dependencies": {
+    "intra_class": [
+      "rejoinder.glue.Detokenizer._table",
+      "rejoinder.glue.Detokenizer._key"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `detokenize` on `Detokenizer` that takes a sequence of `tokens` and returns the joined text as a string.",
+    "2. Create an empty list `pieces` for the output and a flag `glue_next = True` that remembers whether the previous token sticks to what follows it; starting with True means the first token never gets a leading space.",
+    "3. For each token, compute its lookup key with the staticmethod `self._key(token)`, which case-folds the token and turns curly and modifier apostrophes into a straight `'`, exactly as the keys of the table were built.",
+    "4. Look the key up in `self._table`, the dict that maps each key to a pair of flags in the order `(glue_left, glue_right)` (for example '(' and '$' are `(False, True)`, ',' and \"n't\" are `(True, False)`, '-' and '/' are `(True, True)`), use `(False, False)` for a missing key, and unpack the pair.",
+    "5. If `pieces` is not empty and neither the current token's `glue_left` nor `glue_next` is true, append a single space to `pieces`.",
+    "6. Append the token itself, unchanged, and set `glue_next = glue_right` for the next iteration.",
+    "7. Return `\"\".join(pieces)`, which is the empty string for an empty sequence."
+  ],
+  "tests": [
+    "tests/test_detokenize.py::test_brackets_currency_and_closing_punctuation_attach",
+    "tests/test_detokenize.py::test_clitics_attach_regardless_of_case_and_curly_apostrophes",
+    "tests/test_detokenize.py::test_hyphens_and_slashes_stick_to_both_neighbours",
+    "tests/test_detokenize.py::test_handles_and_hashtags_stick_to_the_following_token",
+    "tests/test_detokenize.py::test_rules_come_from_the_instance_table",
+    "tests/test_detokenize.py::test_empty_sequence_and_leading_tokens"
+  ],
+  "naive_solution": "def detokenize(self, tokens):\n    no_space_before = {\".\", \",\", \";\", \":\", \"!\", \"?\", \"...\", \"%\", \")\", \"]\", \"}\",\n                       \"'s\", \"n't\", \"'re\", \"'ve\", \"'ll\", \"'d\", \"'m\"}\n    no_space_after = {\"(\", \"[\", \"{\", \"$\"}\n    text = \"\"\n    previous = None\n    for token in tokens:\n        if previous is not None and token.lower() not in no_space_before \\\n                and previous not in no_space_after:\n            text += \" \"\n        text += token\n        previous = token\n    return text\n",
+  "knowledge_notes": "Without the repository a student does not know that the attachment rules live in the instance dict `self._table`, that its values are `(glue_left, glue_right)` pairs in that order, or that keys are built with the staticmethod `_key`, which case-folds and straightens curly apostrophes. A hard-coded punctuation list fails test_rules_come_from_the_instance_table (a spec that only knows guillemets), misses the project's both-sided '-' and '/' (test_hyphens_and_slashes_stick_to_both_neighbours) and right-sticking '@' and '#' (test_handles_and_hashtags_stick_to_the_following_token), and `.lower()` alone fails on 'N’T' and '’s' (test_clitics_attach_regardless_of_case_and_curly_apostrophes). Swapping the tuple order makes '«' stick to the left instead of the right and fails the instance-table test."
+}

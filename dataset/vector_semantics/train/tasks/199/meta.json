@@ -1,0 +1,37 @@
+{
+  "task_id": "199",
+  "namespace": "orrery.clusters.bisect_words",
+  "type": "function",
+  "class_name": null,
+  "function_name": "bisect_words",
+  "completion_path": "orrery/clusters.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "orrery.clusters._pick_poles"
+    ],
+    "cross_file": [
+      "orrery.measures.lin_similarity"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `bisect_words` that takes the word vectors `vectors` and an optional `max_leaf` (default 3) and returns the cluster tree as nested tuples.",
+    "2. Raise a `ValueError` if `max_leaf` is smaller than 1.",
+    "3. Define an inner recursive function `split(pool)` that receives an alphabetically sorted list of words and returns the subtree for them.",
+    "4. In `split`, if the pool has at most `max_leaf` words, return `tuple(pool)` as a leaf (an empty pool gives `()`).",
+    "5. Otherwise get the two seed words with `first, second = _pick_poles(pool, vectors)`; this module helper returns the word with the largest total positive weight (ties alphabetical) and then the word least similar to it under Lin similarity (ties alphabetical).",
+    "6. Start the two halves as `[first]` and `[second]`; for every other word of the pool compare `lin_similarity(vectors[word], vectors[first])` with `lin_similarity(vectors[word], vectors[second])` (from `orrery.measures`: shared positive weight over total positive weight of both vectors) and append the word to the first half when its similarity to `first` is greater or equal, else to the second half.",
+    "7. Return the pair `(split(sorted(first_half)), split(sorted(second_half)))`, so leaves stay alphabetical and the first pole's half comes first.",
+    "8. Call `split(sorted(vectors))` on the whole vocabulary and return its result."
+  ],
+  "tests": [
+    "tests/test_bisect_words.py::test_words_join_the_pole_sharing_more_context_weight",
+    "tests/test_bisect_words.py::test_groups_are_split_around_their_heaviest_word",
+    "tests/test_bisect_words.py::test_splitting_continues_down_to_max_leaf",
+    "tests/test_bisect_words.py::test_small_vocabulary_is_one_sorted_leaf",
+    "tests/test_bisect_words.py::test_empty_vocabulary_gives_an_empty_tuple",
+    "tests/test_bisect_words.py::test_max_leaf_below_one_is_rejected"
+  ],
+  "naive_solution": "def bisect_words(vectors, max_leaf=3):\n    import itertools\n    import math\n\n    if max_leaf < 1:\n        raise ValueError(\"max_leaf must be at least 1\")\n\n    def cosine(u, v):\n        dot = sum(w * v.get(f, 0.0) for f, w in u.items())\n        nu = math.sqrt(sum(w * w for w in u.values()))\n        nv = math.sqrt(sum(w * w for w in v.values()))\n        return dot / (nu * nv) if nu and nv else 0.0\n\n    def split(words):\n        if len(words) <= max_leaf:\n            return tuple(sorted(words))\n        a, b = min(\n            itertools.combinations(sorted(words), 2),\n            key=lambda pair: cosine(vectors[pair[0]], vectors[pair[1]]),\n        )\n        left, right = [a], [b]\n        for w in words:\n            if w in (a, b):\n                continue\n            if cosine(vectors[w], vectors[a]) >= cosine(vectors[w], vectors[b]):\n                left.append(w)\n            else:\n                right.append(w)\n        return (split(left), split(right))\n\n    return split(sorted(vectors))\n",
+  "knowledge_notes": "The recursion is easy to guess; what the tree looks like depends on two repository rules that the docstring only names. The similarity is not cosine but Lin's measure (`orrery.measures.lin_similarity`), which only looks at how much positive weight sits on shared features: pond is identical to lake under Lin (1.0) but much closer to ferry under cosine (0.70 vs 0.20), so a cosine-based student gets (('ferry', 'pond'), ('lake',)) in test_words_join_the_pole_sharing_more_context_weight and test_splitting_continues_down_to_max_leaf. The poles are not the least similar pair of the group but come from `_pick_poles`: the heaviest word (largest total positive weight, here mild) and the word least similar to it. Picking the least similar pair instead (cool/hot by Lin, or any other zero pair) yields a different partition in test_groups_are_split_around_their_heaviest_word, and it also flips the half order in the water example. The leaf, empty and max_leaf tests check the documented edge cases."
+}

@@ -8,3 +8,4 @@ task_id,fold,namespace,kind
 168,1,tracery.decode.best_tag_sequence,function
 176,2,almanac.normalize.resolve_dates,function
 190,3,nametag.hmm.history_counts,function
+198,4,spoor.hmm.HmmTagger.sentence_logprob,method
