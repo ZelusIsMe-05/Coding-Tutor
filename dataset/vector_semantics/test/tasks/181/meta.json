@@ -1,0 +1,35 @@
+{
+  "task_id": "181",
+  "namespace": "windrow.cooc.CooccurrenceTable.scan",
+  "type": "method",
+  "class_name": "CooccurrenceTable",
+  "function_name": "scan",
+  "completion_path": "windrow/cooc.py",
+  "dependencies": {
+    "intra_class": [
+      "windrow.cooc.CooccurrenceTable.WindowError",
+      "windrow.cooc.CooccurrenceTable._bump"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `scan` on `CooccurrenceTable` that takes a token iterable and an optional `window` (default 2) and returns the number of pairs it recorded.",
+    "2. If `window` is smaller than 1, raise `self.WindowError`, the exception class nested in `CooccurrenceTable` (a `ValueError` subclass), before reading any token.",
+    "3. Create a `collections.deque` with `maxlen=window` to hold the most recent tokens, and a counter of recorded pairs set to 0.",
+    "4. For each token of the stream, walk the deque from the newest to the oldest entry with `enumerate(reversed(recent), start=1)`, so the index is the distance to the current token.",
+    "5. For each previous token that differs from the current one, call `self._bump(previous, token, 1.0 / distance)`, which adds the weight to the unordered pair under its alphabetical key, and increase the counter.",
+    "6. Append the current token to the deque, even when it repeated a previous word; the oldest token drops out automatically once the deque is full.",
+    "7. After the stream is exhausted, return the counter."
+  ],
+  "tests": [
+    "tests/test_scan.py::test_pairs_are_weighted_by_inverse_distance",
+    "tests/test_scan.py::test_window_limits_how_far_back_pairs_reach",
+    "tests/test_scan.py::test_repeated_scans_accumulate_symmetric_weights",
+    "tests/test_scan.py::test_identical_words_are_not_paired_but_keep_their_slot",
+    "tests/test_scan.py::test_generator_stream_is_read_once",
+    "tests/test_scan.py::test_window_below_one_raises_the_table_window_error"
+  ],
+  "naive_solution": "def scan(self, tokens, window=2):\n    if window < 1:\n        raise ValueError(f\"window must be at least 1, got {window}\")\n    recent = deque(maxlen=window)\n    recorded = 0\n    for token in tokens:\n        for distance, previous in enumerate(reversed(recent), start=1):\n            if previous == token:\n                continue\n            key = tuple(sorted((previous, token)))\n            self.weights[key] = self.weights.get(key, 0.0) + 1.0 / distance\n            recorded += 1\n        recent.append(token)\n    return recorded\n",
+  "knowledge_notes": "The docstring only says the window is rejected with 'the table's own window error'; a student without the repository raises ValueError, while the tests expect the nested exception class `CooccurrenceTable.WindowError` (test_window_below_one_raises_the_table_window_error). The weights live in the private dict `self._weights`, keyed by the alphabetically ordered pair, and the class already offers `_bump` to add to an unordered pair; guessing a public `weights`/`counts` attribute or storing the ordered (previous, token) key breaks every weight test, and test_repeated_scans_accumulate_symmetric_weights catches keys stored in reading order."
+}

@@ -1,0 +1,39 @@
+{
+  "task_id": "145",
+  "namespace": "mailsort.bayes.NaiveBayesClassifier.export_label_table",
+  "type": "method",
+  "class_name": "NaiveBayesClassifier",
+  "function_name": "export_label_table",
+  "completion_path": "mailsort/bayes.py",
+  "dependencies": {
+    "intra_class": [
+      "mailsort.bayes.NaiveBayesClassifier._doc_counts",
+      "mailsort.bayes.NaiveBayesClassifier._RECORD"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "mailsort.labels.label_order_key"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `export_label_table` on `NaiveBayesClassifier` that takes an optional `min_docs` (default 1) and returns `bytes`.",
+    "2. Raise a `ValueError` if `min_docs` is smaller than 1.",
+    "3. Raise a `ValueError` if the Counter `self._doc_counts` (label -> number of training documents) is empty, because the classifier has not been fitted.",
+    "4. Collect the `(label, count)` pairs of `self._doc_counts` whose count is at least `min_docs`.",
+    "5. Sort these pairs with `label_order_key` from `mailsort.labels`, which puts higher counts first, breaks ties by the case-folded name and finally by the exact name.",
+    "6. For each pair, encode the label name as UTF-8 bytes.",
+    "7. Pack the record header with the class-level `struct.Struct` `self._RECORD` (big-endian `>BH`: one byte for the encoded name length, two bytes for the count) and append it, followed by the encoded name bytes.",
+    "8. Join all pieces with `b\"\".join(...)` and return the result, which is `b\"\"` when no label was kept."
+  ],
+  "tests": [
+    "tests/test_label_table.py::test_labels_are_written_most_frequent_first",
+    "tests/test_label_table.py::test_count_ties_are_ordered_ignoring_case",
+    "tests/test_label_table.py::test_labels_differing_only_in_case_fall_back_to_exact_name",
+    "tests/test_label_table.py::test_records_use_the_wire_format",
+    "tests/test_label_table.py::test_min_docs_drops_rare_labels",
+    "tests/test_label_table.py::test_name_length_is_counted_in_utf8_bytes",
+    "tests/test_label_table.py::test_invalid_min_docs_and_unfitted_model_are_rejected"
+  ],
+  "naive_solution": "def export_label_table(self, min_docs=1):\n    if min_docs < 1:\n        raise ValueError(\"min_docs must be at least 1\")\n    counts = self.label_counts\n    if not counts:\n        raise ValueError(\"the classifier has not been fitted\")\n    kept = [(label, n) for label, n in counts.items() if n >= min_docs]\n    kept.sort(key=lambda item: (-item[1], item[0]))\n    out = bytearray()\n    for label, n in kept:\n        raw = label.encode(\"utf-8\")\n        out += struct.pack(\"<HI\", len(raw), n)\n        out += raw\n    return bytes(out)\n",
+  "knowledge_notes": "Without the repository a student cannot know that the per-label document counts live in the Counter `self._doc_counts`, that the record header is the class-level `struct.Struct` `self._RECORD` with the big-endian `>BH` layout (1-byte name length, 2-byte count), or that the canonical order from `label_order_key` breaks count ties by the case-folded name and then by the exact name. The plain guess `(-count, name)` puts 'Spam' before 'ham' (test_count_ties_are_ordered_ignoring_case), and a `(-count, name.lower())` guess with a stable sort keeps 'spam' before 'Spam' (test_labels_differing_only_in_case_fall_back_to_exact_name). Any other header layout breaks test_records_use_the_wire_format, test_name_length_is_counted_in_utf8_bytes and the round trips through `read_label_table`."
+}

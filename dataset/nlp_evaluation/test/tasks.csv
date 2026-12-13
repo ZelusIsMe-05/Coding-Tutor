@@ -4,3 +4,8 @@ task_id,fold,namespace,kind
 126,2,tallyho.tally.SpanTally.from_sentence,method
 134,3,rubricate.scores.standings,function
 144,4,brevity.segments.Segment.ngram_stats,method
+156,0,adjudge.review.ReviewQueue.add,method
+166,1,assayer.timeline.wer_by_window,function
+174,2,bleuprint.corpus.CorpusBleu.record_segment,method
+182,3,plumbline.report.corpus_report,function
+196,4,enfold.nested.nested_span_f1,function

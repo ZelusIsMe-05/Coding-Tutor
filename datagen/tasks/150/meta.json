@@ -1,0 +1,36 @@
+{
+  "task_id": "150",
+  "namespace": "mixgram.model.TrigramModel.mixed_prob",
+  "type": "method",
+  "class_name": "TrigramModel",
+  "function_name": "mixed_prob",
+  "completion_path": "mixgram/model.py",
+  "dependencies": {
+    "intra_class": [
+      "mixgram.model.TrigramModel.LAMBDAS",
+      "mixgram.model.TrigramModel._estimate"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `mixed_prob` on `TrigramModel` that takes a `history` sequence of words (oldest first) and a `word`, and returns a float probability.",
+    "2. Convert the history to a tuple and start a running weighted total and a running sum of used weights, both at 0.0.",
+    "3. Loop over `enumerate(self.LAMBDAS)`; the class constant holds the weights (0.5, 0.35, 0.15) from the highest order down, so the weight at position p belongs to a context of `len(self.LAMBDAS) - 1 - p` words (2 for the trigram, 1 for the bigram, 0 for the unigram).",
+    "4. Skip a weight when the history has fewer words than its context size.",
+    "5. Take the last `size` words of the history as the context and call `self._estimate(context, word)`, which maps rare words to `<unk>`, returns the maximum-likelihood probability, returns None for a context never seen in training, and raises RuntimeError on an unfitted model; skip the weight when it returns None.",
+    "6. Otherwise add `weight * estimate` to the total and `weight` to the used-weight sum, even when the estimate is 0.0.",
+    "7. Return the total divided by the used-weight sum so the remaining weights are renormalized, or 0.0 if no weight was used."
+  ],
+  "tests": [
+    "tests/test_mixed_prob.py::test_full_history_mixes_all_three_orders",
+    "tests/test_mixed_prob.py::test_short_history_rescales_remaining_weights",
+    "tests/test_mixed_prob.py::test_unseen_context_is_left_out",
+    "tests/test_mixed_prob.py::test_seen_context_without_the_word_keeps_its_weight",
+    "tests/test_mixed_prob.py::test_rare_and_unknown_words_use_the_unknown_statistics",
+    "tests/test_mixed_prob.py::test_empty_history_falls_back_to_unigrams",
+    "tests/test_mixed_prob.py::test_unfitted_model_raises_runtime_error"
+  ],
+  "naive_solution": "def mixed_prob(self, history, word):\n    weights = (0.6, 0.3, 0.1)\n    recent = tuple(history)[-2:]\n    total = 0.0\n    used = 0.0\n    for position, weight in enumerate(weights):\n        size = 2 - position\n        if len(recent) < size:\n            continue\n        context = recent[len(recent) - size:]\n        context_count = self.context_counts.get(context, 0)\n        if context_count == 0:\n            continue\n        total += weight * self.ngram_counts.get(context + (word,), 0) / context_count\n        used += weight\n    return total / used if used else 0.0\n",
+  "knowledge_notes": "The interpolation weights are the class constant `LAMBDAS = (0.5, 0.35, 0.15)`, listed from the trigram down; they cannot be guessed (common guesses such as equal thirds or 0.6/0.3/0.1 give 0.375 or 0.4625 instead of 0.44375 in test_full_history_mixes_all_three_orders, and every exact value in the other tests depends on them too). The counts are private and must be read through `_estimate`, which maps rare words (seen fewer than MIN_COUNT times) to `<unk>`, returns None for an unseen context, and is decorated so that an unfitted model raises RuntimeError: test_rare_and_unknown_words_use_the_unknown_statistics and test_unfitted_model_raises_runtime_error catch a student who counts raw words or guesses attribute names such as `self.ngram_counts`."
+}

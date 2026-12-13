@@ -1,0 +1,40 @@
+{
+  "task_id": "189",
+  "namespace": "sluice.stream.RollingScorecard.observe",
+  "type": "method",
+  "class_name": "RollingScorecard",
+  "function_name": "observe",
+  "completion_path": "sluice/stream.py",
+  "dependencies": {
+    "intra_class": [
+      "sluice.stream.RollingScorecard._index",
+      "sluice.stream.RollingScorecard._labels",
+      "sluice.stream.RollingScorecard._grid",
+      "sluice.stream.RollingScorecard._recent"
+    ],
+    "intra_file": [
+      "sluice.stream.StaleLabelError"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `observe` on `RollingScorecard` that takes a `gold` label and a `predicted` label and returns the evicted `(gold, predicted)` pair of label names, or None.",
+    "2. If `gold` is not a key of `self._index` (which maps only the real labels to their row numbers, so the out-of-space name is not in it), raise `StaleLabelError(gold)` before touching any state; never raise for an unknown `predicted` label.",
+    "3. Look up the row with `self._index[gold]` and the column with `self._index.get(predicted, len(self._index))`, because the out-of-space column sits right after the real labels in `self._grid`.",
+    "4. Start with `evicted = None`; if the deque `self._recent` is full (`len(self._recent) == self._recent.maxlen`), pop its oldest `(row, col)` pair with `popleft()`.",
+    "5. Decrement `self._grid[old_row][old_col]` for that evicted pair so the confusion counts only cover the window.",
+    "6. Turn the evicted pair into label names with `self._labels`, whose last entry is the out-of-space name, and store it in `evicted`.",
+    "7. Append the new `(row, col)` pair to `self._recent` and increment `self._grid[row][col]`.",
+    "8. Return `evicted`."
+  ],
+  "tests": [
+    "tests/test_observe.py::test_nothing_is_evicted_until_the_window_is_full",
+    "tests/test_observe.py::test_full_window_evicts_the_oldest_observation",
+    "tests/test_observe.py::test_scores_describe_only_the_recent_window",
+    "tests/test_observe.py::test_prediction_outside_label_space_goes_to_the_out_of_space_column",
+    "tests/test_observe.py::test_evicted_out_of_space_prediction_is_reported_under_the_reserved_name",
+    "tests/test_observe.py::test_unknown_gold_label_raises_and_records_nothing"
+  ],
+  "naive_solution": "def observe(self, gold, predicted):\n    if gold not in self.labels:\n        raise KeyError(f\"unknown gold label: {gold!r}\")\n    if predicted not in self.labels:\n        predicted = \"__other__\"\n    evicted = None\n    if len(self._window) == self._window.maxlen:\n        evicted = self._window.popleft()\n        self._counts[evicted] -= 1\n    self._window.append((gold, predicted))\n    self._counts[(gold, predicted)] += 1\n    return evicted\n",
+  "knowledge_notes": "Without the repository a student cannot know that observations live as (row, col) integer pairs in the bounded deque `self._recent`, that the counts are the list-of-lists `self._grid` addressed through `self._index`, that predictions outside the label space go to the extra column at position `len(self._index)` whose name is the last entry of `self._labels` ('<oos>'), or that an unknown gold label must raise `StaleLabelError` (a KeyError subclass, so raising KeyError or ValueError does not satisfy the test). The eviction tests need the deque and grid layout, the out-of-space tests need the extra column and its reserved name, and test_unknown_gold_label_raises_and_records_nothing needs the dedicated exception, also for the reserved name used as a gold label."
+}

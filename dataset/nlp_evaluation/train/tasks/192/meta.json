@@ -1,0 +1,42 @@
+{
+  "task_id": "192",
+  "namespace": "scoreline.bleu.BleuLedger.accumulate",
+  "type": "method",
+  "class_name": "BleuLedger",
+  "function_name": "accumulate",
+  "completion_path": "scoreline/bleu.py",
+  "dependencies": {
+    "intra_class": [
+      "scoreline.bleu.BleuLedger._lowercase",
+      "scoreline.bleu.BleuLedger._sums",
+      "scoreline.bleu.BleuLedger._max_order"
+    ],
+    "intra_file": [
+      "scoreline.bleu.split_tokens",
+      "scoreline.bleu.closest_ref_length"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `accumulate` on `BleuLedger` that takes a `system` name, a `hypothesis` string and a sequence of `references`, and returns None.",
+    "2. Raise `ValueError` if `references` is empty, before touching `self._sums`, because reading a missing key of that defaultdict would already create the system.",
+    "3. Tokenize the hypothesis and every reference with `split_tokens(text, self._lowercase)`, which splits punctuation into separate tokens but keeps numbers such as '3.5' whole, and lower-cases only when the ledger is case-insensitive.",
+    "4. Fetch the system's running row with `row = self._sums[system]`; the defaultdict creates a zero row laid out as `[hyp_len, ref_len, match_1, total_1, ..., match_N, total_N]`.",
+    "5. Add the hypothesis token count to `row[0]` and add `closest_ref_length(len(hyp), [len(ref) for ref in refs])` to `row[1]`; that helper returns the reference length closest to the hypothesis length and the shorter one on a tie.",
+    "6. Loop over the orders `n` from 1 to `self._max_order` and count the hypothesis n-grams in a `Counter` of tuples, `Counter(tuple(hyp[i:i + n]) for i in range(len(hyp) - n + 1))`.",
+    "7. Build the clipping ceiling for that order by combining the references' n-gram Counters with the union operator `|=`, which keeps the highest count of each n-gram in any single reference.",
+    "8. Add the clipped match count `sum((hyp_counts & ceiling).values())` to `row[2 * n]`.",
+    "9. Add the number of hypothesis n-grams `max(len(hyp) - n + 1, 0)` to `row[2 * n + 1]`, so short hypotheses never add negative totals."
+  ],
+  "tests": [
+    "tests/test_accumulate.py::test_segment_statistics_follow_the_ledger_layout",
+    "tests/test_accumulate.py::test_punctuation_and_numbers_are_tokenized_like_the_scorer",
+    "tests/test_accumulate.py::test_case_folding_follows_the_ledger_setting",
+    "tests/test_accumulate.py::test_effective_reference_length_is_closest_and_shorter_on_ties",
+    "tests/test_accumulate.py::test_matches_are_clipped_to_the_best_single_reference",
+    "tests/test_accumulate.py::test_statistics_add_up_per_system_and_drive_corpus_bleu",
+    "tests/test_accumulate.py::test_segment_without_references_is_rejected_before_recording"
+  ],
+  "naive_solution": "def accumulate(self, system, hypothesis, references):\n    if not references:\n        raise ValueError(\"a segment needs at least one reference\")\n\n    def tokenize(text):\n        return (text.lower() if self.lowercase else text).split()\n\n    hyp = tokenize(hypothesis)\n    refs = [tokenize(ref) for ref in references]\n    if not hasattr(self, \"_stats\"):\n        self._stats = {}\n    entry = self._stats.setdefault(system, {\n        \"hyp_len\": 0,\n        \"ref_len\": 0,\n        \"matches\": [0] * self.max_order,\n        \"totals\": [0] * self.max_order,\n    })\n    entry[\"hyp_len\"] += len(hyp)\n    entry[\"ref_len\"] += min((len(ref) for ref in refs), key=lambda length: abs(length - len(hyp)))\n    for n in range(1, self.max_order + 1):\n        hyp_counts = Counter(tuple(hyp[i:i + n]) for i in range(len(hyp) - n + 1))\n        best = Counter()\n        for ref in refs:\n            ref_counts = Counter(tuple(ref[i:i + n]) for i in range(len(ref) - n + 1))\n            for gram, count in ref_counts.items():\n                best[gram] = max(best[gram], count)\n        entry[\"matches\"][n - 1] += sum(min(count, best[gram]) for gram, count in hyp_counts.items())\n        entry[\"totals\"][n - 1] += max(len(hyp) - n + 1, 0)\n",
+  "knowledge_notes": "The statistics must go into `self._sums`, a defaultdict of flat integer rows whose layout [hyp_len, ref_len, match_1, total_1, ...] is defined in the module docstring and read by `stats`, `corpus_bleu` and `bleu_from_stats`; a student without the repository invents its own storage (e.g. a dict of named fields) and every test that reads `stats` or `corpus_bleu` fails. The order limit and case option live in `self._max_order` and `self._lowercase` (there are no public `max_order`/`lowercase` attributes). Tokenization must use `split_tokens` (test_punctuation_and_numbers_are_tokenized_like_the_scorer: 'euros.' splits, '3.5' stays whole, so whitespace splitting or a plain \\w+ regex fails), and the effective reference length must use `closest_ref_length`, whose ties go to the shorter reference (test_effective_reference_length_is_closest_and_shorter_on_ties expects 10, while 'first closest' gives 12 and 'shortest' gives 4)."
+}

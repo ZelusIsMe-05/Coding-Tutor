@@ -1,0 +1,39 @@
+{
+  "task_id": "193",
+  "namespace": "shelfmark.service.classify_payload",
+  "type": "function",
+  "class_name": null,
+  "function_name": "classify_payload",
+  "completion_path": "shelfmark/service.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "shelfmark.service.Prediction.from_distribution",
+      "shelfmark.service.PredictionEncoder"
+    ],
+    "cross_file": [
+      "shelfmark.errors.MalformedRequest",
+      "shelfmark.registry.ModelRegistry.resolve",
+      "shelfmark.models.MultinomialNB.posterior",
+      "shelfmark.text.featurize"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `classify_payload` that takes the raw JSON body `payload` and a `ModelRegistry` named `registry`, and returns the JSON reply as a string.",
+    "2. Decode the body with `json.loads`, turning a `json.JSONDecodeError` into a `MalformedRequest` (from `shelfmark.errors`, a `ValueError` subclass); also raise `MalformedRequest` when the decoded value is not a dict, when its \"model\" is not a string, or when its \"texts\" is not a list made only of strings.",
+    "3. Resolve the model with `registry.resolve(request[\"model\"])`, which canonicalizes case, spaces and underscores, follows aliases, honors an optional `@<version>` suffix (latest version otherwise) and raises `UnknownModel` for unknown names or versions; let that error propagate.",
+    "4. For every text, in order, build its features with `featurize` from `shelfmark.text` (bag of words where words after a negator such as \"not\" or \"wasn't\" get a `NOT_` prefix until the next punctuation mark), pass them to `model.posterior`, and wrap the resulting distribution with `Prediction.from_distribution`, which ranks labels by probability with ties broken alphabetically.",
+    "5. Return `json.dumps({\"predictions\": predictions}, cls=PredictionEncoder)`, so each `Prediction` is written as {\"label\", \"p\", \"alternatives\"} with probabilities rounded to `SCORE_DIGITS` places."
+  ],
+  "tests": [
+    "tests/test_classify_payload.py::test_reply_uses_the_prediction_wire_format",
+    "tests/test_classify_payload.py::test_aliases_case_and_separators_resolve_to_the_latest_version",
+    "tests/test_classify_payload.py::test_version_suffix_selects_an_older_model",
+    "tests/test_classify_payload.py::test_texts_are_featurized_with_negation_scope",
+    "tests/test_classify_payload.py::test_tied_probabilities_go_to_the_alphabetically_first_label",
+    "tests/test_classify_payload.py::test_unknown_model_or_version_raises_the_registry_error",
+    "tests/test_classify_payload.py::test_malformed_requests_are_rejected"
+  ],
+  "naive_solution": "def classify_payload(payload, registry):\n    try:\n        request = json.loads(payload)\n    except json.JSONDecodeError as exc:\n        raise ValueError(f\"invalid JSON: {exc}\") from exc\n    if not isinstance(request, dict) or not isinstance(request.get(\"model\"), str):\n        raise ValueError(\"request needs a 'model' string\")\n    texts = request.get(\"texts\")\n    if not isinstance(texts, list) or not all(isinstance(t, str) for t in texts):\n        raise ValueError(\"request needs a 'texts' list of strings\")\n    model = registry.get(request[\"model\"])\n    if model is None:\n        raise KeyError(f\"unknown model {request['model']!r}\")\n    predictions = []\n    for text in texts:\n        features = {}\n        for word in text.lower().split():\n            features[word] = features.get(word, 0) + 1\n        scores = model.predict_proba(features)\n        ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))\n        label, confidence = ranked[0]\n        predictions.append({\"label\": label, \"confidence\": confidence, \"scores\": dict(ranked)})\n    return json.dumps({\"predictions\": predictions})\n",
+  "knowledge_notes": "Without the repository a student cannot know that models are looked up with `ModelRegistry.resolve`, which canonicalizes names, follows aliases and parses '@<version>' suffixes (tests with ' ROUTER ', 'Feedback_Router', 'router@1' and the UnknownModel test); that malformed bodies must raise the project's `MalformedRequest` rather than a bare ValueError (malformed-request test); that texts must go through `featurize`, whose negation scope adds NOT_ prefixes until punctuation and treats n't contractions as negators ('Wasn't good' and 'not slow, good and fast'); that scoring is `MultinomialNB.posterior`; or that replies use the `Prediction`/`PredictionEncoder` wire format with 'p', 'alternatives' and rounding to 4 places (wire-format and tie tests)."
+}

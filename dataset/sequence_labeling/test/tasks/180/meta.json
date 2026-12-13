@@ -1,0 +1,35 @@
+{
+  "task_id": "180",
+  "namespace": "bunting.codec.SpanCodec.extract_spans",
+  "type": "method",
+  "class_name": "SpanCodec",
+  "function_name": "extract_spans",
+  "completion_path": "bunting/codec.py",
+  "dependencies": {
+    "intra_class": [
+      "bunting.codec.SpanCodec._outside",
+      "bunting.codec.SpanCodec._check_tag"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `extract_spans` on `SpanCodec` that takes a sequence of tags and returns a list of `(label, start, end)` tuples with `end` exclusive.",
+    "2. Walk over the tags with their positions, keeping the label and start position of the currently open span (no open span at first).",
+    "3. If a tag equals `self._outside` (the codec's configurable outside tag, for example `_` for a codec built with `from_tagset`), treat it as carrying no label; otherwise call `self._check_tag(tag, position)`, which returns `(prefix, label)` or raises the coded `ValueError` (`E101 malformed tag ...` or `E102 unknown label ...`, with the position).",
+    "4. If a span is open and the current tag carries a different label (or none) or has the prefix `B`, append `(open_label, start, position)` to the result and close the span.",
+    "5. If the current tag carries a label and no span is open, open a new span with that label at this position (this covers B- tags and I- tags that do not continue a span).",
+    "6. After the loop, append the span that is still open with end `len(tags)`, then return the list of spans."
+  ],
+  "tests": [
+    "tests/test_extract_spans.py::test_spans_are_read_from_well_formed_bio",
+    "tests/test_extract_spans.py::test_b_tags_and_label_changes_start_new_spans",
+    "tests/test_extract_spans.py::test_hyphenated_labels_stay_whole",
+    "tests/test_extract_spans.py::test_outside_tag_comes_from_the_codec",
+    "tests/test_extract_spans.py::test_malformed_tag_uses_the_codec_error_message",
+    "tests/test_extract_spans.py::test_first_unknown_label_is_reported_with_its_code",
+    "tests/test_extract_spans.py::test_sequences_without_entities_give_no_spans"
+  ],
+  "naive_solution": "def extract_spans(self, tags):\n    spans = []\n    label, start = None, 0\n    for i, tag in enumerate(tags):\n        if tag == self.outside:\n            if label is not None:\n                spans.append((label, start, i))\n                label = None\n            continue\n        prefix, _, kind = tag.partition(\"-\")\n        if prefix not in (\"B\", \"I\") or not kind:\n            raise ValueError(f\"invalid BIO tag {tag!r} at index {i}\")\n        if kind not in self.labels:\n            raise ValueError(f\"unknown entity label {kind!r} at index {i}\")\n        if prefix == \"B\" or label != kind:\n            if label is not None:\n                spans.append((label, start, i))\n            label, start = kind, i\n    if label is not None:\n        spans.append((label, start, len(tags)))\n    return spans\n",
+  "knowledge_notes": "A student who sees only the docstring does not know that the outside tag is stored in the private attribute `self._outside` (there is no public accessor, and a hard-coded 'O' breaks codecs built with `from_tagset(['_', ...])`), nor that the codec already has the validation helper `_check_tag` whose messages follow a fixed format: 'E101 malformed tag <tag> at position <i>' and 'E102 unknown label <label> at position <i>'. test_outside_tag_comes_from_the_codec catches a guessed outside tag (including that 'O' is itself malformed for such a codec), and the two error-message tests catch any hand-written ValueError text."
+}

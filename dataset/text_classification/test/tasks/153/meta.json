@@ -1,0 +1,44 @@
+{
+  "task_id": "153",
+  "namespace": "pollster.report.label_breakdown",
+  "type": "function",
+  "class_name": null,
+  "function_name": "label_breakdown",
+  "completion_path": "pollster/report.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "pollster.report.LabelScore"
+    ],
+    "cross_file": [
+      "pollster.checks.ensure_parallel",
+      "pollster.labels.canonical_label",
+      "pollster.labels.ABSTAIN",
+      "pollster.metrics.prf_from_counts"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function `label_breakdown(gold, predicted, min_support=0)` in `pollster/report.py` that returns a list of `LabelScore` rows.",
+    "2. Call `ensure_parallel(gold, predicted)` from `pollster.checks` before anything else and let its `ReportInputError` propagate unchanged, because callers check its `code` (`LENGTH_MISMATCH`, `EMPTY_INPUT`, `BAD_LABEL`) and its exact message.",
+    "3. Create three `Counter` objects for true positives, false positives and false negatives, and a set that collects every label seen.",
+    "4. Loop over `zip(gold, predicted)` and convert both labels with `canonical_label` from `pollster.labels` (trimmed, lower-cased, runs of spaces, hyphens or underscores turned into one underscore); add the gold label to the seen set.",
+    "5. If the canonical prediction equals `ABSTAIN` from `pollster.labels`, count a false negative for the gold label and continue without adding the prediction to the seen set.",
+    "6. Otherwise add the predicted label to the seen set; when it equals the gold label count a true positive for it, else count a false positive for the predicted label and a false negative for the gold label.",
+    "7. For each seen label, read its `tp`, `fp` and `fn` counts and skip the label when its gold count `tp + fn` is below `min_support`.",
+    "8. Compute the scores with `prf_from_counts(tp, fp, fn)` from `pollster.metrics`, which returns 0.0 for zero denominators and rounds precision, recall and F1 to the package's four decimals.",
+    "9. Build `LabelScore(label, precision, recall, f1, n_gold=tp + fn, n_predicted=tp + fp)` for each kept label and collect the rows.",
+    "10. Sort the rows with the composite key `(-row.f1, -row.n_gold, row.label)` and return them."
+  ],
+  "tests": [
+    "tests/test_breakdown.py::test_rows_hold_rounded_scores_and_counts",
+    "tests/test_breakdown.py::test_label_spellings_are_merged_into_one_label",
+    "tests/test_breakdown.py::test_abstentions_lower_recall_without_a_row_of_their_own",
+    "tests/test_breakdown.py::test_rows_are_ordered_by_f1_then_gold_count_then_label",
+    "tests/test_breakdown.py::test_min_support_drops_rarely_seen_labels",
+    "tests/test_breakdown.py::test_length_mismatch_reports_its_code_and_message",
+    "tests/test_breakdown.py::test_empty_input_is_rejected_with_its_code",
+    "tests/test_breakdown.py::test_non_string_label_is_rejected_with_its_position"
+  ],
+  "naive_solution": "def label_breakdown(gold, predicted, min_support=0):\n    if len(gold) != len(predicted):\n        raise ValueError(\"gold and predicted must have the same length\")\n    if not gold:\n        raise ValueError(\"no labels to evaluate\")\n    tp, fp, fn = Counter(), Counter(), Counter()\n    labels = set()\n    for g, p in zip(gold, predicted):\n        g = g.strip().lower()\n        p = p.strip().lower() if p else None\n        labels.add(g)\n        if p is None:\n            fn[g] += 1\n            continue\n        labels.add(p)\n        if g == p:\n            tp[g] += 1\n        else:\n            fp[p] += 1\n            fn[g] += 1\n    rows = []\n    for label in labels:\n        support = tp[label] + fn[label]\n        if support < min_support:\n            continue\n        n_pred = tp[label] + fp[label]\n        precision = tp[label] / n_pred if n_pred else 0.0\n        recall = tp[label] / support if support else 0.0\n        f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n        rows.append(LabelScore(label=label, precision=precision, recall=recall, f1=f1, support=support, predicted=n_pred))\n    rows.sort(key=lambda r: (-r.f1, -r.support, r.label))\n    return rows\n",
+  "knowledge_notes": "Without the repository a student raises ValueError instead of the package's ReportInputError and cannot know its codes or messages (ensure_parallel; caught by the three error tests), normalizes labels with strip/lower so 'Sci-Fi', 'sci fi' and 'SCI  FI' stay separate (canonical_label; test_label_spellings_are_merged_into_one_label), does not know the abstention marker '<abstain>' and reports it as a label (ABSTAIN; test_abstentions_lower_recall_without_a_row_of_their_own), leaves scores unrounded so 2/3 is not 0.6667 (prf_from_counts; test_rows_hold_rounded_scores_and_counts), and guesses LabelScore field names such as support instead of n_gold and n_predicted (LabelScore; every test that builds rows)."
+}

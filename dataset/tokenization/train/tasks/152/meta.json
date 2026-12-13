@@ -1,0 +1,38 @@
+{
+  "task_id": "152",
+  "namespace": "fencepost.tokens.OffsetTokenizer.partition",
+  "type": "method",
+  "class_name": "OffsetTokenizer",
+  "function_name": "partition",
+  "completion_path": "fencepost/tokens.py",
+  "dependencies": {
+    "intra_class": [
+      "fencepost.tokens.OffsetTokenizer._check_cuts"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `partition` on `OffsetTokenizer` that takes `tokens` (a sequence of `Token` objects with `text`, `start` and `end`, in text order) and `cuts` (a sequence of character offsets) and returns a list of token lists.",
+    "2. Before doing anything else, call `self._check_cuts(tokens, cuts)`, which raises `CutError` with code `TK201` when the cuts are not strictly increasing, `TK202` when a cut is not strictly between the first token's start and the last token's end, and `TK203` when a cut falls strictly inside a token.",
+    "3. Build `starts`, the list of every token's `start` offset; it is sorted because the tokens are in text order.",
+    "4. Create an empty list `groups` and a variable `begin = 0` that marks the index of the first token of the current group.",
+    "5. Loop over the cuts in the given order.",
+    "6. For each cut, compute `stop = bisect.bisect_left(starts, cut)`, the index of the first token that starts at or after the cut, so a token starting exactly at the cut goes to the next group.",
+    "7. If `stop > begin`, append `list(tokens[begin:stop])` to `groups`; when two cuts fall in the same gap the slice is empty and is skipped.",
+    "8. Set `begin = stop` before moving to the next cut.",
+    "9. After the loop, append `list(tokens[begin:])` if `begin < len(tokens)`, so no cuts give a single group with every token and an empty token list adds nothing.",
+    "10. Return `groups`."
+  ],
+  "tests": [
+    "tests/test_partition.py::test_cuts_in_gaps_split_the_stream",
+    "tests/test_partition.py::test_token_starting_at_the_cut_opens_the_next_group",
+    "tests/test_partition.py::test_cuts_in_the_same_gap_make_no_empty_group",
+    "tests/test_partition.py::test_unordered_or_repeated_cuts_report_the_order_code",
+    "tests/test_partition.py::test_cut_outside_the_tokens_reports_the_range_code",
+    "tests/test_partition.py::test_cut_inside_a_token_reports_the_split_code",
+    "tests/test_partition.py::test_no_cuts_keeps_one_group_and_no_tokens_give_nothing"
+  ],
+  "naive_solution": "def partition(self, tokens, cuts):\n    cuts = list(cuts)\n    if any(b <= a for a, b in zip(cuts, cuts[1:])):\n        raise ValueError(\"cuts must be strictly increasing\")\n    if cuts and (not tokens or cuts[0] <= tokens[0].start or cuts[-1] >= tokens[-1].end):\n        raise ValueError(\"cut outside the token span\")\n    for cut in cuts:\n        for token in tokens:\n            if token.start < cut < token.end:\n                raise ValueError(f\"cut {cut} splits token {token.text!r}\")\n    starts = [token.start for token in tokens]\n    groups = []\n    begin = 0\n    for cut in cuts:\n        stop = bisect.bisect_left(starts, cut)\n        if stop > begin:\n            groups.append(list(tokens[begin:stop]))\n        begin = stop\n    if begin < len(tokens):\n        groups.append(list(tokens[begin:]))\n    return groups\n",
+  "knowledge_notes": "The splitting itself is easy to guess, but the error contract is not: invalid cuts must be rejected through the existing `_check_cuts` helper, which raises the project's `CutError` (a ValueError subclass) carrying the codes TK201 (order), TK202 (range) and TK203 (inside a token) and a message naming the token. A student without the repository raises a plain ValueError with invented messages, so test_unordered_or_repeated_cuts_report_the_order_code, test_cut_outside_the_tokens_reports_the_range_code and test_cut_inside_a_token_reports_the_split_code fail; the other tests check the bisect boundary rule (a token starting at the cut opens the next group) and that empty groups are skipped."
+}

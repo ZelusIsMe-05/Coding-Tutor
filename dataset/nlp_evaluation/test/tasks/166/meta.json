@@ -1,0 +1,44 @@
+{
+  "task_id": "166",
+  "namespace": "assayer.timeline.wer_by_window",
+  "type": "function",
+  "class_name": null,
+  "function_name": "wer_by_window",
+  "completion_path": "assayer/timeline.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "assayer.timeline.WindowScore",
+      "assayer.timeline.clock_label"
+    ],
+    "cross_file": [
+      "assayer.units.ticks_to_seconds",
+      "assayer.units.as_percent",
+      "assayer.textnorm.scoring_tokens",
+      "assayer.align.edit_counts"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `wer_by_window` that takes a sequence of `(offset, reference, hypothesis)` utterances and an optional `window_s` (default 60.0) and returns a list of `WindowScore` tuples.",
+    "2. Raise `ValueError` when `window_s` is not positive.",
+    "3. Convert every offset from recognizer ticks with `ticks_to_seconds` from `assayer.units` (one tick is 100 nanoseconds, so 10,000,000 ticks per second) and compute the window index `int(seconds // window_s)`.",
+    "4. Sort the `(index, reference, hypothesis)` triples by index and group them with `itertools.groupby` on the index, so each group is one non-empty window in time order.",
+    "5. Inside a window, normalize each reference and hypothesis with `scoring_tokens` from `assayer.textnorm`, which lower-cases, drops punctuation, splits hyphenated words and removes hesitations such as \"uh\".",
+    "6. Align the two token lists with `edit_counts` from `assayer.align`, which uses the NIST weights and returns `(hits, substitutions, deletions, insertions)` with the hits first.",
+    "7. Add up the window's substitutions, deletions and insertions, and its reference word count as `hits + substitutions + deletions`.",
+    "8. Compute the rate as `as_percent(errors / words)` from `assayer.units` (a percentage rounded to two decimals), or None when the window has no reference word.",
+    "9. Build `WindowScore(clock_label(index * window_s), words, substitutions, deletions, insertions, wer)`, where `clock_label` formats the window start as \"H:MM:SS\".",
+    "10. Append the scores in group order and return the list (an empty input gives an empty list)."
+  ],
+  "tests": [
+    "tests/test_wer_by_window.py::test_utterances_are_grouped_by_the_window_of_their_start",
+    "tests/test_wer_by_window.py::test_hesitations_punctuation_and_hyphens_are_not_errors",
+    "tests/test_wer_by_window.py::test_rate_is_reported_as_a_rounded_percentage",
+    "tests/test_wer_by_window.py::test_breakdown_follows_the_weighted_alignment",
+    "tests/test_wer_by_window.py::test_window_without_reference_words_has_no_rate",
+    "tests/test_wer_by_window.py::test_window_width_and_hour_labels",
+    "tests/test_wer_by_window.py::test_empty_input_and_bad_window"
+  ],
+  "naive_solution": "def wer_by_window(utterances, window_s=60.0):\n    import re\n    from itertools import groupby\n\n    if window_s <= 0:\n        raise ValueError(\"window_s must be positive\")\n\n    def normalize(text):\n        return re.sub(r\"[^\\w\\s'-]\", \" \", text.lower()).split()\n\n    def align(ref, hyp):\n        n, m = len(ref), len(hyp)\n        d = [[0] * (m + 1) for _ in range(n + 1)]\n        for i in range(n + 1):\n            d[i][0] = i\n        for j in range(m + 1):\n            d[0][j] = j\n        for i in range(1, n + 1):\n            for j in range(1, m + 1):\n                cost = 0 if ref[i - 1] == hyp[j - 1] else 1\n                d[i][j] = min(d[i - 1][j - 1] + cost, d[i - 1][j] + 1, d[i][j - 1] + 1)\n        i, j, subs, dels, ins = n, m, 0, 0, 0\n        while i > 0 or j > 0:\n            if i > 0 and j > 0 and d[i][j] == d[i - 1][j - 1] + (ref[i - 1] != hyp[j - 1]):\n                subs += ref[i - 1] != hyp[j - 1]\n                i, j = i - 1, j - 1\n            elif i > 0 and d[i][j] == d[i - 1][j] + 1:\n                dels += 1\n                i -= 1\n            else:\n                ins += 1\n                j -= 1\n        return subs, dels, ins\n\n    keyed = sorted(\n        ((int(offset / 1000 // window_s), ref, hyp) for offset, ref, hyp in utterances),\n        key=lambda item: item[0],\n    )\n    result = []\n    for index, group in groupby(keyed, key=lambda item: item[0]):\n        words = subs = dels = ins = 0\n        for _, ref, hyp in group:\n            r, h = normalize(ref), normalize(hyp)\n            s, d, i = align(r, h)\n            words += len(r)\n            subs += s\n            dels += d\n            ins += i\n        wer = (subs + dels + ins) / words if words else None\n        start = int(index * window_s)\n        label = f\"{start // 3600:02d}:{start // 60 % 60:02d}:{start % 60:02d}\"\n        result.append(WindowScore(label, words, subs, dels, ins, wer))\n    return result\n",
+  "knowledge_notes": "Several unit and format conversions live in the repository. Offsets are recognizer ticks of 100 ns (`ticks_to_seconds`), not milliseconds or seconds, so a guessed unit puts utterances in the wrong windows (test_utterances_are_grouped_by_the_window_of_their_start, test_window_width_and_hour_labels). Rates are reported through `as_percent` (percentage rounded to two decimals: 40.0, 33.33, 66.67), not as fractions (test_rate_is_reported_as_a_rounded_percentage). Window labels come from `clock_label` as \"H:MM:SS\" without a padded hour, unlike the usual \"HH:MM:SS\". `scoring_tokens` drops hesitations and splits hyphens (test_hesitations_punctuation_and_hyphens_are_not_errors), `edit_counts` uses NIST weights and returns hits first, so 'black cat' vs 'cat sat' is one deletion plus one insertion instead of two substitutions (test_breakdown_follows_the_weighted_alignment), and `WindowScore` fixes the field order of the result."
+}

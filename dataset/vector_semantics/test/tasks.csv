@@ -4,3 +4,8 @@ task_id,fold,namespace,kind
 125,2,meridian.probes.find_intruder,function
 133,3,vectura.cooc.count_cooccurrences,function
 143,4,gauger.benchmark.judge_similarity,function
+155,0,contour.explain.explain_pair,function
+165,1,quiver.archive.decode_vectors,function
+173,2,vecstash.table.QuantizedTable.rank_substitutes,method
+181,3,windrow.cooc.CooccurrenceTable.scan,method
+195,4,ambit.space.WordSpace.compose,method

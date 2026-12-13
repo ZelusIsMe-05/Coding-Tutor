@@ -1,0 +1,37 @@
+{
+  "task_id": "173",
+  "namespace": "vecstash.table.QuantizedTable.rank_substitutes",
+  "type": "method",
+  "class_name": "QuantizedTable",
+  "function_name": "rank_substitutes",
+  "completion_path": "vecstash/table.py",
+  "dependencies": {
+    "intra_class": [
+      "vecstash.table.QuantizedTable._key",
+      "vecstash.table.QuantizedTable._row",
+      "vecstash.table.QuantizedTable._vector",
+      "vecstash.table.QuantizedTable._cosine",
+      "vecstash.table.QuantizedTable._counts"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `rank_substitutes` on `QuantizedTable` that takes a `word` and an iterable of `candidates` and returns a list of `(candidate, similarity)` pairs.",
+    "2. Normalize the query with `self._key(word)` (case-fold, join inner whitespace runs with '_'), find its row with `self._row(word)`, which raises `OutOfVocabulary` for unknown words, and decode that row with `self._vector(row)`, which turns the stored byte codes into floats as `(code - ZERO_POINT) * step`.",
+    "3. Loop over the candidates, normalize each one with `self._key`, and skip it if its key equals the query key or was already seen (keep a set of seen keys that starts with the query key).",
+    "4. Look the candidate up with `self._row(key)`, skipping it when that raises (OutOfVocabulary is a `KeyError` subclass), and decode its row with `self._vector`.",
+    "5. Compute `round(self._cosine(query, candidate_vector), 4)`, where `_cosine` returns 0.0 if either vector is all zeros, and collect the composite sort key `(-similarity, -self._counts[key], key)`.",
+    "6. Sort the collected tuples (higher similarity, then higher frequency, then alphabetical key) and return `[(key, similarity), ...]` in that order."
+  ],
+  "tests": [
+    "tests/test_rank_substitutes.py::test_ranks_candidates_by_cosine_of_decoded_vectors",
+    "tests/test_rank_substitutes.py::test_words_are_normalized_and_repeated_candidates_dropped",
+    "tests/test_rank_substitutes.py::test_query_word_and_unknown_candidates_are_skipped",
+    "tests/test_rank_substitutes.py::test_ties_prefer_frequent_words_then_alphabetical_order",
+    "tests/test_rank_substitutes.py::test_all_zero_vector_has_zero_similarity",
+    "tests/test_rank_substitutes.py::test_unknown_query_word_raises_out_of_vocabulary"
+  ],
+  "naive_solution": "def rank_substitutes(self, word, candidates):\n    def normalize(w):\n        return w.strip().lower()\n\n    def cosine(u, v):\n        dot = sum(a * b for a, b in zip(u, v))\n        norm_u = math.sqrt(sum(a * a for a in u))\n        norm_v = math.sqrt(sum(b * b for b in v))\n        return dot / (norm_u * norm_v)\n\n    query_key = normalize(word)\n    if query_key not in self.vectors:\n        raise KeyError(word)\n    query = self.vectors[query_key]\n    seen = {query_key}\n    scored = []\n    for candidate in candidates:\n        key = normalize(candidate)\n        if key in seen or key not in self.vectors:\n            continue\n        seen.add(key)\n        scored.append((key, round(cosine(query, self.vectors[key]), 4)))\n    scored.sort(key=lambda item: (-item[1], -self.counts.get(item[0], 0), item[0]))\n    return scored\n",
+  "knowledge_notes": "The vectors are not stored as floats: each row is a `bytes` object of offset codes, and only `_vector` turns them back into real components by subtracting ZERO_POINT (128) and multiplying by the step. Cosine on the raw codes gives values near 1.0 for every pair, so test_ranks_candidates_by_cosine_of_decoded_vectors (expects 0.9487 / 0.8944 / -0.1) catches it. A student also has to know the row lookup `_row` and its `OutOfVocabulary` error (test_unknown_query_word_raises_out_of_vocabulary), the `_key` normalization that turns 'new   York' into 'new_york' (test_words_are_normalized_and_repeated_candidates_dropped), the zero-safe `_cosine` (a plain cosine divides by zero in test_all_zero_vector_has_zero_similarity), and that frequencies live in the Counter `_counts` (test_ties_prefer_frequent_words_then_alphabetical_order)."
+}

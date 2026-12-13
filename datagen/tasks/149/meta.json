@@ -1,0 +1,37 @@
+{
+  "task_id": "149",
+  "namespace": "stemlet.suffixes.SuffixStemmer.top_parses",
+  "type": "method",
+  "class_name": "SuffixStemmer",
+  "function_name": "top_parses",
+  "completion_path": "stemlet/suffixes.py",
+  "dependencies": {
+    "intra_class": [
+      "stemlet.suffixes.SuffixStemmer._exceptions",
+      "stemlet.suffixes.SuffixStemmer._matching",
+      "stemlet.suffixes.SuffixStemmer._is_valid_stem"
+    ],
+    "intra_file": [
+      "stemlet.suffixes.analysis_key"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `top_parses` on `SuffixStemmer` that takes a `word` and an optional `k` (default 3), raises `ValueError` when `k` is zero or negative, and returns a list of `(stem, tag)` tuples.",
+    "2. Strip and lower-case the word; if the result is a key of `self._exceptions`, which maps an irregular form to its `(lemma, tag)` pair, return a list that holds only that pair.",
+    "3. For every `SuffixRule` returned by `self._matching(form)` (the rules indexed under the word's last letter whose suffix ends the word and leaves at least one letter before it), build the stem by cutting `rule.suffix` off the end of the word and appending `rule.replacement`.",
+    "4. Keep the `(rule, stem)` pair only if `self._is_valid_stem(stem)` is true, which requires at least `min_stem` letters and at least one vowel from `VOWELS` (y counts as a vowel).",
+    "5. Select the k best pairs with `heapq.nsmallest(k, pairs, key=lambda pair: analysis_key(*pair))`, where `analysis_key` orders by rule cost ascending, then longer suffix first, then stem alphabetically, and return `[(stem, rule.tag) for rule, stem in best]`."
+  ],
+  "tests": [
+    "tests/test_top_parses.py::test_irregular_form_is_the_only_analysis",
+    "tests/test_top_parses.py::test_equal_cost_prefers_the_longer_suffix",
+    "tests/test_top_parses.py::test_cheaper_rule_outranks_a_longer_suffix",
+    "tests/test_top_parses.py::test_equal_rank_falls_back_to_alphabetical_stem",
+    "tests/test_top_parses.py::test_stem_without_a_vowel_is_rejected",
+    "tests/test_top_parses.py::test_minimum_stem_length_comes_from_the_stemmer",
+    "tests/test_top_parses.py::test_k_limits_the_analyses_and_must_be_positive"
+  ],
+  "naive_solution": "def top_parses(self, word, k=3):\n    if k <= 0:\n        raise ValueError(\"k must be positive\")\n    form = word.strip().lower()\n    if form in self.irregulars:\n        return [self.irregulars[form]]\n    candidates = []\n    for rule in self.rules:\n        if form.endswith(rule.suffix) and len(form) > len(rule.suffix):\n            stem = form[: len(form) - len(rule.suffix)] + rule.replacement\n            if len(stem) >= 2:\n                candidates.append((-len(rule.suffix), stem, rule.tag))\n    best = heapq.nsmallest(k, candidates)\n    return [(stem, tag) for _, stem, tag in best]\n",
+  "knowledge_notes": "Without the repository a student cannot know that irregular forms live in `self._exceptions` as (lemma, tag) pairs, that rules are indexed by final letter and must be fetched through `self._matching`, that a stem is only plausible when it has `min_stem` letters AND contains a vowel (`_is_valid_stem`), or that analyses are ranked by `analysis_key`: rule cost first, then longer suffix, then stem alphabetically. The usual guesses (longest suffix first, alphabetical order, insertion order, length-only stem check) fail: 'walkers' needs cost before suffix length, 'Berries' needs suffix length before alphabetical order, 'hoping' needs the alphabetical stem tie-break, 'string' needs the vowel check, 'is' and min_stem=4 on 'hopes' need the stemmer's own minimum length, and 'Geese' needs the irregular table."
+}

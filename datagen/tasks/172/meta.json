@@ -1,0 +1,43 @@
+{
+  "task_id": "172",
+  "namespace": "spanlore.inventory.entity_inventory",
+  "type": "function",
+  "class_name": null,
+  "function_name": "entity_inventory",
+  "completion_path": "spanlore/inventory.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "spanlore.inventory.EntityStat",
+      "spanlore.inventory._top_surface"
+    ],
+    "cross_file": [
+      "spanlore.schemes.resolve_scheme",
+      "spanlore.schemes.TagScheme.decode",
+      "spanlore.mentions.canonical_label",
+      "spanlore.mentions.surface_form"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `entity_inventory` that takes `sentences` (each a sequence of `(token, tag)` pairs), an optional `scheme` name (default \"bio\") and an optional `min_count` (default 1), and returns a list of `EntityStat` rows.",
+    "2. Look the scheme up with `resolve_scheme(scheme)` from `spanlore.schemes`; it ignores case and surrounding spaces, maps aliases such as \"iob2\" and \"iobes\", and raises `UnknownSchemeError` (a `LookupError`) for unregistered names.",
+    "3. Create a `Counter` for the number of mentions per type and a `defaultdict(Counter)` that counts mention texts per type.",
+    "4. For each sentence, split the pairs into a list of tokens and a list of tags.",
+    "5. Decode the tags with the resolved scheme's `decode` method, which returns `Span(label, start, end)` tuples with an exclusive end and already handles each scheme's begin/inside/last/unit prefixes.",
+    "6. Map each span's code to the project's type with `canonical_label` from `spanlore.mentions`, so legacy codes such as PERSON, GPE or ORGANIZATION become PER, LOC or ORG.",
+    "7. Build the mention text with `surface_form(tokens[start:end])`, which case-folds the tokens and glues standalone '-' tokens to their neighbours, then increment both the mention counter and that text's counter for the type.",
+    "8. For every type whose mention count is at least `min_count`, create `EntityStat(label, count, _top_surface(texts))`, where `_top_surface` picks the most frequent text and breaks ties alphabetically (unlike `Counter.most_common`, which keeps insertion order).",
+    "9. Sort the rows by mention count descending and then by label ascending, and return them."
+  ],
+  "tests": [
+    "tests/test_inventory.py::test_counts_mentions_per_type_with_top_mention_text",
+    "tests/test_inventory.py::test_scheme_name_is_resolved_through_aliases_and_case",
+    "tests/test_inventory.py::test_bilou_unit_and_last_tags_close_spans",
+    "tests/test_inventory.py::test_legacy_entity_codes_are_merged_into_canonical_types",
+    "tests/test_inventory.py::test_mention_texts_are_normalized_like_the_rest_of_the_project",
+    "tests/test_inventory.py::test_min_count_drops_rare_types",
+    "tests/test_inventory.py::test_unknown_scheme_raises_the_scheme_lookup_error"
+  ],
+  "naive_solution": "def entity_inventory(sentences, scheme=\"bio\", min_count=1):\n    if scheme.lower() not in (\"bio\", \"iob2\"):\n        raise ValueError(f\"unsupported tagging scheme: {scheme}\")\n    counts = Counter()\n    surfaces = defaultdict(Counter)\n\n    def flush(label, words):\n        if label is not None:\n            counts[label] += 1\n            surfaces[label][\" \".join(words).lower()] += 1\n\n    for sentence in sentences:\n        label, words = None, []\n        for token, tag in sentence:\n            if tag.startswith(\"B-\") or (tag.startswith(\"I-\") and tag[2:] != label):\n                flush(label, words)\n                label, words = tag[2:], [token]\n            elif tag.startswith(\"I-\"):\n                words.append(token)\n            else:\n                flush(label, words)\n                label, words = None, []\n        flush(label, words)\n\n    rows = []\n    for label, count in counts.items():\n        if count >= min_count:\n            top = surfaces[label].most_common(1)[0][0]\n            rows.append((label, count, top))\n    rows.sort(key=lambda row: (-row[1], row[0]))\n    return rows\n",
+  "knowledge_notes": "The scheme registry is the main trap: without `resolve_scheme` a student does not know which names and aliases exist (\" IOBES\", \"BILOU\"), how each scheme's E-/S-/L-/U- prefixes close spans (`TagScheme.decode`), or that unknown names raise `UnknownSchemeError` rather than ValueError; test_scheme_name_is_resolved_through_aliases_and_case, test_bilou_unit_and_last_tags_close_spans and test_unknown_scheme_raises_the_scheme_lookup_error catch this. `canonical_label` is a second lookup table that merges PERSON/GPE/ORGANIZATION codes (test_legacy_entity_codes_are_merged_into_canonical_types). `surface_form` glues standalone hyphens, so 'Jean - Paul Sartre' and 'JEAN-PAUL SARTRE' are one text (test_mention_texts_are_normalized_like_the_rest_of_the_project). `_top_surface` breaks ties alphabetically where `Counter.most_common` would keep first-seen order (BILOU test, legacy test), and `EntityStat` rows expose `.label`, `.mentions` and `.top_surface` (normalization and min_count tests)."
+}

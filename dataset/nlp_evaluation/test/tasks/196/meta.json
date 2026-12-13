@@ -1,0 +1,38 @@
+{
+  "task_id": "196",
+  "namespace": "enfold.nested.nested_span_f1",
+  "type": "function",
+  "class_name": null,
+  "function_name": "nested_span_f1",
+  "completion_path": "enfold/nested.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "enfold.nested.overlap_credit",
+      "enfold.nested.depth_weight"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `nested_span_f1` that takes the `gold` and `predicted` lists of top-level annotation dicts and returns a dict with the keys \"precision\", \"recall\" and \"f1\".",
+    "2. Inside it, write a recursive helper `flatten(nodes, depth, out)` that loops over a list of annotation dicts and appends `((label, start, end), depth)` for each node to `out`.",
+    "3. In the helper, raise `ValueError` when a node's start is negative or its end is not greater than its start.",
+    "4. After recording a node, call the helper on `node.get(\"children\", [])` with `depth + 1`, so annotations nested at any depth are collected, and return `out`.",
+    "5. Flatten `gold` and `predicted` starting at depth 0.",
+    "6. If both flattened lists are empty, return 1.0 for all three scores.",
+    "7. For precision, give each predicted span the maximum `overlap_credit(gold_span, pred_span)` over all gold spans (0.0 when there are none), where exact matches earn 1.0 and same-boundary or same-label-overlapping spans earn the partial credit; weight it by `depth_weight(depth)` of the predicted span (1 at depth 0, halved per level) and divide the weighted sum by the sum of the weights; precision is 0.0 when there are no predicted spans.",
+    "8. Compute recall the same way over the gold spans, each scored by its best `overlap_credit` against the predicted spans and weighted by `depth_weight` of its own depth; recall is 0.0 when there are no gold spans.",
+    "9. Compute F1 as `2 * precision * recall / (precision + recall)`, or 0.0 when precision + recall is 0.",
+    "10. Return `{\"precision\": precision, \"recall\": recall, \"f1\": f1}`."
+  ],
+  "tests": [
+    "tests/test_nested_f1.py::test_identical_nested_annotations_score_one",
+    "tests/test_nested_f1.py::test_boundary_or_type_errors_earn_partial_credit",
+    "tests/test_nested_f1.py::test_nested_spans_weigh_less_than_outer_ones",
+    "tests/test_nested_f1.py::test_children_are_found_at_any_depth",
+    "tests/test_nested_f1.py::test_empty_sides",
+    "tests/test_nested_f1.py::test_invalid_spans_raise_value_error"
+  ],
+  "naive_solution": "def nested_span_f1(gold, predicted):\n    def collect(nodes, out):\n        for node in nodes:\n            if node[\"start\"] < 0 or node[\"end\"] <= node[\"start\"]:\n                raise ValueError(\"invalid span\")\n            out.append((node[\"label\"], node[\"start\"], node[\"end\"]))\n            collect(node.get(\"children\", []), out)\n        return out\n\n    gold_spans = collect(gold, [])\n    pred_spans = collect(predicted, [])\n    if not gold_spans and not pred_spans:\n        return {\"precision\": 1.0, \"recall\": 1.0, \"f1\": 1.0}\n\n    def credit(a, b):\n        if a == b:\n            return 1.0\n        if a[0] == b[0] and a[1] < b[2] and b[1] < a[2]:\n            return 0.5\n        return 0.0\n\n    precision = 0.0\n    if pred_spans:\n        precision = sum(max((credit(g, p) for g in gold_spans), default=0.0) for p in pred_spans) / len(pred_spans)\n    recall = 0.0\n    if gold_spans:\n        recall = sum(max((credit(g, p) for p in pred_spans), default=0.0) for g in gold_spans) / len(gold_spans)\n    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0\n    return {\"precision\": precision, \"recall\": recall, \"f1\": f1}\n",
+  "knowledge_notes": "The docstring only says spans are scored with the project's partial-match scheme and depth weighting. Without the repository a student cannot know that `overlap_credit` also gives partial credit to a span with the right boundaries but the wrong label (the PER 0-3 case in the partial-credit test), or that `depth_weight` halves a span's weight per nesting level, so nested spans count less in the averages (the 2/3 and 1/3 recalls in the depth-weight test and the 1/7 recall in the deep-nesting test). An unweighted average gives 1/2, 1/2 and 1/3 instead. A non-recursive flattening misses the depth-2 PER span."
+}

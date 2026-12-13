@@ -3,3 +3,5 @@ task_id,fold,namespace,kind
 119,1,satchel.features.BagOfWords.vectorize,method
 127,2,sortilege.perceptron.run_epochs,function
 137,3,credence.report.most_confused,function
+145,4,mailsort.bayes.NaiveBayesClassifier.export_label_table,method
+189,3,sluice.stream.RollingScorecard.observe,method

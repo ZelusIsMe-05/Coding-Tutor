@@ -3,3 +3,5 @@ task_id,fold,namespace,kind
 120,1,spanner.markup.LabeledSentence.bracketed,method
 128,2,wayfarer.decode.beam_viterbi,function
 138,3,mentionist.spans.SpanResolver.resolve,method
+146,4,entwine.bio.BioReader.parse_tags,method
+190,3,nametag.hmm.history_counts,function

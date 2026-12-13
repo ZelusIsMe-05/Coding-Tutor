@@ -1,0 +1,33 @@
+{
+  "task_id": "165",
+  "namespace": "quiver.archive.decode_vectors",
+  "type": "function",
+  "class_name": null,
+  "function_name": "decode_vectors",
+  "completion_path": "quiver/archive.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "quiver.schema.read_header",
+      "quiver.schema.row_struct"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `decode_vectors` that takes the archive `blob` and an optional `restore_norms` flag (default True) and returns a dict from word to list of floats.",
+    "2. Parse the header with `read_header(blob)` from `quiver.schema` (it raises `ValueError` for a foreign blob) and read its keys: the vocabulary block starts at `info[\"body\"]` and is `info[\"vocab_bytes\"]` bytes long, `info[\"words\"]` is the word count and `info[\"dim\"]` the vector size.",
+    "3. Slice the vocabulary block, decode it as UTF-8 and split it on newlines to get the words in archive order, using an empty list when the word count is 0.",
+    "4. Get the row layout with `row_struct(info[\"dim\"])`; rows start right after the vocabulary block and each one is `row.size` bytes, so row i is unpacked with `row.unpack_from(blob, rows_start + i * row.size)`, which yields `(norm, c1, ..., c_dim)` with the norm first.",
+    "5. Store each word's components multiplied by the norm when `restore_norms` is true, or the stored unit components as a list otherwise, and return the dict built in archive order."
+  ],
+  "tests": [
+    "tests/test_decode_vectors.py::test_round_trip_restores_the_original_vectors",
+    "tests/test_decode_vectors.py::test_unit_directions_are_returned_without_restoring_norms",
+    "tests/test_decode_vectors.py::test_words_keep_the_order_stored_in_the_archive",
+    "tests/test_decode_vectors.py::test_multibyte_words_survive_the_round_trip",
+    "tests/test_decode_vectors.py::test_empty_archive_gives_an_empty_dict",
+    "tests/test_decode_vectors.py::test_foreign_blob_is_rejected"
+  ],
+  "naive_solution": "def decode_vectors(blob, restore_norms=True):\n    import struct\n\n    if len(blob) < 8:\n        raise ValueError(\"blob is too short\")\n    count, dim = struct.unpack_from(\"<II\", blob, 0)\n    offset = 8\n    vectors = {}\n    for _ in range(count):\n        (length,) = struct.unpack_from(\"<H\", blob, offset)\n        offset += 2\n        word = blob[offset:offset + length].decode(\"utf-8\")\n        offset += length\n        (norm,) = struct.unpack_from(\"<f\", blob, offset)\n        offset += 4\n        values = struct.unpack_from(f\"<{dim}f\", blob, offset)\n        offset += 4 * dim\n        vectors[word] = [v * norm for v in values] if restore_norms else list(values)\n    return vectors\n",
+  "knowledge_notes": "The archive layout is defined only in quiver.schema: `read_header` returns a dict whose keys are 'words', 'dim', 'vocab_bytes' and 'body' (the offset of the newline-joined UTF-8 vocabulary block), and `row_struct(dim)` unpacks to (norm, c1, ..., c_dim) with a float64 norm first and float32 unit components after it. A student who sees only the docstring has to invent a format (count/dim header, length-prefixed words, float32 norm) and fails every test; a student who guesses the dict keys ('count', 'offset') or puts the norm last fails the round-trip, order and multibyte tests. test_words_keep_the_order_stored_in_the_archive builds an unsorted archive by hand, so sorting the words is also caught, and test_foreign_blob_is_rejected needs the header check that read_header performs."
+}

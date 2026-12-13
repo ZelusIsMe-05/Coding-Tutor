@@ -1,0 +1,35 @@
+{
+  "task_id": "194",
+  "namespace": "cairn.gazetteer.overlay_gazetteer",
+  "type": "function",
+  "class_name": null,
+  "function_name": "overlay_gazetteer",
+  "completion_path": "cairn/gazetteer.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "cairn.gazetteer.Gazetteer.longest_match"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `overlay_gazetteer` that takes `tokens`, the model's BIO `tags` and a `Gazetteer`, and returns a new list of tags.",
+    "2. Raise `ValueError` if `tokens` and `tags` differ in length, then copy `tags` into a new list `result` so the input is never modified.",
+    "3. Walk the positions with an index `i` in a `while` loop; when `result[i]` is not \"O\" (a token the model already tagged), just move to the next position without consulting the gazetteer.",
+    "4. At an \"O\" position, find `stop`, the first position at or after `i` whose original tag is not \"O\" (or the sentence length), which bounds the current untagged stretch.",
+    "5. Call `gazetteer.longest_match(tokens, i, stop)` exactly once for this position: it compares phrases through `phrase_key` (lower-case, periods removed), returns `(end, label)` with an exclusive end or None, and, as a side effect, adds one to `gazetteer.hits` for the matched phrase, so never look up a position whose match you would then discard.",
+    "6. If the lookup returns None, advance `i` by one; otherwise set `result[i]` to `\"B-\" + label` and every position from `i + 1` up to `end - 1` to `\"I-\" + label`.",
+    "7. After writing a chunk, jump `i` to `end` so tokens inside the chunk are never looked up again, and finally return `result`."
+  ],
+  "tests": [
+    "tests/test_overlay.py::test_longest_entry_is_written_as_a_bio_chunk",
+    "tests/test_overlay.py::test_matches_must_end_inside_the_untagged_stretch",
+    "tests/test_overlay.py::test_model_chunks_are_never_changed",
+    "tests/test_overlay.py::test_lookup_uses_the_gazetteer_normalization",
+    "tests/test_overlay.py::test_usage_statistics_count_only_the_written_chunks",
+    "tests/test_overlay.py::test_input_is_left_alone_and_lengths_must_agree",
+    "tests/test_overlay.py::test_merged_gazetteers_contribute_entries_from_both_sides"
+  ],
+  "naive_solution": "def overlay_gazetteer(tokens, tags, gazetteer):\n    if len(tokens) != len(tags):\n        raise ValueError(\"tokens and tags must have the same length\")\n    result = list(tags)\n    n = len(tokens)\n    i = 0\n    while i < n:\n        if result[i] != \"O\":\n            i += 1\n            continue\n        stop = i\n        while stop < n and tags[stop] == \"O\":\n            stop += 1\n        match = None\n        for end in range(stop, i, -1):\n            phrase = \" \".join(tokens[i:end])\n            if phrase in gazetteer:\n                match = (end, gazetteer[phrase])\n                break\n        if match is None:\n            i += 1\n            continue\n        end, label = match\n        result[i] = \"B-\" + label\n        for j in range(i + 1, end):\n            result[j] = \"I-\" + label\n        i = end\n    return result\n",
+  "knowledge_notes": "The trap is the stateful side effect of `Gazetteer.longest_match`: every successful lookup increments the public `hits` counter, while the dict-style `in` / `[]` interface a student would guess reads entries without recording anything. A student who does not know this leaves the statistics untouched, and one who looks up every position, looks up tokens the model already tagged, or looks up without the `stop` bound and then rejects matches that run into a tagged token inflates them; `test_usage_statistics_count_only_the_written_chunks` expects exactly {'new york': 3, 'paris': 1}. Using `longest_match` with its `stop` argument also gives the bounded longest match and the gazetteer's normalization ('PARIS', 'u.s.') checked by the other tests."
+}

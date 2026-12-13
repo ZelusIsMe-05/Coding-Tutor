@@ -1,0 +1,42 @@
+{
+  "task_id": "164",
+  "namespace": "chronotag.transcript.TimedTranscript.timed_mentions",
+  "type": "method",
+  "class_name": "TimedTranscript",
+  "function_name": "timed_mentions",
+  "completion_path": "chronotag/transcript.py",
+  "dependencies": {
+    "intra_class": [
+      "chronotag.transcript.TimedTranscript._tokens",
+      "chronotag.transcript.TimedTranscript._started_at",
+      "chronotag.transcript.TimedTranscript._max_pause"
+    ],
+    "intra_file": [
+      "chronotag.transcript.split_tag",
+      "chronotag.transcript.join_tokens",
+      "chronotag.transcript.Mention"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `timed_mentions` on `TimedTranscript` that takes an optional entity `kind` (default None) and returns a list of `Mention` objects.",
+    "2. Loop over `self._tokens`, unpacking every stored tuple in its storage order `(start_ms, end_ms, tag, text)` (not the `(text, tag, start_ms, end_ms)` order that `add` and `from_rows` receive), and split the tag with `split_tag`, which returns `(entity_type, boundary)` with the type first and `(\"\", \"O\")` for the outside tag.",
+    "3. Compute the silence before the token as `timedelta(milliseconds=start_ms - previous_end_ms)`, where the previous end is the end offset of the token read just before (0 at the start).",
+    "4. On an `O` boundary, forget the open mention; on an `I` boundary whose type equals the open mention's type and whose silence is `<= self._max_pause`, append the text to the open mention and move its end offset to `end_ms`.",
+    "5. On any other token (a `B` tag, or an `I` tag that cannot continue), open a new mention record `[entity_type, [text], start_ms, end_ms]` and remember its type as the open type; then store `end_ms` as the previous end.",
+    "6. After the loop, drop the records whose type differs from `kind` when `kind` is not None.",
+    "7. Turn each remaining record into `Mention(entity_type, join_tokens(words), self._started_at + timedelta(milliseconds=first_start_ms), self._started_at + timedelta(milliseconds=last_end_ms))`; `join_tokens` glues clitics such as \"'s\" to the previous word.",
+    "8. Return the mentions in the order they were opened, which is their start order (an empty transcript gives an empty list)."
+  ],
+  "tests": [
+    "tests/test_timed_mentions.py::test_mentions_are_placed_on_the_wall_clock",
+    "tests/test_timed_mentions.py::test_kind_filter_keeps_one_entity_type",
+    "tests/test_timed_mentions.py::test_long_pause_splits_an_inside_run",
+    "tests/test_timed_mentions.py::test_pause_equal_to_the_limit_still_continues",
+    "tests/test_timed_mentions.py::test_inside_tag_of_another_type_opens_a_new_mention",
+    "tests/test_timed_mentions.py::test_offsets_roll_over_midnight",
+    "tests/test_timed_mentions.py::test_empty_transcript_has_no_mentions"
+  ],
+  "naive_solution": "def timed_mentions(self, kind=None):\n    from datetime import timedelta\n\n    mentions = []\n    current = None\n    last_end = None\n    for text, tag, start_ms, end_ms in self.tokens:\n        if tag == \"O\":\n            prefix, entity = \"O\", None\n        else:\n            prefix, entity = tag.split(\"-\", 1)\n        gap = timedelta(milliseconds=start_ms - last_end) if last_end is not None else timedelta(0)\n        if prefix == \"O\":\n            current = None\n        elif prefix == \"I\" and current is not None and current[\"kind\"] == entity and gap <= self.max_pause:\n            current[\"words\"].append(text)\n            current[\"end\"] = end_ms\n        else:\n            current = {\"kind\": entity, \"words\": [text], \"start\": start_ms, \"end\": end_ms}\n            mentions.append(current)\n        last_end = end_ms\n    result = []\n    for m in mentions:\n        if kind is not None and m[\"kind\"] != kind:\n            continue\n        result.append(Mention(\n            kind=m[\"kind\"],\n            text=\" \".join(m[\"words\"]),\n            start=self.started_at + timedelta(milliseconds=m[\"start\"]),\n            end=self.started_at + timedelta(milliseconds=m[\"end\"]),\n        ))\n    return result\n",
+  "knowledge_notes": "The tokens live in `self._tokens` as `(start_ms, end_ms, tag, text)` tuples, an order that differs from the `(text, tag, start_ms, end_ms)` arguments of `add`/`from_rows`; the recording start and the allowed silence are `self._started_at` and `self._max_pause`. `split_tag` returns `(entity_type, boundary)` with the type first, `Mention` takes `(kind, text, start, end)`, and `join_tokens` glues clitics, so 'Acme Corp 's' must become \"Acme Corp's\" (test_mentions_are_placed_on_the_wall_clock, test_kind_filter_keeps_one_entity_type). A student without the repository guesses public attribute names and the add() tuple order and fails every non-empty test; a student who guesses the attributes but unpacks the tuples in the add() order, or uses plain ' '.join, still fails the wall-clock and clitic tests. The pause tests pin `<=` against the transcript's own limit, and the midnight test checks real datetime arithmetic."
+}

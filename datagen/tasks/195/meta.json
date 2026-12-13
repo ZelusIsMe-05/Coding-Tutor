@@ -1,0 +1,36 @@
+{
+  "task_id": "195",
+  "namespace": "ambit.space.WordSpace.compose",
+  "type": "method",
+  "class_name": "WordSpace",
+  "function_name": "compose",
+  "completion_path": "ambit/space.py",
+  "dependencies": {
+    "intra_class": [
+      "ambit.space.WordSpace._index",
+      "ambit.space.WordSpace._rows"
+    ],
+    "intra_file": [
+      "ambit.space.normalize_term",
+      "ambit.space.Composition"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `compose` on `WordSpace` that takes a `phrase` string and an optional `mode` (default `Composition.MEAN`) and returns a list of floats.",
+    "2. Split the phrase on whitespace, normalize every piece with `normalize_term` (accents stripped, lower-cased, surrounding punctuation trimmed, trailing possessive 's dropped, every digit turned into 0), and keep the pieces whose key is in `self._index`, repeats included.",
+    "3. For each kept key, take its stored row `self._rows[self._index[key]]`; if no row was collected, raise `KeyError`.",
+    "4. Group the collected rows column by column (for example with `zip(*vectors)`); for `Composition.PRODUCT` return the element-wise product of each column (for example with `math.prod`).",
+    "5. Otherwise sum each column; return the sums divided by the number of collected rows for `Composition.MEAN`, or the plain sums for `Composition.SUM`, always as a newly built list."
+  ],
+  "tests": [
+    "tests/test_compose.py::test_default_mode_averages_the_word_vectors",
+    "tests/test_compose.py::test_sum_and_product_modes",
+    "tests/test_compose.py::test_words_are_normalized_like_the_vocabulary",
+    "tests/test_compose.py::test_unknown_words_are_skipped_and_repeats_count",
+    "tests/test_compose.py::test_phrase_without_known_words_raises_key_error",
+    "tests/test_compose.py::test_result_does_not_share_storage_with_the_space"
+  ],
+  "naive_solution": "def compose(self, phrase, mode=Composition.MEAN):\n    vectors = []\n    for word in phrase.split():\n        word = word.lower().strip(\".,;:!?()\\\"'\")\n        vector = self.vectors.get(word)\n        if vector is not None:\n            vectors.append(vector)\n    if not vectors:\n        raise KeyError(phrase)\n    columns = list(zip(*vectors))\n    kind = mode.name.lower()\n    if kind in (\"product\", \"multiply\", \"mult\"):\n        result = []\n        for column in columns:\n            value = 1.0\n            for x in column:\n                value *= x\n            result.append(value)\n        return result\n    sums = [float(sum(column)) for column in columns]\n    if kind in (\"mean\", \"average\", \"avg\"):\n        return [s / len(vectors) for s in sums]\n    return sums\n",
+  "knowledge_notes": "A student without the repository does not know that vectors live in the row list `self._rows` addressed through the key-to-row dict `self._index` (there is no public vector accessor), so any guessed attribute fails every test. Even with the storage known, words must be keyed with `normalize_term`, whose non-obvious rules (accent folding, possessive 's removal, every digit mapped to 0) are what make 'Café's', 'CAFÉ' and '(1980s)' hit the stored 'Café' and '1990s' vectors; plain lower-casing misses them. The `Composition` members (SUM, MEAN, PRODUCT) decide the combination checked by the mode tests."
+}

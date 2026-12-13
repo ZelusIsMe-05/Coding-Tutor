@@ -4,3 +4,8 @@ task_id,fold,namespace,kind
 123,2,posterior.model.NaiveBayes.evaluate,method
 131,3,labelwise.bayes.rank_labels,function
 141,4,docket.classifiers.TextClassifier.confusion_grid,method
+153,0,pollster.report.label_breakdown,function
+163,1,bagful.naive_bayes.train_multinomial,function
+171,2,naivete.persist.load_model,function
+179,3,cubby.bayes.CountingBayes.merge_snapshot,method
+193,4,shelfmark.service.classify_payload,function

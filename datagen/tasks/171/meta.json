@@ -1,0 +1,39 @@
+{
+  "task_id": "171",
+  "namespace": "naivete.persist.load_model",
+  "type": "function",
+  "class_name": null,
+  "function_name": "load_model",
+  "completion_path": "naivete/persist.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "naivete.persist.FORMAT_VERSION",
+      "naivete.persist.REQUIRED_FIELDS",
+      "naivete.persist.ModelFormatError",
+      "naivete.persist._from_fixed"
+    ],
+    "cross_file": [
+      "naivete.labels.LabelEncoder.from_classes",
+      "naivete.model.NaiveBayesModel"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `load_model` that takes the JSON text `payload` and returns a `NaiveBayesModel`.",
+    "2. Decode the payload with `json.loads`; turn a `json.JSONDecodeError`, or a decoded value that is not a dict, into a `ModelFormatError` (the module's `ValueError` subclass).",
+    "3. Raise `ModelFormatError` if any name listed in `REQUIRED_FIELDS` is missing from the decoded dict, or if `data[\"format\"]` differs from `FORMAT_VERSION`.",
+    "4. Rebuild the label encoder with `LabelEncoder.from_classes(data[\"labels\"])`, which keeps the stored index order instead of re-sorting the labels the way `LabelEncoder.fit` would.",
+    "5. Convert every stored prior, every value of each per-label likelihood table (keeping the token keys) and every unseen-token score with `_from_fixed`, which divides the stored integer 1/10000-nat units back into natural-log probabilities.",
+    "6. Build and return `NaiveBayesModel(encoder, priors, likelihoods, unseen)` from the converted lists."
+  ],
+  "tests": [
+    "tests/test_persist.py::test_scores_are_converted_back_to_natural_logs",
+    "tests/test_persist.py::test_labels_keep_their_stored_order",
+    "tests/test_persist.py::test_unseen_tokens_use_the_stored_fallback_score",
+    "tests/test_persist.py::test_round_trip_preserves_a_trained_model",
+    "tests/test_persist.py::test_other_format_version_is_rejected",
+    "tests/test_persist.py::test_malformed_payloads_are_rejected"
+  ],
+  "naive_solution": "def load_model(payload: str) -> NaiveBayesModel:\n    try:\n        data = json.loads(payload)\n    except json.JSONDecodeError as exc:\n        raise ValueError(f\"invalid model JSON: {exc}\") from exc\n    if not isinstance(data, dict):\n        raise ValueError(\"model JSON must be an object\")\n    for key in (\"labels\", \"priors\", \"likelihoods\", \"unseen\"):\n        if key not in data:\n            raise ValueError(f\"missing field: {key}\")\n    if data.get(\"version\", 1) != 1:\n        raise ValueError(f\"unsupported version: {data.get('version')}\")\n    return NaiveBayesModel(\n        data[\"labels\"],\n        [float(p) for p in data[\"priors\"]],\n        [{tok: float(lp) for tok, lp in table.items()} for table in data[\"likelihoods\"]],\n        [float(u) for u in data[\"unseen\"]],\n    )\n",
+  "knowledge_notes": "Without the repository a student cannot know that the format field is called `format` and must equal `FORMAT_VERSION` (2), which fields `REQUIRED_FIELDS` demands, that errors must be the module's `ModelFormatError`, that scores are stored as integer 1/10000-nat units that `_from_fixed` divides back, that the encoder must be rebuilt with `LabelEncoder.from_classes` (not the sorting `fit`), or how `NaiveBayesModel` is constructed. test_scores_are_converted_back_to_natural_logs and test_unseen_tokens_use_the_stored_fallback_score catch a missing fixed-point conversion; test_labels_keep_their_stored_order catches re-sorted labels (stored order spam, ham); test_other_format_version_is_rejected and test_malformed_payloads_are_rejected catch guessed version keys and built-in ValueError; test_round_trip_preserves_a_trained_model checks compatibility with dump_model."
+}

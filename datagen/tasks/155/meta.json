@@ -1,0 +1,38 @@
+{
+  "task_id": "155",
+  "namespace": "contour.explain.explain_pair",
+  "type": "function",
+  "class_name": null,
+  "function_name": "explain_pair",
+  "completion_path": "contour/explain.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "contour.explain.PAIR_HEADER",
+      "contour.explain.CONTEXT_ROW"
+    ],
+    "cross_file": [
+      "contour.weighting.ppmi_vector",
+      "contour.cooc.UnknownWordError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function `explain_pair(table, left, right, limit=3)` in `contour/explain.py` that returns the explanation as one string.",
+    "2. Check `left` and then `right` with `word in table`, and raise `UnknownWordError(word)` from `contour.cooc` for the first word that has no counts, so the error's `word` attribute names it.",
+    "3. Turn both words into sparse vectors with `ppmi_vector(table, word)` from `contour.weighting`, which applies positive PMI in log base 2 with the context distribution smoothed by the exponent 0.75 and drops every context whose PMI is not positive.",
+    "4. Take the contexts present in both vectors, sort them by the product of the two weights descending and then by context name, and compute the cosine as the dot product over those contexts divided by the product of the two vectors' Euclidean norms (0.0 when a norm is zero).",
+    "5. Start a list of lines with `PAIR_HEADER.substitute(left=left, right=right, score=f\"{score:.3f}\")`; `PAIR_HEADER` is a `string.Template` that expects the score as ready-made text.",
+    "6. For each of the first `limit` sorted contexts append `CONTEXT_ROW.format(rank=rank, context=context, left=u[context], right=v[context])` with ranks starting at 1, then return the lines joined with `\"\\n\"`."
+  ],
+  "tests": [
+    "tests/test_explain_pair.py::test_related_words_show_cosine_and_weighted_shared_contexts",
+    "tests/test_explain_pair.py::test_weight_columns_follow_the_order_of_the_words",
+    "tests/test_explain_pair.py::test_default_limit_lists_up_to_three_contexts",
+    "tests/test_explain_pair.py::test_limit_keeps_the_strongest_shared_contexts",
+    "tests/test_explain_pair.py::test_words_without_weighted_shared_contexts_get_only_the_header",
+    "tests/test_explain_pair.py::test_unknown_word_raises_the_package_error",
+    "tests/test_explain_pair.py::test_left_word_is_checked_first"
+  ],
+  "naive_solution": "def explain_pair(table, left, right, limit=3):\n    import math\n    for word in (left, right):\n        if word not in table:\n            raise KeyError(word)\n    u = dict(table.row(left))\n    v = dict(table.row(right))\n    shared = sorted(set(u) & set(v), key=lambda c: (-(u[c] * v[c]), c))\n    dot = sum(u[c] * v[c] for c in shared)\n    norm_u = math.sqrt(sum(x * x for x in u.values()))\n    norm_v = math.sqrt(sum(x * x for x in v.values()))\n    score = dot / (norm_u * norm_v) if norm_u and norm_v else 0.0\n    lines = [f\"{left} ~ {right}: cosine {score:.3f}\"]\n    for rank, context in enumerate(shared[:limit], start=1):\n        lines.append(f\"{rank}. {context}: {u[context]:.2f} / {v[context]:.2f}\")\n    return \"\\n\".join(lines)\n",
+  "knowledge_notes": "A student without the repository compares raw co-occurrence counts instead of the package's smoothed PPMI weights (ppmi_vector), so 'the' shows up as the strongest shared context of cat and dog, cat and car look similar, and both the cosine values (0.181, 0.728, 0.000) and the listed weights are wrong in every output test. The exact layout comes from the PAIR_HEADER template and the CONTEXT_ROW format string, which no one can guess (all output tests). Unknown words must raise the package's UnknownWordError carrying the word, not KeyError or ValueError (test_unknown_word_raises_the_package_error, test_left_word_is_checked_first)."
+}

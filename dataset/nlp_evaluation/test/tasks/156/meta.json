@@ -1,0 +1,33 @@
+{
+  "task_id": "156",
+  "namespace": "adjudge.review.ReviewQueue.add",
+  "type": "method",
+  "class_name": "ReviewQueue",
+  "function_name": "add",
+  "completion_path": "adjudge/review.py",
+  "dependencies": {
+    "intra_class": [
+      "adjudge.review.ReviewQueue._pending"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method `add(self, segment_id, reference, hypothesis)` on `ReviewQueue` that returns the segment's word error rate as a float.",
+    "2. Split `reference` and `hypothesis` on whitespace and raise `ValueError` when the reference has no words, before touching the queue.",
+    "3. Compute the word-level Levenshtein distance between the reference words and the hypothesis words, where a substitution, an insertion and a deletion each cost 1, for example with one dynamic-programming row per reference word.",
+    "4. Divide the distance by the number of reference words to get the word error rate (it may be larger than 1).",
+    "5. Push the tuple `(-wer, -len(ref_words), segment_id)` onto the heap `self._pending` with `heapq.heappush`, because `peek`, `next_segment` and `len()` all read that min-heap and expect this layout, then return the rate."
+  ],
+  "tests": [
+    "tests/test_review_add.py::test_add_returns_the_word_error_rate",
+    "tests/test_review_add.py::test_substitutions_insertions_and_deletions_all_count",
+    "tests/test_review_add.py::test_rate_can_exceed_one",
+    "tests/test_review_add.py::test_worst_segment_is_reviewed_first",
+    "tests/test_review_add.py::test_equal_rates_prefer_the_longer_reference_then_the_smaller_id",
+    "tests/test_review_add.py::test_each_added_segment_waits_in_the_queue",
+    "tests/test_review_add.py::test_empty_reference_is_rejected_and_not_queued"
+  ],
+  "naive_solution": "def add(self, segment_id, reference, hypothesis):\n    import heapq\n    ref = reference.split()\n    hyp = hypothesis.split()\n    if not ref:\n        raise ValueError(\"reference must contain at least one word\")\n    d = [[0] * (len(hyp) + 1) for _ in range(len(ref) + 1)]\n    for i in range(len(ref) + 1):\n        d[i][0] = i\n    for j in range(len(hyp) + 1):\n        d[0][j] = j\n    for i in range(1, len(ref) + 1):\n        for j in range(1, len(hyp) + 1):\n            cost = 0 if ref[i - 1] == hyp[j - 1] else 1\n            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)\n    wer = d[-1][-1] / len(ref)\n    heapq.heappush(self._queue, (-wer, -len(ref), segment_id))\n    return wer\n",
+  "knowledge_notes": "The side effect is the whole point: the segment must end up in the instance's private min-heap `_pending`, as a `(-wer, -reference_words, segment_id)` tuple, because `peek`, `next_segment` and `__len__` read exactly that attribute and unpack that layout. A student who only sees the docstring guesses another attribute (`self._queue`, `self.queue`) or another tuple layout (positive rate, no length key), so the WER tests crash and the ordering tests fail: test_worst_segment_is_reviewed_first needs the negated rate, test_equal_rates_prefer_the_longer_reference_then_the_smaller_id needs the negated reference length before the id ('c' before 'a'), and test_each_added_segment_waits_in_the_queue needs the push to land in the heap that len() reads."
+}

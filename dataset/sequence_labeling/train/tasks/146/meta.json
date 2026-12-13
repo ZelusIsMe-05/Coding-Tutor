@@ -1,0 +1,37 @@
+{
+  "task_id": "146",
+  "namespace": "entwine.bio.BioReader.parse_tags",
+  "type": "method",
+  "class_name": "BioReader",
+  "function_name": "parse_tags",
+  "completion_path": "entwine/bio.py",
+  "dependencies": {
+    "intra_class": [
+      "entwine.bio.BioReader.stray_inside"
+    ],
+    "intra_file": [
+      "entwine.bio.Span"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `parse_tags` on the `BioReader` dataclass that takes a sequence of tag strings and returns a list of `Span` objects.",
+    "2. Start with an empty list of spans, `label = None` for the type of the currently open span, and `start = 0` for its first token.",
+    "3. Loop over the tags with `enumerate` and split each tag with `tag.partition(\"-\")` into a prefix (`B`, `I` or `O`) and an entity type.",
+    "4. If the prefix is `I` and the entity type equals the open `label`, the span simply continues, so go to the next tag.",
+    "5. Otherwise, if a span is open, close it by appending `Span(start, i, label)`; `Span` is the frozen dataclass of the module whose fields are, in order, `start`, an exclusive `end`, and `label`. Then set `label` back to `None`.",
+    "6. If the prefix is still `I` at this point, it is a stray inside tag: add one to `self.stray_inside[kind]` (the reader's `Counter` field, which is never cleared here so it accumulates across calls) and treat the tag as a `B` tag.",
+    "7. If the prefix is `B`, open a new span by setting `label` to the entity type and `start` to the current index; every other tag leaves no span open.",
+    "8. After the loop, if a span is still open, append `Span(start, len(tags), label)`, then return the list of spans."
+  ],
+  "tests": [
+    "tests/test_parse_tags.py::test_well_formed_tags_give_spans_with_exclusive_end",
+    "tests/test_parse_tags.py::test_consecutive_b_tags_start_separate_spans",
+    "tests/test_parse_tags.py::test_stray_inside_tag_opens_a_span_and_is_tallied",
+    "tests/test_parse_tags.py::test_type_change_inside_a_span_is_a_repair",
+    "tests/test_parse_tags.py::test_repairs_accumulate_across_calls_until_reset",
+    "tests/test_parse_tags.py::test_empty_sentence_gives_no_spans_and_keeps_the_tally"
+  ],
+  "naive_solution": "def parse_tags(self, tags):\n    spans = []\n    current, start = None, 0\n    for i, tag in enumerate(tags):\n        if tag.startswith(\"I-\") and tag[2:] == current:\n            continue\n        if current is not None:\n            spans.append(Span(current, start, i))\n            current = None\n        if tag.startswith(\"I-\"):\n            self.repairs[tag[2:]] += 1\n            current, start = tag[2:], i\n        elif tag.startswith(\"B-\"):\n            current, start = tag[2:], i\n    if current is not None:\n        spans.append(Span(current, start, len(tags)))\n    return spans\n",
+  "knowledge_notes": "The docstring only says that repairs are tallied on the reader per entity type and that the tally persists across calls. Without the repository a student cannot know that the tally is the dataclass field `self.stray_inside` (a Counter that must be updated in place, never reassigned or cleared), so test_stray_inside_tag_opens_a_span_and_is_tallied, test_type_change_inside_a_span_is_a_repair, test_repairs_accumulate_across_calls_until_reset and test_empty_sentence_gives_no_spans_and_keeps_the_tally fail for a guessed attribute or a per-call counter. The student also has to know that `Span` takes its fields in the order start, end, label with an exclusive end; the common guess `Span(label, start, end)` or an inclusive end breaks every equality check on the returned spans."
+}

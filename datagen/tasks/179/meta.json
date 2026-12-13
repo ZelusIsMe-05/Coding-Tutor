@@ -1,0 +1,42 @@
+{
+  "task_id": "179",
+  "namespace": "cubby.bayes.CountingBayes.merge_snapshot",
+  "type": "method",
+  "class_name": "CountingBayes",
+  "function_name": "merge_snapshot",
+  "completion_path": "cubby/bayes.py",
+  "dependencies": {
+    "intra_class": [
+      "cubby.bayes.CountingBayes._doc_counts",
+      "cubby.bayes.CountingBayes._token_counts"
+    ],
+    "intra_file": [
+      "cubby.bayes._SNAPSHOT_KIND"
+    ],
+    "cross_file": [
+      "cubby.errors.UnknownLabelError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `merge_snapshot` on `CountingBayes` that takes the JSON text `payload` and returns the number of documents it added.",
+    "2. Decode the payload with `json.loads`.",
+    "3. If the decoded value is not a dict, or its `\"kind\"` entry is not equal to the module constant `_SNAPSHOT_KIND` (the tag that `to_json` writes), raise a `ValueError`.",
+    "4. Read the per-label document counts from the `\"docs\"` entry and the per-label token counts from the `\"tokens\"` entry, defaulting each to an empty dict.",
+    "5. Collect every label that appears as a key of either mapping but is not a key of `self._token_counts`, the dict that maps each label the classifier was built with to its token `Counter`.",
+    "6. If that set is not empty, raise `UnknownLabelError` from `cubby.errors` with those labels (it sorts them into its `labels` attribute) before changing any count.",
+    "7. For every `(label, count)` pair in the document counts, add `count` to `self._doc_counts[label]`, the `Counter` of training documents per label.",
+    "8. For every `(label, counts)` pair in the token counts, add the token counts into `self._token_counts[label]` with `Counter.update`.",
+    "9. Compute the number of documents absorbed as the sum of the snapshot's document counts.",
+    "10. Return that number."
+  ],
+  "tests": [
+    "tests/test_merge_snapshot.py::test_merging_adds_document_and_token_counts",
+    "tests/test_merge_snapshot.py::test_merging_into_a_fresh_model_reproduces_the_donor",
+    "tests/test_merge_snapshot.py::test_merged_counts_change_predictions",
+    "tests/test_merge_snapshot.py::test_labels_missing_from_the_snapshot_keep_their_counts",
+    "tests/test_merge_snapshot.py::test_unknown_labels_raise_the_project_error_and_merge_nothing",
+    "tests/test_merge_snapshot.py::test_payloads_without_this_snapshot_kind_are_rejected"
+  ],
+  "naive_solution": "def merge_snapshot(self, payload):\n    data = json.loads(payload)\n    if not isinstance(data, dict) or \"doc_counts\" not in data or \"token_counts\" not in data:\n        raise ValueError(\"payload is not a classifier snapshot\")\n    doc_counts = data[\"doc_counts\"]\n    token_counts = data[\"token_counts\"]\n    unknown = sorted((set(doc_counts) | set(token_counts)) - set(self.labels))\n    if unknown:\n        raise ValueError(f\"unknown labels: {unknown}\")\n    for label, count in doc_counts.items():\n        self.doc_counts[label] += count\n    for label, counts in token_counts.items():\n        self.token_counts[label].update(counts)\n    return sum(doc_counts.values())\n",
+  "knowledge_notes": "Without the repository a student cannot know the snapshot layout ('kind', 'docs', 'tokens' written by to_json), the exact kind tag held in the private constant `_SNAPSHOT_KIND` (an older tag 'cubby.nb-counts/1' must be rejected), that the counts live in `self._doc_counts` and the label-to-Counter dict `self._token_counts`, or that unknown labels must raise the project's `UnknownLabelError` (with a sorted `labels` attribute) rather than ValueError/KeyError. The merge tests catch the storage and layout guesses, test_payloads_without_this_snapshot_kind_are_rejected catches a missing or guessed kind check, and test_unknown_labels_raise_the_project_error_and_merge_nothing catches a built-in exception or a partial merge."
+}

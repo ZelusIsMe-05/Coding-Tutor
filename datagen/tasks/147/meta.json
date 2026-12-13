@@ -1,0 +1,41 @@
+{
+  "task_id": "147",
+  "namespace": "thesaurex.graph.RelatednessGraph.expand_related",
+  "type": "method",
+  "class_name": "RelatednessGraph",
+  "function_name": "expand_related",
+  "completion_path": "thesaurex/graph.py",
+  "dependencies": {
+    "intra_class": [
+      "thesaurex.graph.RelatednessGraph.neighbours",
+      "thesaurex.graph.RelatednessGraph._fanout"
+    ],
+    "intra_file": [
+      "thesaurex.graph.MAX_DEPTH"
+    ],
+    "cross_file": [
+      "thesaurex.lexicon.fold_word",
+      "thesaurex.units.similarity_points"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `expand_related` on `RelatednessGraph` that takes a root `word`, an optional `depth` (default 2) and an optional `min_points` (default 60) and returns a nested dict.",
+    "2. Raise a `ValueError` unless `1 <= depth <= MAX_DEPTH`, the module constant for the deepest allowed expansion.",
+    "3. Turn the root into its vocabulary key with `fold_word` from `thesaurex.lexicon` (case-folds and joins the parts of a phrase with underscores), so that it can be recognised on the path later.",
+    "4. Define a recursive inner function `grow(current, remaining, path)` that builds and returns the dict of children of `current`, where `path` is a frozenset of the words from the root down to `current`.",
+    "5. Inside `grow`, iterate over `self.neighbours(current)`, which yields `(word, cosine)` pairs best first with alphabetical ties and raises `KeyError` for an unknown word.",
+    "6. Stop the loop as soon as the branch already holds `self._fanout` children or `similarity_points(cosine)` from `thesaurex.units` (cosine -1..1 mapped linearly to 0..100, rounded half up) is below `min_points`; skip words that are already in `path`.",
+    "7. For each kept word, store `grow(word, remaining - 1, path | {word})` when `remaining > 1`, otherwise an empty dict.",
+    "8. Return `grow(root, depth, frozenset({root}))`."
+  ],
+  "tests": [
+    "tests/test_expand_related.py::test_tree_follows_the_most_similar_words",
+    "tests/test_expand_related.py::test_threshold_is_measured_in_similarity_points",
+    "tests/test_expand_related.py::test_fanout_limits_children_and_maximum_depth_is_allowed",
+    "tests/test_expand_related.py::test_multiword_root_is_folded_before_excluding_the_path",
+    "tests/test_expand_related.py::test_depth_outside_the_allowed_range_is_rejected",
+    "tests/test_expand_related.py::test_unknown_root_raises_key_error"
+  ],
+  "naive_solution": "def expand_related(self, word, depth=2, min_points=60):\n    if depth < 1:\n        raise ValueError(\"depth must be at least 1\")\n    root = word.strip().lower()\n    if root not in self.vectors:\n        raise KeyError(word)\n\n    def cos(a, b):\n        dot = sum(x * y for x, y in zip(a, b))\n        na = math.sqrt(sum(x * x for x in a))\n        nb = math.sqrt(sum(y * y for y in b))\n        return dot / (na * nb) if na and nb else 0.0\n\n    def grow(current, level, path):\n        if level == 0:\n            return {}\n        ranked = sorted(\n            ((other, cos(self.vectors[current], vec)) for other, vec in self.vectors.items() if other != current),\n            key=lambda p: (-p[1], p[0]),\n        )\n        children = {}\n        for other, sim in ranked:\n            if len(children) >= self.fanout:\n                break\n            if other in path or round(sim * 100) < min_points:\n                continue\n            children[other] = grow(other, level - 1, path | {other})\n        return children\n\n    return grow(root, depth, {root})\n",
+  "knowledge_notes": "The key trap is the unit of min_points: the project expresses similarity in points via `similarity_points`, which maps cosine -1..1 linearly onto 0..100, so a cosine of 0.28 is 64 points and a cosine of 0 is 50 points. The obvious guess `cosine * 100` keeps or drops the wrong words in test_threshold_is_measured_in_similarity_points. A student also has to know the upper depth limit `MAX_DEPTH` (test_depth_outside_the_allowed_range_is_rejected), that phrases are stored as underscore-joined keys by `fold_word` (with `.lower()` the root 'new york' is never recognised on the path and reappears under its children in test_multiword_root_is_folded_before_excluding_the_path), that the branching factor is `self._fanout` (test_fanout_limits_children_and_maximum_depth_is_allowed), and that `self.neighbours` already gives the ranked cosine list with alphabetical ties (the dog -> cat/puppy tie in test_tree_follows_the_most_similar_words)."
+}

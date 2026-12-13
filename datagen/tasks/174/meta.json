@@ -1,0 +1,41 @@
+{
+  "task_id": "174",
+  "namespace": "bleuprint.corpus.CorpusBleu.record_segment",
+  "type": "method",
+  "class_name": "CorpusBleu",
+  "function_name": "record_segment",
+  "completion_path": "bleuprint/corpus.py",
+  "dependencies": {
+    "intra_class": [
+      "bleuprint.corpus.CorpusBleu._totals",
+      "bleuprint.corpus.CorpusBleu.max_order",
+      "bleuprint.corpus.CorpusBleu.lowercase"
+    ],
+    "intra_file": [
+      "bleuprint.corpus.stat_slots"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `record_segment` on `CorpusBleu` that takes a `hypothesis` string and a sequence of `references` and returns None, updating the scorer's statistics in place.",
+    "2. Raise `ValueError` if `references` is empty.",
+    "3. If the `self.lowercase` property is true, lower-case the hypothesis and every reference; then split the hypothesis and each reference on whitespace.",
+    "4. Choose the effective reference length: the reference length closest to the hypothesis length, preferring the shorter one on ties, e.g. `min((abs(len(ref) - len(hyp)), len(ref)) for ref in refs)[1]`.",
+    "5. Add the hypothesis length to `self._totals[0]` and the effective reference length to `self._totals[1]`, the two length positions of the flat statistics vector described by `stat_slots`.",
+    "6. Loop over the orders `n` from 1 to the `self.max_order` property and count the hypothesis n-grams (as tuples of tokens) in a `Counter`.",
+    "7. Build the highest count of each n-gram in any single reference, for example by OR-ing (`|=`) the references' n-gram Counters into one Counter.",
+    "8. Compute the clipped matches as the sum of `min(count, max_ref[gram])` over the hypothesis n-grams, and the n-gram total as `max(len(hyp) - n + 1, 0)` so short hypotheses never add negative counts.",
+    "9. Get the matches and total positions with `match_slot, total_slot = stat_slots(n)` and add the two numbers to `self._totals` at those positions."
+  ],
+  "tests": [
+    "tests/test_record_segment.py::test_single_segment_gives_expected_precisions_and_bleu",
+    "tests/test_record_segment.py::test_closest_reference_length_and_clipping_over_references",
+    "tests/test_record_segment.py::test_lengths_accumulate_over_segments_for_the_brevity_penalty",
+    "tests/test_record_segment.py::test_default_scorer_counts_up_to_four_grams",
+    "tests/test_record_segment.py::test_case_handling_follows_the_lowercase_setting",
+    "tests/test_record_segment.py::test_hypothesis_shorter_than_an_order_adds_no_ngrams",
+    "tests/test_record_segment.py::test_missing_references_are_rejected"
+  ],
+  "naive_solution": "def record_segment(self, hypothesis, references):\n    if not references:\n        raise ValueError(\"at least one reference is required\")\n    if self.lowercase:\n        hypothesis = hypothesis.lower()\n        references = [r.lower() for r in references]\n    hyp = hypothesis.split()\n    refs = [r.split() for r in references]\n    best_ref_len = min((abs(len(r) - len(hyp)), len(r)) for r in refs)[1]\n    self.hyp_len += len(hyp)\n    self.ref_len += best_ref_len\n    for n in range(1, self.max_order + 1):\n        hyp_ngrams = Counter(tuple(hyp[i:i + n]) for i in range(len(hyp) - n + 1))\n        clip = {}\n        for r in refs:\n            ref_ngrams = Counter(tuple(r[i:i + n]) for i in range(len(r) - n + 1))\n            for gram, c in ref_ngrams.items():\n                clip[gram] = max(clip.get(gram, 0), c)\n        self.matches[n - 1] += sum(min(c, clip.get(g, 0)) for g, c in hyp_ngrams.items())\n        self.totals[n - 1] += max(len(hyp) - n + 1, 0)\n",
+  "knowledge_notes": "The scorer keeps all statistics in one flat list `_totals`, laid out as [hypothesis length, effective reference length, matches_1, total_1, matches_2, total_2, ...]; the positions of each order's counters come from `stat_slots`, and `precisions`, `length_ratio` and `bleu` read that layout. A student who knows BLEU but not the layout writes to guessed attributes such as `hyp_len` or `matches[n - 1]` (or to positions 2..N for matches and N+1.. for totals), so every score test fails. The orders counted come from the read-only `max_order` property (test_single_segment_gives_expected_precisions_and_bleu uses 2, test_default_scorer_counts_up_to_four_grams uses 4), and case folding follows the `lowercase` property, including a value set through its setter after construction (test_case_handling_follows_the_lowercase_setting). test_closest_reference_length_and_clipping_over_references checks max-over-references clipping and the shorter-on-ties reference length, and test_hypothesis_shorter_than_an_order_adds_no_ngrams checks that the n-gram total is never negative."
+}

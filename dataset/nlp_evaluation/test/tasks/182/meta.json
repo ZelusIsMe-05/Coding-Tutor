@@ -1,0 +1,34 @@
+{
+  "task_id": "182",
+  "namespace": "plumbline.report.corpus_report",
+  "type": "function",
+  "class_name": null,
+  "function_name": "corpus_report",
+  "completion_path": "plumbline/report.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "plumbline.registry.lookup_scorer"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `corpus_report` that takes `hypotheses`, `references` and an iterable of metric names or `MetricId` members, and returns a dict from `MetricId` to float.",
+    "2. Raise `ValueError` if the two lists have different lengths, or if they are empty.",
+    "3. For each requested metric, resolve it with `lookup_scorer` from `plumbline.registry`, which accepts a `MetricId`, a canonical name such as 'wer' or an alias such as 'Word-Error-Rate' or 'f1' (case-insensitive, '-', '_' and spaces interchangeable) and raises `UnknownMetricError` for anything else.",
+    "4. If the scorer's `metric` id is already a key of the report, skip it, so each metric is scored once and the report keeps the order of first request.",
+    "5. Compute `scorer.stats(hyp, ref)` for every aligned sentence pair; each call returns a tuple of additive sufficient statistics (for example word edits and reference length for WER), computed on the project's normalized tokens.",
+    "6. Sum the statistics column-wise over all sentences (for example `[sum(col) for col in zip(*per_sentence)]`), apply `scorer.finish(totals)` to get the corpus score, and store it under `scorer.metric`.",
+    "7. Return the report dict."
+  ],
+  "tests": [
+    "tests/test_corpus_report.py::test_scores_are_micro_averaged_over_the_corpus",
+    "tests/test_corpus_report.py::test_aliases_names_and_ids_resolve_to_metric_keys",
+    "tests/test_corpus_report.py::test_metric_requested_twice_is_scored_once_in_first_request_order",
+    "tests/test_corpus_report.py::test_case_and_punctuation_do_not_count_as_errors",
+    "tests/test_corpus_report.py::test_unknown_metric_name_raises_the_registry_error",
+    "tests/test_corpus_report.py::test_misaligned_or_empty_corpora_are_rejected"
+  ],
+  "naive_solution": "def corpus_report(hypotheses, references, metrics):\n    if len(hypotheses) != len(references):\n        raise ValueError(\"hypotheses and references differ in length\")\n    if not references:\n        raise ValueError(\"empty corpus\")\n\n    def distance(a, b):\n        prev = list(range(len(b) + 1))\n        for i, x in enumerate(a, 1):\n            cur = [i]\n            for j, y in enumerate(b, 1):\n                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))\n            prev = cur\n        return prev[-1]\n\n    report = {}\n    for name in metrics:\n        metric = name if isinstance(name, MetricId) else MetricId(name.strip().lower().replace(\"-\", \"_\"))\n        if metric in report:\n            continue\n        if metric.value == \"wer\":\n            edits = sum(distance(h.lower().split(), r.lower().split()) for h, r in zip(hypotheses, references))\n            report[metric] = edits / sum(len(r.split()) for r in references)\n        elif metric.value == \"cer\":\n            edits = sum(distance(h.lower(), r.lower()) for h, r in zip(hypotheses, references))\n            report[metric] = edits / sum(len(r) for r in references)\n        else:\n            overlap = n_hyp = n_ref = 0\n            for h, r in zip(hypotheses, references):\n                h_toks, r_toks = h.lower().split(), r.lower().split()\n                remaining = list(r_toks)\n                for tok in h_toks:\n                    if tok in remaining:\n                        remaining.remove(tok)\n                        overlap += 1\n                n_hyp += len(h_toks)\n                n_ref += len(r_toks)\n            report[metric] = 2 * overlap / (n_hyp + n_ref) if n_hyp + n_ref else 0.0\n    return report\n",
+  "knowledge_notes": "Without the repository a student does not know that metrics are resolved by `plumbline.registry.lookup_scorer`, which maps aliases such as 'Word-Error-Rate', 'f1', 'bag-f1' and 'word error rate' to `MetricId` members and raises `UnknownMetricError` (a LookupError, not ValueError) for unknown names; nor that each Scorer already provides additive per-sentence `stats` and a `finish` formula built on the project's tokenization (lower-casing and stripping punctuation from token edges). A hand-written WER/CER/F1 that splits on whitespace gets different numbers (test_scores_are_micro_averaged_over_the_corpus, test_case_and_punctuation_do_not_count_as_errors), guessing names from the enum value fails on aliases (test_aliases_names_and_ids_resolve_to_metric_keys, test_metric_requested_twice_is_scored_once_in_first_request_order), and raising ValueError for 'meteor' fails test_unknown_metric_name_raises_the_registry_error. Averaging sentence scores instead of summing statistics gives 0.25 instead of 2/9 for WER."
+}

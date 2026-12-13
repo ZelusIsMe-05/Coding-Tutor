@@ -1,0 +1,41 @@
+{
+  "task_id": "148",
+  "namespace": "redpen.review.ReviewDesk.next_for_review",
+  "type": "method",
+  "class_name": "ReviewDesk",
+  "function_name": "next_for_review",
+  "completion_path": "redpen/review.py",
+  "dependencies": {
+    "intra_class": [
+      "redpen.review.ReviewDesk._segments",
+      "redpen.review.ReviewDesk._reviewed"
+    ],
+    "intra_file": [
+      "redpen.review.sentence_bleu",
+      "redpen.review.review_weight",
+      "redpen.review.ReviewTicket"
+    ],
+    "cross_file": [
+      "redpen.tokens.split_tokens"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `next_for_review` on `ReviewDesk` that takes an integer `k` and returns a list of `ReviewTicket` objects; raise a `ValueError` first if `k` is smaller than 1.",
+    "2. Loop over the `(seg_id, segment)` items of the dict `self._segments` and skip every id that is in the set `self._reviewed`.",
+    "3. Tokenize `segment.hypothesis` and `segment.reference` with `split_tokens` from `redpen.tokens`, which lower-cases and splits punctuation into separate tokens.",
+    "4. Score the pair with `sentence_bleu(hyp, ref)` (add-one smoothing on every n-gram order above unigrams) and compute the urgency with `review_weight(bleu, len(ref))`, which scales `1 - bleu` by the square root of the reference length capped at `LENGTH_CAP` tokens.",
+    "5. Push the tuple `(-weight, seg_id, bleu)` onto a list with `heapq.heappush`, so that the heap pops the highest weight first and breaks ties by the smaller segment id.",
+    "6. Pop entries with `heapq.heappop` until `k` tickets are collected or the heap is empty, build `ReviewTicket(seg_id, bleu, weight)` for each (turning the weight positive again), and return the list."
+  ],
+  "tests": [
+    "tests/test_next_for_review.py::test_punctuation_is_tokenized_before_scoring",
+    "tests/test_next_for_review.py::test_ticket_carries_smoothed_sentence_bleu_and_weight",
+    "tests/test_next_for_review.py::test_longer_references_make_equally_bad_segments_more_urgent",
+    "tests/test_next_for_review.py::test_length_weight_stops_growing_past_the_cap",
+    "tests/test_next_for_review.py::test_equal_urgency_is_ordered_by_segment_id",
+    "tests/test_next_for_review.py::test_reviewed_segments_are_skipped_and_k_caps_the_result",
+    "tests/test_next_for_review.py::test_non_positive_k_is_rejected"
+  ],
+  "naive_solution": "def next_for_review(self, k):\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n\n    def bleu(hyp, ref, max_n=4):\n        if not hyp:\n            return 0.0\n        log_p = 0.0\n        for n in range(1, max_n + 1):\n            h = Counter(tuple(hyp[i:i + n]) for i in range(len(hyp) - n + 1))\n            r = Counter(tuple(ref[i:i + n]) for i in range(len(ref) - n + 1))\n            match = sum(min(c, r[g]) for g, c in h.items())\n            total = max(len(hyp) - n + 1, 0)\n            log_p += math.log((match + 1) / (total + 1))\n        bp = 1.0 if len(hyp) >= len(ref) else math.exp(1 - len(ref) / len(hyp))\n        return bp * math.exp(log_p / max_n)\n\n    heap = []\n    for seg_id, seg in self.segments.items():\n        if seg_id in self.reviewed:\n            continue\n        hyp = seg.hypothesis.split()\n        ref = seg.reference.split()\n        score = bleu(hyp, ref)\n        weight = (1 - score) * len(ref)\n        heapq.heappush(heap, (-weight, seg_id, score))\n    return [ReviewTicket(seg_id, score, -w) for w, seg_id, score in heapq.nsmallest(k, heap)]\n",
+  "knowledge_notes": "The trap is the project's scoring and weighting. `sentence_bleu` smooths every order above unigrams with add-one but returns 0.0 when no unigram matches, so plain BLEU, add-one on all orders or other smoothing give different scores in test_ticket_carries_smoothed_sentence_bleu_and_weight and test_punctuation_is_tokenized_before_scoring. `review_weight` multiplies 1 - bleu by sqrt(min(reference length, 25)); weighting by 1 - bleu alone breaks test_longer_references_make_equally_bad_segments_more_urgent, and an uncapped length breaks test_length_weight_stops_growing_past_the_cap. `split_tokens` lower-cases and splits off punctuation, so `str.split()` scores 'Hello, world!' as a total miss (test_punctuation_is_tokenized_before_scoring). A student also has to know that segments live in `self._segments` as `Segment` objects, that reviewed ids are kept in `self._reviewed` (test_reviewed_segments_are_skipped_and_k_caps_the_result), and that `ReviewTicket` takes seg_id, bleu, weight."
+}

@@ -1,0 +1,43 @@
+{
+  "task_id": "190",
+  "namespace": "nametag.hmm.history_counts",
+  "type": "function",
+  "class_name": null,
+  "function_name": "history_counts",
+  "completion_path": "nametag/hmm.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "nametag.hmm.START",
+      "nametag.hmm.STOP",
+      "nametag.hmm._sentence_tags"
+    ],
+    "cross_file": [
+      "nametag.tagsets.lookup_tagset",
+      "nametag.tagsets.Tagset.coarsen"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function named `history_counts` that takes `tagged_sentences`, an optional `order` (default 2) and an optional `tagset` name (default \"ud\"), and returns a `Counter`.",
+    "2. Raise `ValueError` if `order` is smaller than 1.",
+    "3. Resolve the tagset with `lookup_tagset(tagset)` from `nametag.tagsets`; it ignores case and surrounding spaces, follows aliases such as \"penn\" -> \"ptb\", and raises `UnknownTagset` for unknown names, which should propagate.",
+    "4. Create an empty `Counter` for the results.",
+    "5. For each sentence, get its tags in order with `_sentence_tags(sentence)`, which accepts both (word, tag) pairs and \"word/TAG\" strings split on the last slash.",
+    "6. Collapse every tag with the resolved tagset's `coarsen(tag)` method, which matches case-insensitively and returns the fallback tag \"X\" for tags the tagset does not know; skip the sentence if it has no tags.",
+    "7. Start the history as `deque([START] * (order - 1), maxlen=order - 1)`, where `START` is the module's start symbol \"*\".",
+    "8. Loop over the coarse tags followed by the module's `STOP` symbol (\"STOP\"); for each one add 1 to `counts[(tuple(history), tag)]`, then append the tag to the history so the deque slides forward.",
+    "9. Return the counter."
+  ],
+  "tests": [
+    "tests/test_history_counts.py::test_bigram_histories_include_sentence_boundaries",
+    "tests/test_history_counts.py::test_trigram_histories_are_padded_with_two_start_symbols",
+    "tests/test_history_counts.py::test_penn_alias_coarsens_tags_and_counts_accumulate",
+    "tests/test_history_counts.py::test_slash_strings_are_split_on_the_last_slash",
+    "tests/test_history_counts.py::test_tags_unknown_to_the_tagset_fall_back",
+    "tests/test_history_counts.py::test_unigram_order_skips_empty_sentences",
+    "tests/test_history_counts.py::test_unknown_tagset_raises_the_registry_error",
+    "tests/test_history_counts.py::test_order_below_one_is_rejected"
+  ],
+  "naive_solution": "def history_counts(tagged_sentences, order=2, tagset=\"ud\"):\n    if order < 1:\n        raise ValueError(\"order must be at least 1\")\n    counts = Counter()\n    for sentence in tagged_sentences:\n        tags = []\n        for token in sentence:\n            if isinstance(token, str):\n                _, tag = token.split(\"/\")\n            else:\n                _, tag = token\n            tags.append(tag.upper())\n        if not tags:\n            continue\n        history = deque([\"<s>\"] * (order - 1), maxlen=order - 1)\n        for tag in tags + [\"</s>\"]:\n            counts[(tuple(history), tag)] += 1\n            history.append(tag)\n    return counts\n",
+  "knowledge_notes": "A student who sees only the docstring does not know the boundary symbols are START='*' and STOP='STOP' (the usual '<s>'/'</s>' guess fails every count test), that tagsets are resolved through the registry function `lookup_tagset` (aliases like ' Penn ', case-insensitive, `UnknownTagset` for 'brown'), that fine tags are collapsed with `Tagset.coarsen` (NNS/nns -> NOUN, CD -> NUM, unknown XYZ -> X), or that `_sentence_tags` splits 'word/TAG' strings on the last slash ('1/2/CD'). test_penn_alias_coarsens_tags_and_counts_accumulate and test_tags_unknown_to_the_tagset_fall_back catch a missing registry lookup and coarsening, test_unknown_tagset_raises_the_registry_error catches ignoring the tagset name, test_slash_strings_are_split_on_the_last_slash catches a plain split, and the boundary tests catch guessed padding symbols."
+}

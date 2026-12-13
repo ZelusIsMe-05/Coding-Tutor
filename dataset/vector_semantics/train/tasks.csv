@@ -3,3 +3,5 @@ task_id,fold,namespace,kind
 121,1,vicinal.ingest.absorb_lines,function
 129,2,sememe.weights.ppmi_weights,function
 139,3,semfield.store.VectorStore.nearest,method
+147,4,thesaurex.graph.RelatednessGraph.expand_related,method
+191,3,epochal.cooccur.weigh_contexts,function

@@ -7,3 +7,4 @@ task_id,fold,namespace,kind
 094,0,rootstock.stripper.SuffixStripper.stem_word,method
 100,1,compositor.hyphenation.Hyphenator.split_to_fit,method
 115,2,affixal.spelling.attach_suffix,function
+149,3,stemlet.suffixes.SuffixStemmer.top_parses,method

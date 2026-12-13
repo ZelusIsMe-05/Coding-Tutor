@@ -1,0 +1,40 @@
+{
+  "task_id": "151",
+  "namespace": "joinery.linkage.pair_up",
+  "type": "function",
+  "class_name": null,
+  "function_name": "pair_up",
+  "completion_path": "joinery/linkage.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "joinery.linkage.MIN_SIMILARITY"
+    ],
+    "cross_file": [
+      "joinery.scoring.trigram_dice"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `pair_up` that takes two sequences of strings `left` and `right` and an optional `min_score` (default None), and returns a list of `(left_index, right_index, score)` tuples.",
+    "2. Use the module constant `MIN_SIMILARITY` (0.62) as the threshold when `min_score` is None; otherwise use `min_score`.",
+    "3. Raise `ValueError` if the threshold is not greater than 0 and at most 1.",
+    "4. Enumerate every combination of records with `itertools.product(enumerate(left), enumerate(right))`, which yields nothing when either list is empty.",
+    "5. Score each combination with `trigram_dice(a, b)` from `joinery.scoring`, the Dice coefficient of the multisets of character trigrams of the case-folded, whitespace-collapsed strings padded with two leading spaces and one trailing space.",
+    "6. Keep a candidate `(-score, i, j)` only when the score is greater than or equal to the threshold.",
+    "7. Sort the candidates, which orders them by score descending, then left index, then right index.",
+    "8. Walk the sorted candidates while tracking the linked left and right indices in two sets, skipping a candidate when either index is already linked.",
+    "9. For an accepted candidate, add both indices to the sets and record `(i, j, round(score, 3))`.",
+    "10. Return the recorded links sorted by left index."
+  ],
+  "tests": [
+    "tests/test_pair_up.py::test_links_records_with_trigram_scores",
+    "tests/test_pair_up.py::test_default_threshold_separates_close_scores",
+    "tests/test_pair_up.py::test_highest_score_is_linked_first",
+    "tests/test_pair_up.py::test_ties_go_to_smaller_indices",
+    "tests/test_pair_up.py::test_explicit_min_score_overrides_the_default",
+    "tests/test_pair_up.py::test_invalid_min_score_is_rejected",
+    "tests/test_pair_up.py::test_empty_side_gives_no_links"
+  ],
+  "naive_solution": "def pair_up(left, right, min_score=None):\n    import difflib\n\n    threshold = 0.8 if min_score is None else min_score\n    if not 0 < threshold <= 1:\n        raise ValueError(\"min_score must be in (0, 1]\")\n    candidates = []\n    for (i, a), (j, b) in itertools.product(enumerate(left), enumerate(right)):\n        a_norm = \" \".join(a.lower().split())\n        b_norm = \" \".join(b.lower().split())\n        score = difflib.SequenceMatcher(None, a_norm, b_norm).ratio()\n        if score >= threshold:\n            candidates.append((-score, i, j))\n    candidates.sort()\n    used_left, used_right, links = set(), set(), []\n    for neg_score, i, j in candidates:\n        if i in used_left or j in used_right:\n            continue\n        used_left.add(i)\n        used_right.add(j)\n        links.append((i, j, round(-neg_score, 3)))\n    return sorted(links)\n",
+  "knowledge_notes": "The default threshold is the module constant `MIN_SIMILARITY = 0.62`, which cannot be guessed: test_default_threshold_separates_close_scores has one pair at 18/28 = 0.643 that must be kept and one at 14/23 = 0.609 that must be dropped, so the usual guesses 0.5, 0.6, 0.65, 0.7 or 0.8 all fail. The project's similarity is `trigram_dice` from `joinery.scoring` (Dice over padded character trigrams of folded text), not difflib's ratio or Levenshtein: the exact rounded scores in test_links_records_with_trigram_scores, test_highest_score_is_linked_first and test_explicit_min_score_overrides_the_default (0.769, 0.7, 0.72, 0.609) only come out of that helper."
+}

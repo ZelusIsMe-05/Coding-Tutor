@@ -1,0 +1,39 @@
+{
+  "task_id": "154",
+  "namespace": "jostle.mentions.CandidatePool.flatten",
+  "type": "method",
+  "class_name": "CandidatePool",
+  "function_name": "flatten",
+  "completion_path": "jostle/mentions.py",
+  "dependencies": {
+    "intra_class": [
+      "jostle.mentions.CandidatePool.active"
+    ],
+    "intra_file": [
+      "jostle.mentions._precedence"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method `flatten(self)` on `CandidatePool` that takes no arguments and returns a list of `Mention` objects.",
+    "2. Read the candidates that currently take part from the read-only property `self.active`, which keeps only candidates whose score is at or above the threshold set through the `threshold` property.",
+    "3. Sort those candidates with `_precedence` as the key: higher score first, then the longer span, then the earlier start, then the label alphabetically.",
+    "4. Prepare an empty list of kept mentions and an empty set of covered token positions.",
+    "5. For each candidate in that order, take its token positions `range(mention.start, mention.end)` (end is exclusive).",
+    "6. Skip the candidate if any of those positions is already in the covered set.",
+    "7. Otherwise append the candidate to the kept list and add all of its positions to the covered set.",
+    "8. Sort the kept mentions by their `start` and return the list (empty when no candidate takes part)."
+  ],
+  "tests": [
+    "tests/test_flatten.py::test_disjoint_candidates_are_kept_in_text_order",
+    "tests/test_flatten.py::test_higher_score_wins_an_overlap",
+    "tests/test_flatten.py::test_equal_scores_prefer_the_longer_span",
+    "tests/test_flatten.py::test_equal_score_and_length_prefer_the_earlier_start",
+    "tests/test_flatten.py::test_identical_spans_are_settled_by_label",
+    "tests/test_flatten.py::test_candidates_below_threshold_do_not_take_part",
+    "tests/test_flatten.py::test_threshold_changes_apply_to_later_calls",
+    "tests/test_flatten.py::test_pool_without_qualifying_candidates_gives_no_mentions"
+  ],
+  "naive_solution": "def flatten(self):\n    candidates = [m for m in self.candidates if m.score >= self.threshold]\n    candidates.sort(key=lambda m: (-m.score, m.start))\n    kept = []\n    used = set()\n    for m in candidates:\n        span = set(range(m.start, m.end))\n        if span & used:\n            continue\n        kept.append(m)\n        used |= span\n    return sorted(kept, key=lambda m: m.start)\n",
+  "knowledge_notes": "The candidates live in a private list and are exposed, already filtered by the threshold, only through the `active` property, so a student guessing `self.candidates` fails every test. The tie-break rule lives in the `_precedence` key function: equal scores prefer the longer span, then the earlier start, then the alphabetically first label. The natural guess (score, then start, insertion order otherwise) keeps 'PER' [0, 2) instead of the longer 'ORG' [1, 4) in test_equal_scores_prefer_the_longer_span and keeps 'PER' instead of 'MISC' in test_identical_spans_are_settled_by_label."
+}

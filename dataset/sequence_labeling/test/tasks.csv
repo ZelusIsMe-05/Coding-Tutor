@@ -4,3 +4,8 @@ task_id,fold,namespace,kind
 124,2,lattice.emissions.estimate_emissions,function
 132,3,chunkwise.hmm.HmmTagger.ambiguity_classes,method
 142,4,entitled.patterns.PatternChunker.chunk_tags,method
+154,0,jostle.mentions.CandidatePool.flatten,method
+164,1,chronotag.transcript.TimedTranscript.timed_mentions,method
+172,2,spanlore.inventory.entity_inventory,function
+180,3,bunting.codec.SpanCodec.extract_spans,method
+194,4,cairn.gazetteer.overlay_gazetteer,function

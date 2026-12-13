@@ -55,15 +55,20 @@ python freerun/make_split.py assign train 201       # gán task mới (fold tự
 
 Chạy `build` lại mỗi khi có task mới, hoặc khi có hội thoại mới tải về từ Kaggle vào `output_gen/`.
 
-## Hiện trạng (11/12/2026)
+## Hiện trạng (13/12/2026)
 
 | | Task đã có / mục tiêu | Theo domain | Hội thoại vanilla Qwen | Student pass (low / med / high) |
 |---|---|---|---|---|
-| train | 64 / 100 | 6 domain cũ: 8 mỗi domain; 4 domain mới: 4 mỗi domain | 120 (chỉ task 061–100) | 5 / 5 / 7 |
-| test | 80 / 100 | 6 domain cũ: 10 mỗi domain; 4 domain mới: 5 mỗi domain | 180 (chỉ task 001–060) | 5 / 7 / 16 |
+| train | 76 / 100 | annotation_corpora, text_retrieval: 8; morphology, ngram_models, string_similarity, tokenization: 9; 4 domain mới: 6 mỗi domain | 120 (chỉ task 061–100) | 5 / 5 / 7 |
+| test | 100 / 100 | 10 mỗi domain | 180 (chỉ task 001–060) | 5 / 7 / 16 |
 
 - 4 domain mới: text_classification, sequence_labeling, vector_semantics, nlp_evaluation.
 - Seed của task 101–200 tạo bằng `datagen/add_seeds.py`.
-- 44 task 101–144 đã sinh xong, đều pass, nhưng chưa có hội thoại vanilla.
-- Còn 56 task chưa sinh (145–200): 36 train, 20 test. Để sinh tiếp, chạy `datagen\state\run_gen_101_200.cmd`, nhớ sửa `STOP_AT` ở đầu file.
-- Hiện cv5 chưa đều (các fold có 32/32/32/26/22 task). Khi đủ 200 task, mỗi fold có 40.
+- 76 task từ 101 trở lên đã sinh xong, đều pass, nhưng chưa có hội thoại vanilla.
+- Test đã đủ. Còn 24 task train chưa sinh, chia theo quota (mỗi phiên 4 task tốn khoảng 15–25% quota 5 giờ, tối đa 3 phiên mỗi cửa sổ):
+  - đợt 2 (còn lại): 157–160, 161 162 183 184
+  - đợt 3: 167–170, 175–178, 185–188
+  - đợt 4: 197–200
+
+  Mỗi phiên chạy `python datagen/run_gen.py --task-ids <4 id> --max-batches 1 --max-consecutive-errors 1`.
+- Hiện cv5 chưa đều (các fold có 36/36/36/38/30 task). Khi đủ 200 task, mỗi fold có 40.

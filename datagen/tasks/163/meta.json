@@ -1,0 +1,38 @@
+{
+  "task_id": "163",
+  "namespace": "bagful.naive_bayes.train_multinomial",
+  "type": "function",
+  "class_name": null,
+  "function_name": "train_multinomial",
+  "completion_path": "bagful/naive_bayes.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "bagful.errors.EmptyClassError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `train_multinomial` that takes tokenized `docs`, their `labels`, an optional `classes` sequence (default None) and a smoothing constant `alpha` (default 1.0), and returns a pair `(log_priors, log_likelihoods)`.",
+    "2. Raise `ValueError` when `docs` and `labels` differ in length, when `docs` is empty, or when `alpha` is not positive.",
+    "3. Fix the class order: `list(classes)` when classes are given, otherwise `sorted(set(labels))`.",
+    "4. Group the documents into a dict that has one empty list per class in that order, appending each document to its label's list and raising `ValueError` when a label is not one of the classes.",
+    "5. Walk the classes in order and raise `EmptyClassError(label)` from `bagful.errors` for the first class whose list is empty; it is a `TrainingError` (not a `ValueError`) and it keeps the class name in its `label` attribute.",
+    "6. Build the shared vocabulary as the sorted union of the tokens of all documents, for example with `functools.reduce(set.union, (set(doc) for doc in docs), set())`.",
+    "7. For each class, add up its documents' token counts into one `Counter` with `functools.reduce`.",
+    "8. Set the class log prior to `math.log(number of class documents / len(docs))`.",
+    "9. Compute the denominator as the class's total token count plus `alpha * len(vocabulary)`, and set the log likelihood of every vocabulary word to `math.log((count + alpha) / denominator)`.",
+    "10. Return the priors dict and the likelihoods dict, both filled in class order."
+  ],
+  "tests": [
+    "tests/test_train_multinomial.py::test_log_priors_follow_document_share_in_sorted_class_order",
+    "tests/test_train_multinomial.py::test_likelihoods_are_smoothed_over_the_shared_vocabulary",
+    "tests/test_train_multinomial.py::test_alpha_controls_the_smoothing",
+    "tests/test_train_multinomial.py::test_explicit_class_order_is_kept",
+    "tests/test_train_multinomial.py::test_requested_class_without_documents_raises_empty_class_error",
+    "tests/test_train_multinomial.py::test_label_outside_requested_classes_is_a_value_error",
+    "tests/test_train_multinomial.py::test_invalid_inputs_are_rejected"
+  ],
+  "naive_solution": "def train_multinomial(docs, labels, classes=None, alpha=1.0):\n    import math\n    from collections import Counter\n\n    if len(docs) != len(labels):\n        raise ValueError(\"docs and labels must have the same length\")\n    if not docs:\n        raise ValueError(\"no documents\")\n    if alpha <= 0:\n        raise ValueError(\"alpha must be positive\")\n    order = list(classes) if classes is not None else sorted(set(labels))\n    for label in labels:\n        if label not in order:\n            raise ValueError(f\"unknown label {label!r}\")\n    vocab = sorted({tok for doc in docs for tok in doc})\n    priors = {}\n    likelihoods = {}\n    for c in order:\n        class_docs = [d for d, l in zip(docs, labels) if l == c]\n        if not class_docs:\n            raise ValueError(f\"class {c!r} has no documents\")\n        counts = Counter(tok for d in class_docs for tok in d)\n        total = sum(counts.values()) + alpha * len(vocab)\n        priors[c] = math.log(len(class_docs) / len(docs))\n        likelihoods[c] = {w: math.log((counts[w] + alpha) / total) for w in vocab}\n    return priors, likelihoods\n",
+  "knowledge_notes": "Everything about the math is spelled out in the docstring, so the only repository knowledge is the error contract: a requested class with no training document must raise bagful.errors.EmptyClassError(label), a TrainingError that is deliberately not a ValueError and that stores the class name in `.label`. A student without the repository raises ValueError (or an ad-hoc exception), which fails test_requested_class_without_documents_raises_empty_class_error. The other tests pin the class order, the shared-vocabulary smoothing and the plain ValueError cases, so the custom exception must be raised in exactly that one situation."
+}
