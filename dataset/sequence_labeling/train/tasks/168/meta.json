@@ -1,0 +1,41 @@
+{
+  "task_id": "168",
+  "namespace": "tracery.decode.best_tag_sequence",
+  "type": "function",
+  "class_name": null,
+  "function_name": "best_tag_sequence",
+  "completion_path": "tracery/decode.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "tracery.decode.BOUNDARY",
+      "tracery.decode.candidate_tags",
+      "tracery.decode.emission_cost"
+    ],
+    "cross_file": [
+      "tracery.costs.cost_to_logprob"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `best_tag_sequence` that takes `words`, `tags`, `transitions` and `emissions` and returns a tuple of the best tag list and its natural-log probability; return `([], 0.0)` right away when `words` is empty.",
+    "2. Build the first column as a dict: for every tag in `candidate_tags(words[0], tags)` (closed-class words such as 'the' keep only their fixed tag) that has a cost in `transitions[BOUNDARY]`, where `BOUNDARY` is the module's boundary symbol '#', store that transition cost plus `emission_cost(emissions, tag, words[0])`.",
+    "3. For every later word, loop over `candidate_tags(word, tags)` and over the previous column, skip previous tags that have no transition to the tag, and keep the cheapest previous total plus transition cost, replacing it only when strictly cheaper so the earlier tag wins ties, together with a back-pointer to that previous tag.",
+    "4. Add `emission_cost(emissions, tag, word)` to every reached tag to form the new column (the lookup is lower-cased, an unknown hyphenated word falls back recursively to the part after its first hyphen, and any other unknown word costs a fixed 1000), and append the back-pointer dict to a list.",
+    "5. After the last word, add to each tag in the column its transition cost to `BOUNDARY`, dropping tags that have no such transition.",
+    "6. If no tag is left, raise a `ValueError`; otherwise pick the cheapest final tag with `min` over the dict, which keeps the first-listed tag on ties.",
+    "7. Rebuild the path by starting from that tag and following the back-pointer dicts in reverse order, then reverse the collected tags.",
+    "8. Convert the final total cost with `cost_to_logprob` from `tracery.costs` (costs are hundredths of a bit, so a cost of 100 is ln(0.5)) and return `(path, logprob)`."
+  ],
+  "tests": [
+    "tests/test_decode.py::test_decodes_the_cheapest_path_with_its_log_probability",
+    "tests/test_decode.py::test_unseen_word_pays_a_penalty_instead_of_blocking",
+    "tests/test_decode.py::test_hyphenated_word_backs_off_to_its_last_part",
+    "tests/test_decode.py::test_path_pays_the_final_boundary_transition",
+    "tests/test_decode.py::test_function_words_keep_their_closed_class_tag",
+    "tests/test_decode.py::test_ties_keep_the_tag_listed_first",
+    "tests/test_decode.py::test_no_possible_path_raises",
+    "tests/test_decode.py::test_empty_sentence_has_empty_path"
+  ],
+  "naive_solution": "def best_tag_sequence(words, tags, transitions, emissions):\n    if not words:\n        return [], 0.0\n    boundary = \"<s>\"\n    unknown = 10000\n\n    def emit(tag, word):\n        return emissions.get(tag, {}).get(word.lower(), unknown)\n\n    best = [{t: transitions[boundary][t] + emit(t, words[0]) for t in tags if t in transitions.get(boundary, {})}]\n    back = [{}]\n    for i in range(1, len(words)):\n        best.append({})\n        back.append({})\n        for tag in tags:\n            options = [(cost + transitions[prev][tag], prev) for prev, cost in best[i - 1].items()\n                       if tag in transitions.get(prev, {})]\n            if options:\n                cost, prev = min(options, key=lambda o: o[0])\n                best[i][tag] = cost + emit(tag, words[i])\n                back[i][tag] = prev\n    finals = {t: c + transitions[t][boundary] for t, c in best[-1].items() if boundary in transitions.get(t, {})}\n    if not finals:\n        raise ValueError(\"no tag sequence fits the sentence\")\n    tag = min(finals, key=finals.get)\n    total = finals[tag]\n    path = [tag]\n    for i in range(len(words) - 1, 0, -1):\n        tag = back[i][tag]\n        path.append(tag)\n    return path[::-1], -float(total)\n",
+  "knowledge_notes": "A student without the repository has to guess the boundary symbol ('#', not '<s>'), the fallback cost for unseen words (a fixed 1000, with a recursive back-off from 'guide-dog' to 'dog'), that closed-class words such as 'the' may only be DET, and that costs are hundredths of a bit so the log probability is -cost / 100 * ln 2. Every table-based test fails on a wrong boundary symbol; 'the cat runs' and 'The guide-dog barks' check the emission fallback through the log probability; 'The band' with a music-domain model checks the closed-class restriction; 'the dog park' and ['The'] check the final boundary transition; all log probabilities check the cost conversion."
+}

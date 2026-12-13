@@ -1,0 +1,41 @@
+{
+  "task_id": "162",
+  "namespace": "querent.boolean.boolean_match",
+  "type": "function",
+  "class_name": null,
+  "function_name": "boolean_match",
+  "completion_path": "querent/boolean.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "querent.boolean.docs_for"
+    ],
+    "cross_file": [
+      "querent.validation.check_clauses",
+      "querent.analysis.analyze_term"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `boolean_match` that takes an inverted `index` and a `query` mapping clause names to lists of raw terms, and returns a list of `(doc_id, score)` tuples.",
+    "2. Call `check_clauses(query)` from `querent.validation` before anything else and let its `QueryError` propagate, because the tests check its codes: Q101 unknown clause, Q102 a clause that is not a list or tuple of real terms, Q103 no must or should term, Q104 a term both in must and must_not.",
+    "3. Build a dict comprehension over the clause names 'must', 'should' and 'must_not' whose values are set comprehensions of the clause's terms passed through `analyze_term` from `querent.analysis` (lower-case, strip punctuation, fold 'ies' to 'y' and drop a plural 's'); a missing clause gives an empty set.",
+    "4. Build a dict comprehension `hits` that maps every analyzed term of every clause to `docs_for(index, term)`, which collects the documents of every 'field:term' key of the index, so a term found in any field matches.",
+    "5. If the must set is not empty, start the candidates as the intersection of the hit sets of all must terms (`set.intersection(*...)`).",
+    "6. Otherwise, start the candidates as the union of the hit sets of all should terms (`set().union(*...)`).",
+    "7. Remove from the candidates every document found in the hit set of any must_not term.",
+    "8. Score the candidates with a dict comprehension: for each document, count how many analyzed should terms have it in their hit set.",
+    "9. Return the score items sorted by score descending and then by document id ascending, for example with the key `(-score, doc_id)`."
+  ],
+  "tests": [
+    "tests/test_boolean_match.py::test_required_terms_are_analyzed_and_match_any_field",
+    "tests/test_boolean_match.py::test_should_terms_alone_rank_by_number_of_matches",
+    "tests/test_boolean_match.py::test_must_not_removes_documents_and_should_only_boosts",
+    "tests/test_boolean_match.py::test_query_without_match_returns_empty_list",
+    "tests/test_boolean_match.py::test_unknown_clause_is_reported_with_its_code",
+    "tests/test_boolean_match.py::test_bare_string_clause_is_reported_with_its_code",
+    "tests/test_boolean_match.py::test_query_without_positive_terms_is_reported_with_its_code",
+    "tests/test_boolean_match.py::test_term_both_required_and_excluded_is_reported_with_its_code"
+  ],
+  "naive_solution": "def boolean_match(index, query):\n    allowed = {\"must\", \"should\", \"must_not\"}\n    unknown = set(query) - allowed\n    if unknown:\n        raise ValueError(f\"unknown clauses: {sorted(unknown)}\")\n    must = {t.lower() for t in query.get(\"must\", [])}\n    should = {t.lower() for t in query.get(\"should\", [])}\n    must_not = {t.lower() for t in query.get(\"must_not\", [])}\n    if not must and not should:\n        raise ValueError(\"a query needs a must or should term\")\n    postings = {t: set(index.get(t, {})) for t in must | should | must_not}\n    if must:\n        candidates = set.intersection(*(postings[t] for t in must))\n    else:\n        candidates = set().union(*(postings[t] for t in should))\n    for t in must_not:\n        candidates -= postings[t]\n    scores = {d: sum(d in postings[t] for t in should) for d in candidates}\n    return sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))\n",
+  "knowledge_notes": "Without the repository a student does not know that the index keys are field-qualified ('title:cat'), which `docs_for` handles; that terms must go through `analyze_term` (plural folding: Cats -> cat, stories -> story, but glass stays glass); or that validation is done by `check_clauses`, whose `QueryError` carries the codes Q101-Q104 that the tests check. A plain `index.get(term.lower())` finds nothing (test_required_terms_are_analyzed_and_match_any_field, test_should_terms_alone_rank_by_number_of_matches, test_must_not_removes_documents_and_should_only_boosts), and raising ValueError or iterating a bare string fails the four code tests."
+}

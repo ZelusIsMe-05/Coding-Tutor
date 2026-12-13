@@ -1,0 +1,38 @@
+{
+  "task_id": "161",
+  "namespace": "inkhorn.agreement.disagreement_windows",
+  "type": "function",
+  "class_name": null,
+  "function_name": "disagreement_windows",
+  "completion_path": "inkhorn/agreement.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "inkhorn.agreement.token_disagreement",
+      "inkhorn.agreement.Hotspot"
+    ],
+    "cross_file": [
+      "inkhorn.tagset.canonical_tag",
+      "inkhorn.errors.AlignmentError"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `disagreement_windows` that takes two raw tag sequences `first` and `second`, an optional `width` (default 5) and an optional `min_rate` (default 0.5), and returns a list of `Hotspot` records.",
+    "2. Raise `ValueError` if `width` is below 1, and raise `AlignmentError` from `inkhorn.errors` if the two sequences do not have the same length.",
+    "3. Create a `deque(maxlen=width)` that will hold the per-token costs of the current window, and an empty list for the hotspots.",
+    "4. Loop over `enumerate(zip(first, second))`; clean both tags with `canonical_tag` from `inkhorn.tagset` (it keeps the part before '|', drops '?' marks and one BIOES/BILOU prefix, upper-cases, maps aliases such as PERSON to PER or GPE to LOC, and turns '', '_' and '-' into 'O'), then append `token_disagreement(clean_a, clean_b)` to the deque: 0.0 for equal tags, 0.5 for two different entity types, 1.0 when only one side marks an entity.",
+    "5. Once the deque holds `width` costs, compute their average; if it is at least `min_rate`, append `Hotspot(start=index - width + 1, stop=index + 1, rate=average)`, where `stop` is exclusive.",
+    "6. After the loop, return the list of hotspots, which is already ordered by start index."
+  ],
+  "tests": [
+    "tests/test_disagreement_windows.py::test_spelling_variants_of_the_same_tag_do_not_disagree",
+    "tests/test_disagreement_windows.py::test_type_clash_costs_half_of_a_missed_entity",
+    "tests/test_disagreement_windows.py::test_overlapping_windows_are_reported_in_order",
+    "tests/test_disagreement_windows.py::test_default_width_and_threshold",
+    "tests/test_disagreement_windows.py::test_text_shorter_than_the_window_has_no_hotspot",
+    "tests/test_disagreement_windows.py::test_tag_sequences_of_different_length_raise_alignment_error",
+    "tests/test_disagreement_windows.py::test_width_below_one_is_rejected"
+  ],
+  "naive_solution": "def disagreement_windows(first, second, width=5, min_rate=0.5):\n    if width < 1:\n        raise ValueError(\"width must be at least 1\")\n    if len(first) != len(second):\n        raise ValueError(\"tag sequences must have the same length\")\n\n    def clean(tag):\n        tag = tag.strip().upper()\n        if tag.startswith((\"B-\", \"I-\")):\n            tag = tag[2:]\n        return tag or \"O\"\n\n    costs = [0.0 if clean(a) == clean(b) else 1.0 for a, b in zip(first, second)]\n    hotspots = []\n    for start in range(len(costs) - width + 1):\n        rate = sum(costs[start:start + width]) / width\n        if rate >= min_rate:\n            hotspots.append(Hotspot(start, start + width, rate))\n    return hotspots\n",
+  "knowledge_notes": "Without the repository a student cannot know the cleaning rules of `canonical_tag` (secondary labels after '|', '?' marks, BIOES/BILOU prefixes such as S- and U-, aliases PERSON->PER, GPE->LOC, ORGANIZATION->ORG, '_' and '-' as outside), the weighting of `token_disagreement` (a clash between two entity types costs 0.5, a missed entity 1.0), the `Hotspot` field names (`start`, exclusive `stop`, `rate`) or that mismatched lengths raise `AlignmentError`, which is not a ValueError. test_spelling_variants_of_the_same_tag_do_not_disagree catches the cleaning trap, test_type_clash_costs_half_of_a_missed_entity, test_overlapping_windows_are_reported_in_order and test_default_width_and_threshold catch the weighting trap, and test_tag_sequences_of_different_length_raise_alignment_error catches the exception."
+}

@@ -1,0 +1,37 @@
+{
+  "task_id": "157",
+  "namespace": "bagpipe.logistic.LogisticScorer.decode_weights",
+  "type": "method",
+  "class_name": "LogisticScorer",
+  "function_name": "decode_weights",
+  "completion_path": "bagpipe/logistic.py",
+  "dependencies": {
+    "intra_class": [
+      "bagpipe.logistic.LogisticScorer._from_millibans"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `decode_weights` on `LogisticScorer` that takes a `blob` of bytes and returns a tuple `(bias, weights)` without modifying the scorer.",
+    "2. Read the header with `struct.unpack_from(\"<Hi\", blob, 0)` to get the feature count (unsigned 16-bit) and the raw bias (signed 32-bit), and start the read offset at `struct.calcsize(\"<Hi\")`, which is 6.",
+    "3. Wrap all the reading in `try`/`except struct.error` and re-raise it as `ValueError`, because `struct.error` is not a `ValueError` and a short blob must raise `ValueError`.",
+    "4. For each of the `count` records, read the one-byte name length with `struct.unpack_from(\"<B\", blob, offset)` and advance the offset by 1.",
+    "5. Raise `ValueError` if fewer than that many bytes remain, otherwise decode that many bytes as UTF-8 to get the feature name and advance the offset by the byte length.",
+    "6. Read the raw weight with `struct.unpack_from(\"<i\", blob, offset)`, advance the offset by 4, raise `ValueError` if the name is already in the result dict, and store `self._from_millibans(raw_weight)`, which converts millibans to nats by multiplying by ln(10)/1000.",
+    "7. After the loop, raise `ValueError` if the offset is not equal to `len(blob)`, because leftover bytes mean a corrupt blob.",
+    "8. Return `(self._from_millibans(raw_bias), weights)`, with the weights dict in the order the records appeared."
+  ],
+  "tests": [
+    "tests/test_decode_weights.py::test_hand_built_blob_is_converted_to_nats",
+    "tests/test_decode_weights.py::test_round_trip_keeps_weights_within_one_storage_step",
+    "tests/test_decode_weights.py::test_name_lengths_count_utf8_bytes",
+    "tests/test_decode_weights.py::test_empty_model_has_only_a_bias",
+    "tests/test_decode_weights.py::test_truncated_blob_raises_value_error",
+    "tests/test_decode_weights.py::test_leftover_bytes_are_rejected",
+    "tests/test_decode_weights.py::test_repeated_feature_is_rejected",
+    "tests/test_decode_weights.py::test_scorer_loaded_from_bytes_keeps_its_margins"
+  ],
+  "naive_solution": "def decode_weights(self, blob):\n    if len(blob) < 6:\n        raise ValueError(\"blob is too short for the header\")\n    count, raw_bias = struct.unpack_from(\"<Hi\", blob, 0)\n    offset = 6\n    weights = {}\n    for _ in range(count):\n        if offset >= len(blob):\n            raise ValueError(\"truncated blob\")\n        length = blob[offset]\n        offset += 1\n        if offset + length + 4 > len(blob):\n            raise ValueError(\"truncated blob\")\n        name = blob[offset:offset + length].decode(\"utf-8\")\n        offset += length\n        (raw,) = struct.unpack_from(\"<i\", blob, offset)\n        offset += 4\n        if name in weights:\n            raise ValueError(f\"duplicate feature {name!r}\")\n        weights[name] = raw / 1000.0\n    if offset != len(blob):\n        raise ValueError(\"unexpected trailing bytes\")\n    return raw_bias / 1000.0, weights\n",
+  "knowledge_notes": "The docstring describes the byte layout but only says the numbers are in the scorer's fixed-point storage unit. That unit is the millibans of the legacy C scorer (1 ban = ln 10 nats), and only the private `_from_millibans` helper knows it. A student who guesses plain thousandths (raw / 1000), percent or 16.16 fixed point returns weights off by a factor of about 2.3 or more. test_hand_built_blob_is_converted_to_nats, test_round_trip_keeps_weights_within_one_storage_step, test_name_lengths_count_utf8_bytes, test_empty_model_has_only_a_bias and test_scorer_loaded_from_bytes_keeps_its_margins all catch this. The truncation tests also check that `struct.error` is turned into `ValueError`."
+}

@@ -1,0 +1,40 @@
+{
+  "task_id": "170",
+  "namespace": "assize.runs.SystemRun.scores_by_length",
+  "type": "method",
+  "class_name": "SystemRun",
+  "function_name": "scores_by_length",
+  "completion_path": "assize/runs.py",
+  "dependencies": {
+    "intra_class": [
+      "assize.runs.SystemRun._edges",
+      "assize.runs.SystemRun._segments"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "assize.metrics.lookup_metric"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `scores_by_length` on `SystemRun` that takes a `metric` name and an optional `min_segments` (default 1) and returns a list with one score or `None` per length bucket.",
+    "2. Raise a `ValueError` if `min_segments` is smaller than 1.",
+    "3. Resolve the metric with `lookup_metric(metric)` from `assize.metrics`, which reads the name case-insensitively with '_' and spaces as '-', maps aliases such as 'word-error-rate' or 'em', raises `UnknownMetric` for unregistered names, and returns a corpus-level function called as `fn(hypotheses, references)`.",
+    "4. Create `len(self._edges) + 1` empty hypothesis lists and as many reference lists, one per bucket, the last bucket being for references longer than the last edge.",
+    "5. Loop over the `(hypothesis, reference)` pairs stored in `self._segments`.",
+    "6. Measure each reference as its number of whitespace-separated tokens, `len(reference.split())`.",
+    "7. Find its bucket with `bisect_left(self._edges, length)`: the edges are inclusive upper bounds, so a reference whose length equals an edge stays in that edge's bucket.",
+    "8. Append the hypothesis and the reference to the lists of that bucket.",
+    "9. Build the result bucket by bucket: `None` when the bucket holds fewer than `min_segments` segments, otherwise the resolved function called once on the bucket's hypotheses and references, so the bucket is pooled as one corpus instead of averaging sentence scores; return that list."
+  ],
+  "tests": [
+    "tests/test_scores_by_length.py::test_each_bucket_is_scored_as_a_pooled_corpus",
+    "tests/test_scores_by_length.py::test_metric_names_go_through_the_registry",
+    "tests/test_scores_by_length.py::test_unregistered_metric_raises_the_registry_error",
+    "tests/test_scores_by_length.py::test_length_equal_to_an_edge_stays_in_that_bucket",
+    "tests/test_scores_by_length.py::test_small_buckets_get_none",
+    "tests/test_scores_by_length.py::test_empty_bucket_gets_none",
+    "tests/test_scores_by_length.py::test_min_segments_below_one_is_rejected"
+  ],
+  "naive_solution": "def scores_by_length(self, metric, min_segments=1):\n    import bisect\n    if min_segments < 1:\n        raise ValueError(\"min_segments must be at least 1\")\n    scorer = self.metrics[metric.lower()]\n    buckets = [[] for _ in range(len(self.edges) + 1)]\n    for hyp, ref in self.segments:\n        buckets[bisect.bisect_right(self.edges, len(ref.split()))].append((hyp, ref))\n    scores = []\n    for bucket in buckets:\n        if len(bucket) < min_segments:\n            scores.append(None)\n        else:\n            scores.append(scorer([h for h, _ in bucket], [r for _, r in bucket]))\n    return scores\n",
+  "knowledge_notes": "Without the repository a student does not know that metric names are resolved by `lookup_metric` (case-insensitive, '_' read as '-', aliases such as 'Word_Error_Rate' and 'em', `UnknownMetric` for unknown names), that the segments live in `self._segments` as (hypothesis, reference) pairs, or that `self._edges` are inclusive upper bounds, which calls for `bisect_left` rather than `bisect_right`. The registry test and the 'em' test need the lookup helper, the UnknownMetric test needs the registry's own error, and the references of exactly 3, 6 and 2 tokens land in the wrong bucket with `bisect_right`."
+}

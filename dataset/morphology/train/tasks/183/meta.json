@@ -1,0 +1,37 @@
+{
+  "task_id": "183",
+  "namespace": "flexure.lexicon.FormLexicon.add_paradigm",
+  "type": "method",
+  "class_name": "FormLexicon",
+  "function_name": "add_paradigm",
+  "completion_path": "flexure/lexicon.py",
+  "dependencies": {
+    "intra_class": [
+      "flexure.lexicon.FormLexicon._transaction"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "flexure.weights.slot_weight"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `add_paradigm` on `FormLexicon` that takes a `lemma` and a `table` mapping slot names to surface forms, and returns the number of readings stored.",
+    "2. Raise `ValueError` if the lemma is blank (empty after `strip()`).",
+    "3. Collect the filled cells as a list of `(slot, form)` pairs, skipping the gap cells whose form is the empty string or a single dash.",
+    "4. Count with a `Counter` how many filled cells share each surface form; this is the syncretism count of the form inside this table.",
+    "5. Open the lexicon's transaction with `with self._transaction() as draft:`; the context manager yields a working copy of the form -> {(lemma, slot): weight} store and installs it only if the block ends without an exception, so a failure rolls the whole table back.",
+    "6. Inside the block, for each filled cell compute `slot_weight(slot, shared[form])` from `flexure.weights`: the product of the feature priors of the slot (for example PL 0.6, ACC 0.8, GEN 0.5) divided by the number of cells sharing the form and rounded to 4 decimals; it raises `UnknownFeature` for a feature without a prior.",
+    "7. Store the weight with `draft.setdefault(form, {})[(lemma, slot)] = weight`, which replaces the weight of a reading that already exists and keeps the readings of other lemmas.",
+    "8. After the `with` block, return the number of filled cells."
+  ],
+  "tests": [
+    "tests/test_add_paradigm.py::test_cells_are_weighted_by_their_features",
+    "tests/test_add_paradigm.py::test_syncretic_cells_share_the_weight",
+    "tests/test_add_paradigm.py::test_gaps_of_a_defective_paradigm_are_skipped",
+    "tests/test_add_paradigm.py::test_existing_reading_gets_the_new_weight_and_other_lemmas_stay",
+    "tests/test_add_paradigm.py::test_unknown_feature_leaves_the_lexicon_unchanged",
+    "tests/test_add_paradigm.py::test_blank_lemma_is_rejected"
+  ],
+  "naive_solution": "def add_paradigm(self, lemma, table):\n    if not lemma.strip():\n        raise ValueError(\"lemma must not be blank\")\n    cells = {slot: form for slot, form in table.items() if form not in (\"\", \"-\")}\n    counts = {}\n    for form in cells.values():\n        counts[form] = counts.get(form, 0) + 1\n    for slot, form in cells.items():\n        readings = self.readings.setdefault(form, {})\n        readings[(lemma, slot)] = round(1.0 / counts[form], 4)\n    return len(cells)\n",
+  "knowledge_notes": "A student who sees only the docstring does not know where the readings are stored or that writes go through the `self._transaction()` context manager (which gives the all-or-nothing behaviour), and cannot guess the cell weighting of `slot_weight`: the product of per-feature priors (PL 0.6, ACC 0.8, GEN 0.5, DAT 0.4, ABL 0.3) divided by the syncretism count and rounded to 4 decimals, raising `UnknownFeature` for unknown features such as ERG. test_cells_are_weighted_by_their_features and test_syncretic_cells_share_the_weight catch a guessed weight of 1.0 split by syncretism, test_existing_reading_gets_the_new_weight_and_other_lemmas_stay checks replacement and syncretism together, and test_unknown_feature_leaves_the_lexicon_unchanged needs both the weighting function's error and the transactional write."
+}

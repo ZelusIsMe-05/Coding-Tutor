@@ -4,4 +4,7 @@ task_id,fold,namespace,kind
 128,2,wayfarer.decode.beam_viterbi,function
 138,3,mentionist.spans.SpanResolver.resolve,method
 146,4,entwine.bio.BioReader.parse_tags,method
+158,0,tagwick.repair.repair_bio,function
+168,1,tracery.decode.best_tag_sequence,function
+176,2,almanac.normalize.resolve_dates,function
 190,3,nametag.hmm.history_counts,function

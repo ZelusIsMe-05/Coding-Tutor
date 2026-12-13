@@ -1,0 +1,38 @@
+{
+  "task_id": "159",
+  "namespace": "lexorbit.table.EmbeddingTable.cohesion",
+  "type": "method",
+  "class_name": "EmbeddingTable",
+  "function_name": "cohesion",
+  "completion_path": "lexorbit/table.py",
+  "dependencies": {
+    "intra_class": [
+      "lexorbit.table.EmbeddingTable._key",
+      "lexorbit.table.EmbeddingTable.vectors"
+    ],
+    "intra_file": [],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `cohesion` on the `EmbeddingTable` dataclass that takes a sequence of `words` and returns a float.",
+    "2. Turn each word into its lookup key with `self._key(word)`. This helper trims and lower-cases the word, collapses each run of spaces, hyphens or underscores into one '_', and replaces every digit with '#', so 'New-York' becomes 'new_york' and '2010s' becomes '####s'.",
+    "3. Keep a list of keys in first-seen order, adding a key only if it is in the dict `self.vectors` and is not already in the list. This drops unknown words and counts spelling variants of one entry once.",
+    "4. If fewer than two keys remain, raise `ValueError`.",
+    "5. Compute the Euclidean norm of each kept key's vector from `self.vectors` (the square root of the sum of squared components).",
+    "6. Loop over every unordered pair of kept keys, for example with `itertools.combinations(keys, 2)`.",
+    "7. For each pair, the similarity is 0.0 if either norm is zero, otherwise the dot product of the two vectors divided by the product of their norms.",
+    "8. Add up the similarities and count the pairs.",
+    "9. Return the sum divided by the number of pairs."
+  ],
+  "tests": [
+    "tests/test_cohesion.py::test_mean_cosine_of_a_pair",
+    "tests/test_cohesion.py::test_spelling_variants_are_normalized_like_the_table",
+    "tests/test_cohesion.py::test_digits_fold_onto_the_same_entry",
+    "tests/test_cohesion.py::test_variants_of_one_entry_are_used_once",
+    "tests/test_cohesion.py::test_unknown_words_are_ignored",
+    "tests/test_cohesion.py::test_pairs_with_a_zero_vector_count_as_zero",
+    "tests/test_cohesion.py::test_fewer_than_two_known_words_raise"
+  ],
+  "naive_solution": "def cohesion(self, words):\n    keys = []\n    for word in words:\n        key = word.strip().lower()\n        if key in self.vectors and key not in keys:\n            keys.append(key)\n    if len(keys) < 2:\n        raise ValueError(\"need at least two known words\")\n    total = 0.0\n    count = 0\n    for i in range(len(keys)):\n        for j in range(i + 1, len(keys)):\n            a = self.vectors[keys[i]]\n            b = self.vectors[keys[j]]\n            norm_a = math.sqrt(sum(x * x for x in a))\n            norm_b = math.sqrt(sum(x * x for x in b))\n            if norm_a == 0 or norm_b == 0:\n                similarity = 0.0\n            else:\n                similarity = sum(x * y for x, y in zip(a, b)) / (norm_a * norm_b)\n            total += similarity\n            count += 1\n    return total / count\n",
+  "knowledge_notes": "The docstring only says that words are looked up with the table's own key normalization. The private helper `_key` has rules nobody would guess: spaces, hyphens and underscores all collapse to '_' (multiword entries such as 'New York' are stored as 'new_york'), and every digit becomes '#' ('1990s' is stored as '####s', so '2010s' finds it). A student who uses `.strip().lower()` misses 'new-york', 'new york' and '2010s'. test_spelling_variants_are_normalized_like_the_table, test_digits_fold_onto_the_same_entry and test_variants_of_one_entry_are_used_once catch this. A student must also know that the vectors live in the public dataclass field `vectors` (a dict of tuples); guessing a different attribute name fails every test."
+}

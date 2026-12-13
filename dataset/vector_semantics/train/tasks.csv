@@ -4,4 +4,7 @@ task_id,fold,namespace,kind
 129,2,sememe.weights.ppmi_weights,function
 139,3,semfield.store.VectorStore.nearest,method
 147,4,thesaurex.graph.RelatednessGraph.expand_related,method
+159,0,lexorbit.table.EmbeddingTable.cohesion,method
+169,1,analogon.space.phrase_neighbours,function
+177,2,simvane.probing.stream_neighbours,function
 191,3,epochal.cooccur.weigh_contexts,function

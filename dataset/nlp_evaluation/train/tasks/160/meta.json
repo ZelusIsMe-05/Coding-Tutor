@@ -1,0 +1,38 @@
+{
+  "task_id": "160",
+  "namespace": "alignist.matching.iter_matches",
+  "type": "function",
+  "class_name": null,
+  "function_name": "iter_matches",
+  "completion_path": "alignist/matching.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "alignist.spans.token_overlap",
+      "alignist.ordering.pair_priority",
+      "alignist.spans.SpanMatch"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a generator function `iter_matches(gold, predicted)` that yields `SpanMatch` objects instead of returning a list.",
+    "2. For every gold index and span and every predicted index and span, compute `shared = token_overlap(gold_span, pred_span)` from `alignist.spans`. Span ends are inclusive there, so `Span(3, 3, ...)` and `Span(3, 5, ...)` share 1 token. Keep `(gold_index, pred_index, shared)` as a candidate when `shared > 0`, whatever the labels.",
+    "3. Sort the candidates (a stable sort keeps input order for exact ties) with the key `pair_priority(gold[gi], predicted[pi], shared)` from `alignist.ordering`. It ranks more shared tokens first, then pairs with the same label, then the shorter predicted span, then the earlier gold start, then the earlier predicted start.",
+    "4. Create two empty sets for the used gold indices and the used predicted indices. Track indices, not span values, so that duplicate spans can each be matched.",
+    "5. Walk the sorted candidates and skip any whose gold index or predicted index is already used.",
+    "6. For an accepted candidate, add both indices to their used sets.",
+    "7. Yield `SpanMatch(gold[gi], predicted[pi], shared)`, the NamedTuple from `alignist.spans` with fields `gold`, `predicted` and `shared`."
+  ],
+  "tests": [
+    "tests/test_iter_matches.py::test_overlapping_spans_are_paired_best_first",
+    "tests/test_iter_matches.py::test_single_shared_token_is_enough_whatever_the_labels",
+    "tests/test_iter_matches.py::test_matching_label_wins_an_overlap_tie",
+    "tests/test_iter_matches.py::test_shorter_prediction_wins_the_next_tie",
+    "tests/test_iter_matches.py::test_acceptance_order_and_fields",
+    "tests/test_iter_matches.py::test_duplicate_spans_are_matched_by_position",
+    "tests/test_iter_matches.py::test_empty_or_disjoint_inputs_yield_nothing",
+    "tests/test_iter_matches.py::test_matches_are_produced_lazily"
+  ],
+  "naive_solution": "def iter_matches(gold, predicted):\n    candidates = []\n    for gi, g in enumerate(gold):\n        for pi, p in enumerate(predicted):\n            shared = min(g.end, p.end) - max(g.start, p.start)\n            if shared > 0:\n                candidates.append((shared, gi, pi))\n    candidates.sort(key=lambda c: -c[0])\n    used_gold, used_pred = set(), set()\n    for shared, gi, pi in candidates:\n        if gi in used_gold or pi in used_pred:\n            continue\n        used_gold.add(gi)\n        used_pred.add(pi)\n        yield SpanMatch(gold[gi], predicted[pi], shared)\n",
+  "knowledge_notes": "The docstring speaks of the project's standard priority order for span pairs, but the actual tie-break rule lives in `pair_priority`: after the shared token count, same-label pairs win, then the shorter predicted span, then the earlier gold start and the earlier predicted start. A student who sorts by overlap alone keeps input order on ties. test_matching_label_wins_an_overlap_tie, test_shorter_prediction_wins_the_next_tie and test_acceptance_order_and_fields catch this. The overlap must also come from `token_overlap`, where span ends are inclusive. A student who assumes Python-style exclusive ends gets counts one too small and drops single-token overlaps (test_overlapping_spans_are_paired_best_first, test_single_shared_token_is_enough_whatever_the_labels). Results must be `SpanMatch` NamedTuples with fields gold/predicted/shared (test_acceptance_order_and_fields, test_matches_are_produced_lazily)."
+}

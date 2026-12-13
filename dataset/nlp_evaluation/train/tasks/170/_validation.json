@@ -1,0 +1,17 @@
+{
+  "status": "pass",
+  "errors": [],
+  "warnings": [],
+  "stats": {
+    "dependencies": {
+      "intra_class": 2,
+      "intra_file": 0,
+      "cross_file": 1
+    },
+    "steps": 9,
+    "tests": 7,
+    "module_lines": 160
+  },
+  "checked_at": "2026-12-13T17:38:01",
+  "fingerprint": "d9a4c0f7b23b8def86e02c535f40048715b2320bbf456f849091eef59887b590"
+}

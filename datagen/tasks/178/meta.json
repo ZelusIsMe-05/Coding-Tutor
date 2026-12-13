@@ -1,0 +1,40 @@
+{
+  "task_id": "178",
+  "namespace": "glyphscore.chrf.CharGramScorer.pooled_score",
+  "type": "method",
+  "class_name": "CharGramScorer",
+  "function_name": "pooled_score",
+  "completion_path": "glyphscore/chrf.py",
+  "dependencies": {
+    "intra_class": [
+      "glyphscore.chrf.CharGramScorer._char_ngrams",
+      "glyphscore.chrf.CharGramScorer._max_order"
+    ],
+    "intra_file": [
+      "glyphscore.chrf.recall_weighted_f"
+    ],
+    "cross_file": []
+  },
+  "reference_steps": [
+    "1. Define a method named `pooled_score` on `CharGramScorer` that takes aligned sequences `hypotheses` and `references` and returns a float between 0 and 100.",
+    "2. Raise `ValueError` if the two sequences have different lengths, and also if they are empty.",
+    "3. Create three lists of zeros of length `self._max_order` (the scorer's highest n-gram order, for example 2 for the signature 'chrF|nc:2') for the matched, hypothesis and reference n-gram totals of each order.",
+    "4. For each hypothesis/reference pair and each order n from 1 to `self._max_order`, count the n-grams of both texts with the static method `self._char_ngrams(text, n)`, which deletes all whitespace first and returns a `Counter`.",
+    "5. Add the clipped matches `sum((hyp_grams & ref_grams).values())` to the matched total of that order, and the sums of the two Counters to the hypothesis and reference totals.",
+    "6. After the loop, compute for every order the precision matched / hypothesis total and the recall matched / reference total, using 0.0 whenever the total is zero.",
+    "7. Average the precisions and the recalls separately by dividing their sums by `self._max_order`, so an order without n-grams still counts and lowers the average.",
+    "8. Combine the two averages with `recall_weighted_f(precision, recall)` from the same module, the F-beta formula with beta = 2 (recall weighs twice as much) that returns 0.0 when both are zero.",
+    "9. Return that value multiplied by 100."
+  ],
+  "tests": [
+    "tests/test_pooled_score.py::test_identical_output_scores_one_hundred",
+    "tests/test_pooled_score.py::test_whitespace_is_not_part_of_any_ngram",
+    "tests/test_pooled_score.py::test_recall_weighs_more_than_precision",
+    "tests/test_pooled_score.py::test_statistics_are_pooled_over_segments",
+    "tests/test_pooled_score.py::test_matches_are_clipped_by_reference_counts",
+    "tests/test_pooled_score.py::test_every_order_up_to_the_scorer_maximum_counts_equally",
+    "tests/test_pooled_score.py::test_empty_or_misaligned_input_is_rejected"
+  ],
+  "naive_solution": "def pooled_score(self, hypotheses, references):\n    from collections import Counter\n\n    if len(hypotheses) != len(references):\n        raise ValueError(\"hypotheses and references must have the same length\")\n    if not hypotheses:\n        raise ValueError(\"nothing to score\")\n    max_n = self.max_order\n    matched = [0] * max_n\n    hyp_total = [0] * max_n\n    ref_total = [0] * max_n\n    for hyp, ref in zip(hypotheses, references):\n        hyp = \"\".join(hyp.split())\n        ref = \"\".join(ref.split())\n        for n in range(1, max_n + 1):\n            h = Counter(hyp[i:i + n] for i in range(len(hyp) - n + 1))\n            r = Counter(ref[i:i + n] for i in range(len(ref) - n + 1))\n            matched[n - 1] += sum((h & r).values())\n            hyp_total[n - 1] += sum(h.values())\n            ref_total[n - 1] += sum(r.values())\n    precision = sum(m / t if t else 0.0 for m, t in zip(matched, hyp_total)) / max_n\n    recall = sum(m / t if t else 0.0 for m, t in zip(matched, ref_total)) / max_n\n    if precision + recall == 0:\n        return 0.0\n    return 100.0 * 2 * precision * recall / (precision + recall)\n",
+  "knowledge_notes": "The scorer keeps its highest order in the private attribute `self._max_order`, set through the constructor or the `from_signature` classmethod ('chrF|nc:2'), so a guess such as `self.max_order` or `self.n` fails on its first line in every scoring test. The n-grams come from the static method `_char_ngrams`, which deletes whitespace across word boundaries ('thecat' vs 'the  cat' scores 100 in test_whitespace_is_not_part_of_any_ngram). The docstring only says the averages go through 'the module's F-measure', which is `recall_weighted_f`, an F-beta with beta = 2. Even a student who finds the attribute and uses the textbook F1 gets 66.67 instead of 55.56 and 33.33 instead of 41.67 (test_recall_weighs_more_than_precision, test_statistics_are_pooled_over_segments, test_matches_are_clipped_by_reference_counts). test_every_order_up_to_the_scorer_maximum_counts_equally checks that orders without n-grams still count in the average."
+}

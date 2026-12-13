@@ -221,6 +221,7 @@ def run_claude(args, claude, prompt, label):
     env = dict(os.environ)
     for key in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SSE_PORT"):
         env.pop(key, None)  # allow running from a terminal inside a Claude Code session
+    env["CAVEMAN_DEFAULT_MODE"] = "off"  # keep the caveman plugin's terse-style hook out of generation sessions
     started = time.time()
     timed_out = False
     try:

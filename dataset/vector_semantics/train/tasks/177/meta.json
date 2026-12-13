@@ -1,0 +1,38 @@
+{
+  "task_id": "177",
+  "namespace": "simvane.probing.stream_neighbours",
+  "type": "function",
+  "class_name": null,
+  "function_name": "stream_neighbours",
+  "completion_path": "simvane/probing.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "simvane.checks.probe_error",
+      "simvane.measures.cosine"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a generator function named `stream_neighbours` that takes the word space `rows`, an iterable of `probes` and an optional `k` (default 3), and yields one `(probe, error_code, neighbours)` triple per probe.",
+    "2. At the top of the body, raise `ValueError` if `k` is below 1; because the function contains `yield`, this happens when the caller first advances the stream.",
+    "3. Create an empty set `answered` for the probes that have already received neighbours.",
+    "4. Loop over `probes` directly (never turn it into a list), so each result is yielded before the next probe is read.",
+    "5. Validate each probe with `probe_error(probe, rows, answered)` from `simvane.checks`, which returns \"V001\" for a blank probe, \"V002\" for a probe containing whitespace, \"V003\" for a word that is not a key of `rows` (case-sensitive), \"V004\" for a probe already in `answered`, or None.",
+    "6. If a code comes back, yield `(probe, code, [])` and continue with the next probe.",
+    "7. Otherwise add the probe to `answered` and take its sparse vector `rows[probe]`.",
+    "8. For every other word in `rows`, compute `cosine(vector, other_vector)` from `simvane.measures`, which returns 0.0 when either vector has no non-zero weight, and keep only the words whose similarity is greater than 0.",
+    "9. Sort the kept words by similarity from highest to lowest, breaking ties alphabetically (for example by sorting `(-similarity, word)` pairs), and keep the first `k`.",
+    "10. Yield `(probe, None, [(word, similarity), ...])` with the kept words in that order."
+  ],
+  "tests": [
+    "tests/test_stream_neighbours.py::test_valid_probe_gets_its_closest_words",
+    "tests/test_stream_neighbours.py::test_ties_are_broken_alphabetically_and_k_limits_the_list",
+    "tests/test_stream_neighbours.py::test_rejected_probes_carry_the_validation_codes",
+    "tests/test_stream_neighbours.py::test_words_without_shared_contexts_are_never_listed",
+    "tests/test_stream_neighbours.py::test_probes_are_read_one_at_a_time",
+    "tests/test_stream_neighbours.py::test_k_below_one_is_rejected_when_the_stream_starts"
+  ],
+  "naive_solution": "def stream_neighbours(rows, probes, k=3):\n    import math\n\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n\n    def cosine(u, v):\n        dot = sum(w * v.get(c, 0.0) for c, w in u.items())\n        nu = math.sqrt(sum(w * w for w in u.values()))\n        nv = math.sqrt(sum(w * w for w in v.values()))\n        return dot / (nu * nv)\n\n    seen = set()\n    for probe in probes:\n        if not probe.strip():\n            yield probe, \"empty\", []\n            continue\n        if \" \" in probe.strip():\n            yield probe, \"phrase\", []\n            continue\n        if probe not in rows:\n            yield probe, \"unknown\", []\n            continue\n        if probe in seen:\n            yield probe, \"repeated\", []\n            continue\n        seen.add(probe)\n        scored = []\n        for word, vector in rows.items():\n            if word == probe:\n                continue\n            sim = cosine(rows[probe], vector)\n            if sim > 0:\n                scored.append((-sim, word))\n        scored.sort()\n        yield probe, None, [(word, -neg) for neg, word in scored[:k]]\n",
+  "knowledge_notes": "The docstring only says that rejected probes carry 'the validation error code'. The actual codes (V001 blank, V002 phrase, V003 unknown, V004 repeated) and the order they are checked in come from `probe_error`, so any invented codes such as 'empty'/'unknown' fail test_rejected_probes_carry_the_validation_codes and test_probes_are_read_one_at_a_time. The word space holds PPMI rows, and some of them are empty (the row of 'the'). The project's `cosine` gives 0.0 for an empty vector, while a textbook cosine divides by a zero norm and raises ZeroDivisionError as soon as such a row is compared. That breaks every test that ranks neighbours (test_valid_probe_gets_its_closest_words, test_ties_are_broken_alphabetically_and_k_limits_the_list, test_words_without_shared_contexts_are_never_listed). The tests also check alphabetical tie-breaking, the k limit, laziness and the deferred ValueError."
+}

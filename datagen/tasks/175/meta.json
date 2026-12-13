@@ -1,0 +1,40 @@
+{
+  "task_id": "175",
+  "namespace": "gleaner.corpus.encode_examples",
+  "type": "function",
+  "class_name": null,
+  "function_name": "encode_examples",
+  "completion_path": "gleaner/corpus.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "gleaner.corpus.LabelSetError"
+    ],
+    "cross_file": [
+      "gleaner.labels.canonical_label",
+      "gleaner.settings.MIN_LABEL_SUPPORT"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `encode_examples` that takes an iterable `examples` of `(text, raw_label)` pairs and returns a tuple `(encoded, names)`.",
+    "2. Loop over `examples` exactly once, normalize each raw label with `canonical_label` from `gleaner.labels` (it case-folds the label and joins its words with single hyphens, treating spaces, underscores, slashes and hyphens as separators), and keep a `(text, label)` row only when the canonical label is not the empty string.",
+    "3. Count how many rows each canonical label has, for example with a `collections.Counter`.",
+    "4. Keep the labels whose count is at least `MIN_LABEL_SUPPORT` from `gleaner.settings` (currently 3); a label with fewer examples is dropped.",
+    "5. If fewer than two labels are kept, raise `LabelSetError(sorted(kept))`, the custom exception defined in the same module, which stores the surviving labels as a tuple in its `surviving` attribute.",
+    "6. Order the kept labels by decreasing count, breaking ties alphabetically, for example with the sort key `(-count, label)`; this list is `names`.",
+    "7. Build a dictionary that maps each label in `names` to its position in the list, which is its id.",
+    "8. Build `encoded` by walking the rows in their original order, skipping rows whose label was dropped and turning the others into `(text, label_id)` pairs.",
+    "9. Return `(encoded, names)`."
+  ],
+  "tests": [
+    "tests/test_encode_examples.py::test_labels_are_ranked_by_support_then_name",
+    "tests/test_encode_examples.py::test_label_spellings_are_merged_before_counting",
+    "tests/test_encode_examples.py::test_labels_below_minimum_support_are_dropped_with_their_examples",
+    "tests/test_encode_examples.py::test_blank_labels_are_ignored",
+    "tests/test_encode_examples.py::test_too_few_supported_labels_raise_label_set_error",
+    "tests/test_encode_examples.py::test_empty_input_raises_label_set_error_with_no_survivors",
+    "tests/test_encode_examples.py::test_examples_can_come_from_a_one_shot_reader"
+  ],
+  "naive_solution": "def encode_examples(examples):\n    from collections import Counter\n\n    rows = []\n    for text, label in examples:\n        label = label.strip().lower()\n        if label:\n            rows.append((text, label))\n    counts = Counter(label for _, label in rows)\n    kept = [label for label, n in counts.items() if n >= 2]\n    if len(kept) < 2:\n        raise ValueError(f\"need at least two labels with enough examples, got {kept}\")\n    names = sorted(kept, key=lambda label: (-counts[label], label))\n    index = {label: i for i, label in enumerate(names)}\n    encoded = [(text, index[label]) for text, label in rows if label in index]\n    return encoded, names\n",
+  "knowledge_notes": "Without the repository a student cannot know three things. (1) The project's canonical label form from `canonical_label`: 'Billing Issue', 'billing_issue' and ' billing-issue ' are one label, and '--' or '__' are blank; plain `.strip().lower()` keeps three separate labels and fails test_label_spellings_are_merged_before_counting. (2) The minimum support `MIN_LABEL_SUPPORT` is 3: a guess of 1 or 2 keeps the two-example 'praise' label (test_labels_below_minimum_support_are_dropped_with_their_examples) and fails to raise in test_too_few_supported_labels_raise_label_set_error; a guess of 4 or more drops every label there and raises instead. (3) The error is the module's `LabelSetError`, whose `surviving` tuple is checked; raising `ValueError` fails both error tests."
+}

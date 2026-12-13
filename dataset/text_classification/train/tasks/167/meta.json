@@ -1,0 +1,39 @@
+{
+  "task_id": "167",
+  "namespace": "winnow.models.LabelModel.predict",
+  "type": "method",
+  "class_name": "LabelModel",
+  "function_name": "predict",
+  "completion_path": "winnow/models.py",
+  "dependencies": {
+    "intra_class": [
+      "winnow.models.LabelModel.label_scores",
+      "winnow.models.LabelModel._tally"
+    ],
+    "intra_file": [],
+    "cross_file": [
+      "winnow.features.bag_of_words"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a method named `predict` on the abstract base class `LabelModel` that takes a raw `text` string and returns the predicted label as a string.",
+    "2. Turn the text into features with `bag_of_words` from `winnow.features`, which lower-cases the text, keeps runs of letters, digits and apostrophes, drops stopwords such as 'the' and 'on', and folds every all-digit token into the single feature '<num>'.",
+    "3. If the resulting bag is empty, raise a `ValueError` right away, before anything is recorded.",
+    "4. Score the bag by calling the abstract hook `self.label_scores(bag)`, which every concrete subclass implements and which returns a dict from label to score in declared label order.",
+    "5. Pick the label with the highest score; because the dict follows the declared label order, `max(scores, key=scores.__getitem__)` keeps the earliest label on ties.",
+    "6. Record the prediction by adding one to `self._tally[best]`, the `Counter` that `tally()` reports.",
+    "7. Return the chosen label."
+  ],
+  "tests": [
+    "tests/test_predict.py::test_highest_scoring_label_wins",
+    "tests/test_predict.py::test_punctuation_and_stopwords_do_not_hide_features",
+    "tests/test_predict.py::test_numbers_are_folded_into_one_feature",
+    "tests/test_predict.py::test_text_without_features_is_rejected",
+    "tests/test_predict.py::test_tally_counts_every_prediction",
+    "tests/test_predict.py::test_rejected_text_is_not_counted",
+    "tests/test_predict.py::test_ties_go_to_first_declared_label",
+    "tests/test_predict.py::test_any_concrete_model_scores_through_its_own_hook"
+  ],
+  "naive_solution": "def predict(self, text):\n    words = [w.strip(\".,!?;:\\\"'()\").lower() for w in text.split()]\n    words = [w for w in words if w]\n    if not words:\n        raise ValueError(\"text has no features\")\n    scores = self.score(words)\n    best = max(scores, key=scores.get)\n    self.counts[best] = self.counts.get(best, 0) + 1\n    return best\n",
+  "knowledge_notes": "Without the repository a student does not know that features come from `bag_of_words` (stopwords dropped, numbers folded into '<num>', punctuation stripped by a regex), that scoring goes through the abstract hook `label_scores`, or that the running count lives in the Counter `self._tally` read by `tally()`. 'Offer feedback on the meeting.' and 'Win 1000 now, 24 hours only' only get the right label with the project's features; 'Of the, AND to' must raise because every token is a stopword; the tally tests and the SizeModel subclass test fail unless `self._tally` is updated and `self.label_scores` is called."
+}

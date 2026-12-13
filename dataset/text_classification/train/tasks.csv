@@ -4,4 +4,7 @@ task_id,fold,namespace,kind
 127,2,sortilege.perceptron.run_epochs,function
 137,3,credence.report.most_confused,function
 145,4,mailsort.bayes.NaiveBayesClassifier.export_label_table,method
+157,0,bagpipe.logistic.LogisticScorer.decode_weights,method
+167,1,winnow.models.LabelModel.predict,method
+175,2,gleaner.corpus.encode_examples,function
 189,3,sluice.stream.RollingScorecard.observe,method

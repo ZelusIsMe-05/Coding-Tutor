@@ -1,0 +1,39 @@
+{
+  "task_id": "176",
+  "namespace": "almanac.normalize.resolve_dates",
+  "type": "function",
+  "class_name": null,
+  "function_name": "resolve_dates",
+  "completion_path": "almanac/normalize.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [],
+    "cross_file": [
+      "almanac.bilou.decode_spans",
+      "almanac.timex.timex_value"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `resolve_dates` that takes `tokens`, `tags` and an `anchor` datetime and returns a list of `(start, end, value)` triples.",
+    "2. Raise `ValueError` if `tokens` and `tags` do not have the same length.",
+    "3. Prepare three small tables: day offsets for \"today\", \"yesterday\" and \"tomorrow\" (0, -1, +1), week offsets for \"last week\", \"this week\" and \"next week\" (-1, 0, +1), and one-unit `timedelta` steps for \"hour\", \"day\" and \"week\".",
+    "4. Decode the tags with `decode_spans(tags)` from `almanac.bilou`; the tagger uses BILOU tags (`B-`, `I-`, `L-`, single-token `U-`, and `O`), and the helper returns `(label, start, end)` triples with an exclusive end, opening a new span even for a stray `I-` or `L-` tag.",
+    "5. Skip every span whose label is not \"DATE\"; for a DATE span, lower-case its tokens `tokens[start:end]` and join them with single spaces to get the phrase.",
+    "6. If the phrase is a day word, add `timedelta(days=offset)` to `anchor`; if it is a week phrase, add `timedelta(weeks=offset)`.",
+    "7. Otherwise, for three-word phrases, read \"<N> <unit> ago\" as a negative offset and \"in <N> <unit>\" as a positive one, drop a trailing \"s\" from the unit, and when N is all digits and the unit is in the table, add `sign * int(N) * step` to the full `anchor` datetime (not to `anchor.date()`, so 40 hours after 20:00 lands two days later).",
+    "8. Take `.date()` of the shifted datetime and format it with `timex_value(day, granularity)` from `almanac.timex`, using granularity \"week\" for week phrases and week units and \"day\" otherwise; week values are ISO weeks written like \"2025-W02\" with the ISO year, day values look like \"2024-03-04\".",
+    "9. Use `None` as the value when the phrase matches none of the supported forms.",
+    "10. Append `(start, end, value)` for every DATE span in the order the spans were decoded and return the list."
+  ],
+  "tests": [
+    "tests/test_resolve_dates.py::test_single_word_dates_are_resolved_to_days",
+    "tests/test_resolve_dates.py::test_week_expressions_get_week_values",
+    "tests/test_resolve_dates.py::test_hour_offsets_are_added_to_the_full_anchor_time",
+    "tests/test_resolve_dates.py::test_week_values_use_the_iso_year_around_new_year",
+    "tests/test_resolve_dates.py::test_other_labels_are_ignored_and_unknown_forms_give_none",
+    "tests/test_resolve_dates.py::test_span_opened_by_a_stray_inside_tag_is_still_resolved",
+    "tests/test_resolve_dates.py::test_mismatched_tokens_and_tags_raise_value_error"
+  ],
+  "naive_solution": "def resolve_dates(tokens, tags, anchor):\n    from datetime import timedelta\n\n    if len(tokens) != len(tags):\n        raise ValueError(\"tokens and tags must have the same length\")\n    spans = []\n    current = None\n    for i, tag in enumerate(tags):\n        if tag.startswith(\"B-\"):\n            if current:\n                spans.append(current)\n            current = [tag[2:], i, i + 1]\n        elif tag.startswith(\"I-\") and current and current[0] == tag[2:]:\n            current[2] = i + 1\n        else:\n            if current:\n                spans.append(current)\n            current = None\n    if current:\n        spans.append(current)\n\n    day_offsets = {\"today\": 0, \"yesterday\": -1, \"tomorrow\": 1}\n    week_offsets = {\"last week\": -1, \"this week\": 0, \"next week\": 1}\n    units = {\"hour\": timedelta(hours=1), \"day\": timedelta(days=1), \"week\": timedelta(weeks=1)}\n    result = []\n    for label, start, end in spans:\n        if label != \"DATE\":\n            continue\n        words = [t.lower() for t in tokens[start:end]]\n        phrase = \" \".join(words)\n        value = None\n        if phrase in day_offsets:\n            value = (anchor + timedelta(days=day_offsets[phrase])).date().isoformat()\n        elif phrase in week_offsets:\n            value = (anchor + timedelta(weeks=week_offsets[phrase])).strftime(\"%Y-W%W\")\n        elif len(words) == 3 and (words[2] == \"ago\" or words[0] == \"in\"):\n            sign = -1 if words[2] == \"ago\" else 1\n            amount, unit = (words[0], words[1]) if sign < 0 else (words[1], words[2])\n            unit = unit.rstrip(\"s\")\n            if amount.isdigit() and unit in units:\n                moment = anchor + sign * int(amount) * units[unit]\n                value = moment.strftime(\"%Y-W%W\") if unit == \"week\" else moment.date().isoformat()\n        result.append((start, end, value))\n    return result\n",
+  "knowledge_notes": "The docstring only speaks of 'the tagger's span tags' and 'the project's TIMEX3 notation'. Without the repository a student decodes ordinary BIO tags, so the tagger's `U-` single-token spans and `L-` closing tags are lost or cut short: 'Yesterday'/'tomorrow' vanish (test_single_word_dates_are_resolved_to_days) and 'next week' shrinks to 'next' (test_week_expressions_get_week_values, test_hour_offsets_are_added_to_the_full_anchor_time, test_week_values_use_the_iso_year_around_new_year, test_span_opened_by_a_stray_inside_tag_is_still_resolved). `decode_spans` handles all of this. Even with the spans right, a guessed week format such as strftime('%Y-W%W') writes '2024-W53' and '2025-W01' for the last days of 2024 instead of the ISO-year values '2025-W01' and '2025-W02' that `timex_value` produces (test_week_values_use_the_iso_year_around_new_year). The hour test also checks that offsets are added to the full datetime and not to its date."
+}

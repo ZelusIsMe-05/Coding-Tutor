@@ -1,0 +1,41 @@
+{
+  "task_id": "158",
+  "namespace": "tagwick.repair.repair_bio",
+  "type": "function",
+  "class_name": null,
+  "function_name": "repair_bio",
+  "completion_path": "tagwick/repair.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "tagwick.repair.ORPHAN_PROMOTION_MIN",
+      "tagwick.repair.canonical_type"
+    ],
+    "cross_file": [
+      "tagwick.tagset.BioTag.parse"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a module-level function `repair_bio(tags, confidences)` that returns a new list of tag strings.",
+    "2. Raise `ValueError` if `tags` and `confidences` have different lengths.",
+    "3. Start an empty result list and a variable `open_type` that holds the canonical type of the entity currently open, `None` at the start.",
+    "4. Loop over the tags and confidences together and parse each raw tag with the classmethod `BioTag.parse` from `tagwick.tagset`. It returns a `BioTag` with fields `prefix` and `etype`, reads the BIOES tags 'S-X' as 'B-X' and 'E-X' as 'I-X', and raises `UnknownTagError` for anything else, which you let propagate.",
+    "5. If the prefix is 'O', append 'O', set `open_type` to `None` and go to the next token.",
+    "6. Otherwise map the entity type with `canonical_type`, which upper-cases it and maps legacy names onto the project codes (PERSON to PER, GPE or LOCATION to LOC, ORGANIZATION to ORG, NORP to MISC).",
+    "7. If the prefix is 'I' and the canonical type equals `open_type`, append 'I-<type>'.",
+    "8. Otherwise, if the prefix is 'B' or the confidence is at least `ORPHAN_PROMOTION_MIN` (0.72), append 'B-<type>' and set `open_type` to that type. If not, the tag is a weak orphan: append 'O' and set `open_type` to `None`.",
+    "9. Return the result list."
+  ],
+  "tests": [
+    "tests/test_repair_bio.py::test_well_formed_tags_pass_through",
+    "tests/test_repair_bio.py::test_legacy_types_are_mapped_to_project_codes",
+    "tests/test_repair_bio.py::test_bioes_output_is_folded_onto_bio",
+    "tests/test_repair_bio.py::test_orphan_promotion_uses_the_project_threshold",
+    "tests/test_repair_bio.py::test_orphan_after_another_type_starts_or_drops_an_entity",
+    "tests/test_repair_bio.py::test_dropped_orphan_closes_the_entity",
+    "tests/test_repair_bio.py::test_length_mismatch_raises_value_error",
+    "tests/test_repair_bio.py::test_unreadable_tag_raises_parser_error"
+  ],
+  "naive_solution": "def repair_bio(tags, confidences):\n    if len(tags) != len(confidences):\n        raise ValueError(\"tags and confidences must have the same length\")\n    repaired = []\n    current = None\n    for tag, confidence in zip(tags, confidences):\n        if tag == \"O\":\n            repaired.append(\"O\")\n            current = None\n            continue\n        prefix, _, etype = tag.partition(\"-\")\n        etype = etype.upper()\n        if prefix == \"I\" and etype == current:\n            repaired.append(\"I-\" + etype)\n        elif prefix == \"B\" or confidence >= 0.5:\n            repaired.append(\"B-\" + etype)\n            current = etype\n        else:\n            repaired.append(\"O\")\n            current = None\n    return repaired\n",
+  "knowledge_notes": "From the docstring alone a student cannot know three things. First, the promotion threshold is ORPHAN_PROMOTION_MIN = 0.72, tuned on dev data, not the obvious 0.5. Second, the tags must be read with BioTag.parse, which folds the CRF backend's BIOES prefixes (S- to B-, E- to I-) and raises UnknownTagError. Third, canonical_type maps legacy type names such as PERSON and GPE onto PER and LOC. test_orphan_promotion_uses_the_project_threshold (0.70 vs 0.72), test_orphan_after_another_type_starts_or_drops_an_entity and test_dropped_orphan_closes_the_entity catch a guessed threshold. test_bioes_output_is_folded_onto_bio and test_unreadable_tag_raises_parser_error catch hand-made tag splitting. test_legacy_types_are_mapped_to_project_codes catches a plain upper-casing instead of the project's type codes."
+}

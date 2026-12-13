@@ -4,4 +4,7 @@ task_id,fold,namespace,kind
 130,2,graderly.spans.SpanScorer.add_document,method
 140,3,precis.rouge.RougeScorer.rouge_n,method
 148,4,redpen.review.ReviewDesk.next_for_review,method
+160,0,alignist.matching.iter_matches,function
+170,1,assize.runs.SystemRun.scores_by_length,method
+178,2,glyphscore.chrf.CharGramScorer.pooled_score,method
 192,3,scoreline.bleu.BleuLedger.accumulate,method

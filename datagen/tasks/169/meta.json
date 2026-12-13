@@ -1,0 +1,43 @@
+{
+  "task_id": "169",
+  "namespace": "analogon.space.phrase_neighbours",
+  "type": "function",
+  "class_name": null,
+  "function_name": "phrase_neighbours",
+  "completion_path": "analogon/space.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "analogon.space.VectorStore.lookup",
+      "analogon.space.VectorStore.items",
+      "analogon.space.Pooling.combine",
+      "analogon.space.cosine"
+    ],
+    "cross_file": [
+      "analogon.text.split_phrase",
+      "analogon.errors.NoKnownWords"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a function named `phrase_neighbours` that takes a `store`, a `phrase`, an optional `k` (default 3) and an optional `pooling` (default `Pooling.MEAN`) and returns a list of `(word, score)` pairs.",
+    "2. Raise a `ValueError` if `k` is smaller than 1.",
+    "3. Split the phrase with `split_phrase` from `analogon.text`, which breaks it on whitespace, hyphens, underscores and slashes and drops empty parts.",
+    "4. Look up every part with `store.lookup(part)`, which normalizes the word (lower-case, straight apostrophes, punctuation stripped at both ends) and returns `(key, vector)` or `None`, and keep only the hits.",
+    "5. If there is no hit at all, raise `NoKnownWords(phrase)` from `analogon.errors`.",
+    "6. Put the normalized keys of the hits in a set, so the phrase's own words can be left out of the results.",
+    "7. Merge the hit vectors with `pooling.combine(vectors)`: `MEAN` averages them, `MAX` takes the element-wise maximum and `HEAD` keeps the vector of the last known word.",
+    "8. For every `(word, vector)` yielded by `store.items()` whose word is not in that set, compute `cosine(pooled, vector)`, which returns 0.0 instead of dividing by zero when a vector is all zeros.",
+    "9. Sort the pairs by score descending and then by word ascending, and return the first `k` of them."
+  ],
+  "tests": [
+    "tests/test_phrase_neighbours.py::test_mean_pooled_phrase_ranks_by_cosine",
+    "tests/test_phrase_neighbours.py::test_head_pooling_uses_the_last_known_word",
+    "tests/test_phrase_neighbours.py::test_joined_and_punctuated_words_are_split_and_normalized",
+    "tests/test_phrase_neighbours.py::test_unknown_words_are_skipped",
+    "tests/test_phrase_neighbours.py::test_zero_vector_scores_zero_and_phrase_words_are_excluded",
+    "tests/test_phrase_neighbours.py::test_phrase_without_known_words_raises_the_project_error",
+    "tests/test_phrase_neighbours.py::test_non_positive_k_is_rejected"
+  ],
+  "naive_solution": "def phrase_neighbours(store, phrase, k=3, pooling=Pooling.MEAN):\n    if k <= 0:\n        raise ValueError(\"k must be positive\")\n    words = phrase.lower().split()\n    vectors = [store.vectors[w] for w in words if w in store.vectors]\n    if not vectors:\n        raise KeyError(f\"no known word in {phrase!r}\")\n    if pooling is Pooling.MAX:\n        pooled = [max(column) for column in zip(*vectors)]\n    else:\n        pooled = [sum(column) / len(vectors) for column in zip(*vectors)]\n\n    def cos(a, b):\n        dot = sum(x * y for x, y in zip(a, b))\n        return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))\n\n    scored = [(w, cos(pooled, v)) for w, v in store.vectors.items() if w not in words]\n    scored.sort(key=lambda pair: (-pair[1], pair[0]))\n    return scored[:k]\n",
+  "knowledge_notes": "Without the repository a student does not know the store's API (`lookup` returning the normalized key and vector, `items` for iteration), that phrases are split on hyphens, underscores and slashes too ('Ice-Cream!', 'ice_cream'), that the HEAD pooling strategy keeps the last known word's vector, that the project's cosine returns 0.0 for the all-zero 'void' vector instead of dividing by zero, or that a phrase with no known word must raise `NoKnownWords` rather than KeyError or ValueError. The HEAD test, the split/normalize tests, the zero-vector test and the NoKnownWords test each catch one of these guesses."
+}

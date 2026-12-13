@@ -1,0 +1,38 @@
+{
+  "task_id": "184",
+  "namespace": "babbler.ngrams.greedy_continuation",
+  "type": "function",
+  "class_name": null,
+  "function_name": "greedy_continuation",
+  "completion_path": "babbler/ngrams.py",
+  "dependencies": {
+    "intra_class": [],
+    "intra_file": [
+      "babbler.ngrams.NgramTable.continuations",
+      "babbler.ngrams.END"
+    ],
+    "cross_file": [
+      "babbler.smoothing.resolve_smoother"
+    ]
+  },
+  "reference_steps": [
+    "1. Define a generator function named `greedy_continuation` that takes an `NgramTable`, a `prompt` token sequence, an optional `smoothing` name (default \"mle\") and an optional `limit` (default 10), and yields `(word, probability)` tuples.",
+    "2. Turn the smoothing name into a smoother callable with `resolve_smoother(smoothing)` from `babbler.smoothing`; it ignores case and surrounding spaces, follows aliases such as 'add-one' -> 'laplace', builds add-K smoothers from 'lidstone:K', and raises `UnknownSmoother` otherwise. Because the function is a generator, this happens when iteration starts.",
+    "3. Copy the prompt into a `history` list and loop at most `limit` times.",
+    "4. In each iteration get `table.continuations(history)`, the Counter of words seen after the last order-1 tokens of the history (left-padded with start markers); if it is empty, return to end the generator.",
+    "5. Score every candidate with a dict comprehension `{word: smoother(table, history, word) for word in candidates}` and pick the best one with `min(scored, key=lambda w: (-scored[w], w))`, so ties go to the alphabetically first word.",
+    "6. If the best word is the end-of-sentence marker `END` (\"<EOS>\"), return without yielding it.",
+    "7. Otherwise `yield (best, scored[best])` and append the word to `history` before the next iteration."
+  ],
+  "tests": [
+    "tests/test_greedy_continuation.py::test_generation_stops_before_the_end_marker",
+    "tests/test_greedy_continuation.py::test_empty_prompt_starts_from_the_sentence_start",
+    "tests/test_greedy_continuation.py::test_smoothing_aliases_are_resolved_like_everywhere_else",
+    "tests/test_greedy_continuation.py::test_parameterized_smoothing_name",
+    "tests/test_greedy_continuation.py::test_unseen_context_yields_nothing",
+    "tests/test_greedy_continuation.py::test_limit_bounds_a_generation_that_never_ends",
+    "tests/test_greedy_continuation.py::test_unknown_smoothing_name_raises_when_iteration_starts"
+  ],
+  "naive_solution": "def greedy_continuation(table, prompt, smoothing=\"mle\", limit=10):\n    if smoothing not in (\"mle\", \"laplace\"):\n        raise ValueError(f\"unknown smoothing: {smoothing}\")\n    history = list(prompt)\n    n = table.order\n    for _ in range(limit):\n        context = tuple(([\"<s>\"] * (n - 1) + history)[-(n - 1):]) if n > 1 else ()\n        counts = table.counts.get(context, {})\n        if not counts:\n            return\n        total = sum(counts.values())\n        vocab = len(table.vocabulary)\n\n        def prob(word):\n            if smoothing == \"laplace\":\n                return (counts[word] + 1) / (total + vocab)\n            return counts[word] / total\n\n        best = min(counts, key=lambda w: (-prob(w), w))\n        if best == \"</s>\":\n            return\n        yield best, prob(best)\n        history.append(best)\n",
+  "knowledge_notes": "Without the repository a student does not know that smoothing names go through the registry `resolve_smoother` (case-insensitive, aliases such as 'Add-One', parameterized 'lidstone:K', `UnknownSmoother` instead of ValueError), that the counts are read through `NgramTable.continuations` (which pads the context with the project's start marker '<BOS>'), or that the end marker is `END` = '<EOS>' rather than the usual '</s>'. test_smoothing_aliases_are_resolved_like_everywhere_else, test_parameterized_smoothing_name and test_unknown_smoothing_name_raises_when_iteration_starts catch the registry trap, test_generation_stops_before_the_end_marker and test_empty_prompt_starts_from_the_sentence_start catch a guessed end or start marker, and every test needs the real way to read the counts."
+}
