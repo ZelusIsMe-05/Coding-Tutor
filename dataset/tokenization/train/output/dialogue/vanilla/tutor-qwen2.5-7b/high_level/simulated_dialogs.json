@@ -237,5 +237,110 @@
         "student": "I think I have a good understanding of how to handle long words by splitting them into smaller pieces. Now, let's finish implementing the URL handling by adding the URL processing to the `terms` list. Here's my attempt:\n\n```python\ndef index_terms(text: str, *, keep_case: bool = False) -> List[str]:\n    import re\n    \n    # Compile the word pattern\n    word_pattern = re.compile(r'[^\\W_]+')\n    \n    # Initialize the terms list\n    terms = []\n    \n    # Find all word matches in the text\n    for match in word_pattern.finditer(text):\n        word = match.group()\n        \n        # Process the word based on keep_case flag\n        if not keep_case:\n            word = word.lower()\n        \n        # Add the word to the terms list\n        if len(word) <= MAX_TERM_CHARS:\n            terms.append(word)\n        else:\n            # Split the word into pieces\n            piece_pattern = re.compile(r\".{1,\" + str(MAX_TERM_CHARS) + \"}\")\n            for piece in piece_pattern.findall(word):\n                terms.append(piece)\n    \n    # Find all URL matches in the text\n    url_pattern = re.compile(r'https?://\\S+')\n    for match in url_pattern.finditer(text):\n        url = match.group()\n        \n        # Process the URL\n        url = url.lower()\n        url = url.replace('www.', '')\n        \n        # Add the URL to the terms list"
       }
     ]
+  },
+  {
+    "namespace": "wringer.scrub.Scrubber.mask_urls",
+    "conversation": [
+      {
+        "tutor": "Hi there! Great to help you with `mask_urls`. First, let's talk about the dependency paths. Can you explain what `KC-2` means and how it relates to the `mask_urls` function?"
+      },
+      {
+        "student": "I don't see any mention of \"KC-2\" in the provided code or context. Can you clarify what you mean by \"KC-2\"?"
+      },
+      {
+        "tutor": "Sure! `KC-2` refers to the intra-class dependency on `wringer.scrub.Scrubber._url_template`. This template is used to generate the placeholders for masked URLs. In `mask_urls`, you'll need to use this template to create unique placeholders for each URL found in the text. Does that make sense?"
+      },
+      {
+        "student": "Yes, that makes sense. So, I need to use the `_url_template` to create placeholders for the masked URLs in the `mask_urls` function. I'll need to use the `n` field in the template to create a unique number for each placeholder. Is that correct?"
+      },
+      {
+        "tutor": "Exactly! You'll use the `_url_template` to generate unique placeholders. The `n` field will help you number them from 1 in order of first appearance. Let's move forward by defining the `mask_urls` function step-by-step. First, we'll initialize some variables. Can you add the following lines to start the function?\n\n```python\ndef mask_urls(self, text: str) -> Tuple[str, Dict[str, str]]:\n    mapping = {}\n    assigned = {}\n```\n\nThese variables will help you keep track of the placeholders and the URLs they represent."
+      },
+      {
+        "student": "Here are the lines to initialize the variables:\n\n```python\ndef mask_urls(self, text: str) -> Tuple[str, Dict[str, str]]:\n    mapping = {}\n    assigned = {}\n```\n\nI'll add these lines to the `mask_urls` function. What's the next step?"
+      },
+      {
+        "tutor": "Great! Now let's define an inner replacement function to handle the URL candidates. This function will do the following:\n1. Match the URL candidate.\n2. Score the candidate.\n3. Handle the scoring logic as described.\n\nHere’s how you can define the inner replacement function:\n\n```python\ndef mask_urls(self, text: str) -> Tuple[str, Dict[str, str]]:\n    mapping = {}\n    assigned = {}\n    \n    def replace(match: re.Match) -> str:\n        candidate = match.group(0)\n        score = url_score(candidate)\n        if score < self._min_score:\n            return candidate\n        \n        if candidate in assigned:\n            return assigned[candidate]\n        \n        placeholder = self._url_template.substitute(n=len(assigned) + 1)\n        assigned[candidate] = placeholder\n        mapping[placeholder] = candidate\n        return placeholder\n\n    return text.replace(URL_CANDIDATE, replace)\n```\n\nThis function will replace each URL candidate with a placeholder if it meets the scoring criteria. Now, can you try adding this inner function and the return statement to the `mask_urls` method?"
+      },
+      {
+        "student": "Here's the updated `mask_urls` function with the inner replacement function and the return statement:\n\n```python\ndef mask_urls(self, text: str) -> Tuple[str, Dict[str, str]]:\n    mapping = {}\n    assigned = {}\n    \n    def replace(match: re.Match) -> str:\n        candidate = match.group(0)\n        score = url_score(candidate)\n        if score < self._min_score:\n            return candidate\n        \n        if candidate in assigned:\n            return assigned[candidate]\n        \n        placeholder = self._url_template.substitute(n=len(assigned) + 1)\n        assigned[candidate] = placeholder\n        mapping[placeholder] = candidate\n        return placeholder\n\n    masked_text = text.replace(URL_CANDIDATE, replace)\n    return masked_text, mapping\n```\n\nI added the inner `replace` function and the return statement to return the masked text and the mapping of placeholders to original URLs."
+      }
+    ]
+  },
+  {
+    "namespace": "fencepost.tokens.OffsetTokenizer.partition",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by assessing your current knowledge. Can you explain what the `_check_cuts` method does in the `OffsetTokenizer` class?"
+      },
+      {
+        "student": "The `_check_cuts` method checks if the given cuts in the `cuts` sequence are valid boundaries in the token stream. It raises a `CutError` if a cut is not strictly increasing, not strictly between the first and last token's start and end, or falls inside a token."
+      },
+      {
+        "tutor": "Great explanation! Let's move on to the `partition` method. According to KC-2, we need to define a method that takes `tokens` and `cuts` and returns groups of tokens. Should we start by adding the method definition to the `OffsetTokenizer` class?"
+      },
+      {
+        "student": "Yes, I'll add the `partition` method definition to the `OffsetTokenizer` class. Here it is:\n\n```python\nclass OffsetTokenizer:\n    ...\n\n    def partition(self, tokens: Sequence[Token], cuts: Sequence[int]) -> List[List[Token]]:\n        ...\n```\n\nNow we can start implementing the logic inside the method. What's the next step, tutor?"
+      },
+      {
+        "tutor": "Perfect! Now, let's follow KC-3 and call the `_check_cuts` method to validate the cuts before proceeding. Add this line after defining the `partition` method:\n\n```python\nself._check_cuts(tokens, cuts)\n```\n\nThis ensures the cuts are valid before we proceed. What do you think about adding this line next?"
+      },
+      {
+        "student": "I think we should add a check to see if the `cuts` sequence is empty, and if so, return a list with the original `tokens` as the only group. This is because the problem statement mentions that \"With no cuts all tokens form one group\". \n\nWe can add this check as follows:\n\n```python\nif not cuts:\n    return [tokens]\n```\n\nIs that correct, tutor?"
+      },
+      {
+        "tutor": "Exactly! That's a great addition. Let's integrate that check into the `partition` method. Here's how you can do it:\n\n```python\ndef partition(self, tokens: Sequence[Token], cuts: Sequence[int]) -> List[List[Token]]:\n    if not cuts:\n        return [tokens]\n    self._check_cuts(tokens, cuts)\n    ...\n```\n\nThis ensures that if there are no cuts, all tokens form one group. Now, let's proceed to the next step as described in KC-4. We'll build the `starts` list, which contains the start offsets of the tokens. How do you think we should do this?\n\n```python\nstarts = [token.start for token in tokens]\n```\n\nCan you add this line to the `partition` method after the check for empty cuts?"
+      },
+      {
+        "student": "I think we should add the `starts` list construction after the `_check_cuts` call, not after the check for empty cuts. This is because we need to validate the cuts before we can use the token offsets to construct the `starts` list.\n\nHere's the updated code:\n\n```python\ndef partition(self, tokens: Sequence[Token], cuts: Sequence[int]) -> List[List[Token]]:\n    if not cuts:\n        return [tokens]\n    self._check_cuts(tokens, cuts)\n    starts = [token.start for token in tokens]\n    ...\n```\n\nNow that we have the `starts` list, what's the next step, tutor?"
+      },
+      {
+        "tutor": "That's correct! The `starts` list should be constructed after validating the cuts. Now, let's follow the next step as described in KC-5. We'll initialize `groups` and `begin`:\n\n```python\ngroups = []\nbegin = 0\n```\n\nAdd these lines right after the `starts` list construction. What do you think about adding this next?\n\n```python\ngroups = []\nbegin = 0\n```\n\nThis sets up the variables we'll use to build the groups of tokens. What's the next step after this initialization?"
+      },
+      {
+        "student": "With `groups` and `begin` initialized, I think we should add a loop that iterates over the `cuts` sequence, and for each cut, we'll append a new group to the `groups` list. We'll use the `bisect` function to find the index where the cut should be inserted into the `starts` list, and then append the tokens from that index to the current group.\n\nHere's the updated code:\n\n```python\ndef partition(self, tokens: Sequence[Token], cuts: Sequence[int]) -> List[List[Token]]:\n    if not cuts:\n        return [tokens]\n    self._check_cuts(tokens, cuts)\n    starts = [token.start for token in tokens]\n    groups = []\n    begin = 0\n    for cut in cuts:\n        index = bisect.bisect_right(starts, cut)\n        if index == len(starts):\n            # If the cut is beyond the last token, append a new group\n            groups.append(tokens[begin:])\n        else:\n            # Otherwise, append the current group and start a new one\n            groups.append(tokens[begin:index])\n            begin = index\n    # Don't forget the last group!\n    groups.append(tokens[begin:])\n    return groups\n```\n\nNow that we've added the loop, I think we're almost done! What's the final step, tutor?"
+      }
+    ]
+  },
+  {
+    "namespace": "rejoinder.glue.Detokenizer.detokenize",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with this. Have you worked with classes and methods in Python before?"
+      },
+      {
+        "student": "Hi! Yeah, I've worked with classes and methods in Python before. I've used them to create simple games and tools, but I'm still learning about more advanced concepts like this detokenizer class. What's the goal of this function, and how does it fit into the rest of the code?"
+      },
+      {
+        "tutor": "Great to hear that! The goal of the `detokenize` function is to join a sequence of tokens back into a readable string, respecting the attachment rules defined in the `_table` attribute. This function fits into the code by handling the core logic of detokenization based on the rules specified.\n\nDo you see how the `Detokenizer` class uses the `_table` to decide where to add spaces between tokens?"
+      },
+      {
+        "student": "I see that the `_table` attribute is a dictionary that maps tokens to their corresponding attachment rules. The `detokenize` function needs to use this table to determine where to add spaces between tokens. \n\nHow does the function currently handle the case where a token is not found in the `_table`? Does it just add a space before and after the token, or is there a specific rule for handling unknown tokens?"
+      },
+      {
+        "tutor": "Exactly! If a token is not found in the `_table`, the function should treat it as if it doesn't stick to anything (i.e., `glue_left` and `glue_right` are both `False`). \n\nLet's add a step to handle this case in our `detokenize` function. We'll use the default flags `(False, False)` for tokens not in the table.\n\nGot any questions so far?"
+      },
+      {
+        "student": "So, the function will use the default flags for unknown tokens. This makes sense.\n\nI do have a question: How does the function currently handle the case where a token is adjacent to another token that sticks to it (e.g., a token that has `glue_left` set to `True`)? Does it add a space between them, or does it omit the space?"
+      },
+      {
+        "tutor": "That's a great question! The function should omit the space between tokens where the left token sticks to the right one (i.e., the left token has `glue_right` set to `True`).\n\nLet's add the logic to handle this case in our `detokenize` function. We'll check if the current token sticks to the previous one and avoid adding a space if it does.\n\nWould you like to try adding this logic yourself, or should I guide you through it?"
+      },
+      {
+        "student": "I'll try adding the logic myself. I'll check if the current token is in the `_table` and if it has `glue_right` set to `True`. If it does, I'll skip adding a space between the current and previous tokens.\n\n```python\ndef detokenize(self, tokens: Sequence[str]) -> str:\n    result = ''\n    for i, token in enumerate(tokens):\n        if i > 0:\n            prev_token = tokens[i-1]\n            if prev_token in self._table and self._table[prev_token][1]:\n                # If the previous token sticks to the current one, don't add a space\n                pass\n            else:\n                result += ' '\n        result += token\n    return result\n```\n\nDid I get it right?"
+      },
+      {
+        "tutor": "Close, but not quite! Let's refine your approach. You want to build a list of pieces and join them at the end. Here's how you can do it:\n\n1. Initialize an empty list `pieces` and a flag `glue_next = True`.\n2. Iterate through the tokens.\n3. For each token, compute its key and look it up in the table.\n4. Check if the previous token sticks to the current one and adjust the `glue_next` flag accordingly.\n5. Append the token to `pieces` and update `glue_next`.\n\nHere's the corrected implementation:\n\n```python\ndef detokenize(self, tokens: Sequence[str]) -> str:\n    pieces = []\n    glue_next = True  # Start with True to avoid leading space for the first token\n    \n    for i, token in enumerate(tokens):\n        key = self._key(token)\n        if key in self._table:\n            glue_left, glue_right = self._table[key]\n        else:\n            glue_left, glue_right = False, False\n        \n        if i > 0 and glue_left and glue_right:\n            # Previous token sticks to the current one, no space needed\n            pass\n        elif i > 0 and glue_right:\n            # Previous token sticks to the current one, no space needed\n            glue_next = False\n        else:\n            if glue_next:\n                pieces.append(' ')\n            glue_next = glue_right\n        \n        pieces.append(token)"
+      },
+      {
+        "student": "Thank you for the guidance. I understand now that we need to build a list of pieces and join them at the end. I'll make sure to implement it correctly.\n\nI have a question about the `glue_next` flag. You mentioned that it should be `True` initially to avoid a leading space for the first token. But what happens when we encounter a token that sticks to the previous one? Does the `glue_next` flag get updated to `False` even if the previous token didn't stick to it, or is there a specific condition for updating the flag?"
+      },
+      {
+        "tutor": "Great question! The `glue_next` flag is used to determine whether a space should be added before the current token. Here’s how it works:\n\n1. **Initialization**: `glue_next` is set to `True` initially to ensure the first token doesn't get a leading space.\n2. **Checking Attachment**: For each token, you check if the previous token sticks to the current one using the `_table`.\n3. **Updating `glue_next`**:\n   - If the previous token sticks to the current one (i.e., `glue_right` is `True`), set `glue_next` to `False` to avoid adding a space.\n   - If the previous token doesn't stick to the current one, `glue_next` remains `True` for the next iteration.\n\nHere’s the updated implementation with the correct logic for `glue_next`:\n\n```python\ndef detokenize(self, tokens: Sequence[str]) -> str:\n    pieces = []\n    glue_next = True  # Start with True to avoid leading space for the first token\n    \n    for i, token in enumerate(tokens):\n        key = self._key(token)\n        if key in self._table:\n            glue_left, glue_right = self._table[key]\n        else:\n            glue_left, glue_right = False, False\n        \n        if i > 0 and glue_left:\n            # Previous token sticks to the current one, no space needed\n            pass"
+      },
+      {
+        "student": "I think I understand the logic for `glue_next` now. To summarize:\n\n* `glue_next` is initially set to `True` to avoid a leading space for the first token.\n* If the previous token sticks to the current one (i.e., `glue_right` is `True`), `glue_next` is set to `False` to avoid adding a space.\n* If the previous token doesn't stick to the current one, `glue_next` remains `True` for the next iteration.\n\nI'll make sure to implement this correctly. Here's the updated implementation:\n\n```python\ndef detokenize(self, tokens: Sequence[str]) -> str:\n    pieces = []\n    glue_next = True  # Start with True to avoid leading space for the first token\n    \n    for i, token in enumerate(tokens):\n        key = self._key(token)\n        if key in self._table:\n            glue_left, glue_right = self._table[key]\n        else:\n            glue_left, glue_right = False, False\n        \n        if i > 0 and glue_left:\n            # Previous token sticks to the current one, no space needed\n            pass\n        elif i > 0 and glue_right:\n            # Previous token sticks to the current one, no space needed\n            glue_next = False\n        \n        if glue_next:\n            pieces.append(' ')\n        glue_next = glue_right\n        \n        pieces.append(token)\n    \n    return ''.join(pieces"
+      }
+    ]
   }
 ]

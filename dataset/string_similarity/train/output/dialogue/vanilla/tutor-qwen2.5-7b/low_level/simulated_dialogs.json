@@ -315,5 +315,146 @@
         "student": "To convert the `alignment` to a CIGAR string, I can use a dictionary to map the operations to their corresponding CIGAR notation. Then, I can use a loop to iterate over the operations and build the CIGAR string. Finally, I can add the line number and CIGAR string to the report.\n\n```python\ncigar_map = {'=': 'M', 'X': 'I', '-': 'D'}\ncigar_string = ''.join(cigar_map[op] for op in alignment)\nreport.append((line_number, cigar_string))\n```\n\nIs that correct?"
       }
     ]
+  },
+  {
+    "namespace": "shibboleth.phonetic.SurnameRoll.spot",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by discussing your current understanding of the `SurnameRoll` class and the `spot` function. Can you tell me what you understand about the `spot` function's purpose and how it should work?"
+      },
+      {
+        "student": "Hi! From what I understand, the `spot` function is supposed to find words in a given text that sound like surnames on a roll, based on a specific phonetic scheme. It returns a list of tuples, where each tuple contains a word from the text and a list of matching surnames from the roll. Is that correct?"
+      },
+      {
+        "tutor": "That's a great summary! To get started, let's look at the first dependency path: the `resolve_scheme` function. This function is crucial because it helps us get the correct phonetic encoder based on the provided code. Can you see how we can use this function in the `spot` method?"
+      },
+      {
+        "student": "I see that the `spot` method has a parameter `code` which defaults to `\"skl\"`. I'm guessing we need to call the `resolve_scheme` function with this `code` to get the correct phonetic encoder. But how do we actually use the result of `resolve_scheme` in the `spot` method?"
+      },
+      {
+        "tutor": "Exactly! You can call `resolve_scheme(code)` to get the encoder. Let's add this line to the `spot` method and assign the result to a variable, say `encoder`. This variable will be used to compute the phonetic keys for the words in the text. How would you write this line in the `spot` method?"
+      },
+      {
+        "student": "I think I can write that line. If I assign the result of `resolve_scheme(code)` to a variable `encoder`, the line would be: `encoder = resolve_scheme(code)`. Is that correct?"
+      },
+      {
+        "tutor": "Perfect! That line will correctly assign the encoder to the `encoder` variable. Let's add it to the `spot` method:\n\n```python\nencoder = resolve_scheme(code)\n```\n\nThis sets up the next step where we'll build the dictionary of phonetic keys to surnames. Are you ready to move on to the next part?"
+      },
+      {
+        "student": "I'm ready to move on. What's the next step? Do we need to create a dictionary that maps phonetic keys to surnames, or is there something else we need to do first?"
+      },
+      {
+        "tutor": "Great! The next step is to create a dictionary that maps phonetic keys to the surnames. This will help us quickly look up surnames based on the phonetic key of a word. Let's add this step after assigning the `encoder`.\n\nHere’s how you can do it:\n\n1. Initialize an empty dictionary to store the mapping.\n2. Loop through each surname in `self._names`.\n3. Compute the phonetic key for each surname using the `encoder`.\n4. Add the surname to the dictionary under its phonetic key.\n\nLet's write this part of the code together:\n\n```python\nphonetic_to_surnames = {}\nfor name in self._names:\n    key = encoder(name)\n    if key not in phonetic_to_surnames:\n        phonetic_to_surnames[key] = []\n    phonetic_to_surnames[key].append(name)\n```\n\nThis will set up the dictionary we need. Are you ready to add this to your `spot` method?"
+      },
+      {
+        "student": "I think I understand what's going on. We're creating a dictionary `phonetic_to_surnames` that maps phonetic keys to lists of surnames. We're looping through each surname in `self._names`, computing its phonetic key using the `encoder`, and adding it to the dictionary under that key. I'll add this code to the `spot` method. Here's the updated method:\n\n```python\nencoder = resolve_scheme(code)\nphonetic_to_surnames = {}\nfor name in self._names:\n    key = encoder(name)\n    if key not in phonetic_to_surnames:\n        phonetic_to_surnames[key] = []\n    phonetic_to_surnames[key].append(name)\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! You've got the right idea. Let's integrate this into the `spot` method step-by-step. Here's how you can write the complete `spot` method:\n\n```python\nfrom typing import List, Tuple\n\nclass SurnameRoll:\n    def spot(self, text: str, code: str = \"skl\") -> List[Tuple[str, List[str]]]:\n        encoder = resolve_scheme(code)\n        phonetic_to_surnames = {}\n        for name in self._names:\n            key = encoder(name)\n            if key not in phonetic_to_surnames:\n                phonetic_to_surnames[key] = []\n            phonetic_to_surnames[key].append(name)\n\n        # Continue with the rest of the implementation\n        # ...\n```\n\nNow, let's move on to the next step: finding the candidates in the text and matching them with the surnames in the dictionary. We'll use a regular expression to find the candidates and then match them with the phonetic keys. \n\nWould you like to handle this next part?"
+      },
+      {
+        "student": "I think I can handle the next part. To find the candidates in the text, I'll use a regular expression to match words that start with an uppercase letter followed by letters or apostrophes. Then, I'll compute the phonetic key for each candidate using the `encoder` and check if it matches any of the phonetic keys in the `phonetic_to_surnames` dictionary. If it does, I'll add the candidate and the matching surnames to the result list. Here's my attempt at implementing this:\n\n```python\nimport re\n\n# ...\n\ncandidates = []\nfor word in text.split():\n    if re.match(r'[A-Z][\\w\\']+', word):\n        key = encoder(word)\n        if key in phonetic_to_surnames:\n            candidates.append((word, phonetic_to_surnames[key]))\n\n# Remove duplicates from the candidates list\ncandidates = [(word, surnames) for word, surnames in candidates for _ in surnames]\n\n# Sort the candidates by their first occurrence in the text\ncandidates.sort(key=lambda x: text.split().index(x[0]))\n\n# Return the final result\nreturn candidates\n```\n\nIs this correct?"
+      },
+      {
+        "tutor": "That looks great! You've correctly identified the steps to find the candidates and match them with the surnames. Let's refine and complete the `spot` method to ensure it works as expected. Here’s the full implementation:\n\n```python\nfrom typing import List, Tuple\n\nclass SurnameRoll:\n    def spot(self, text: str, code: str = \"skl\") -> List[Tuple[str, List[str]]]:\n        encoder = resolve_scheme(code)\n        phonetic_to_surnames = {}\n        for name in self._names:\n            key = encoder(name)\n            if key not in phonetic_to_surnames:\n                phonetic_to_surnames[key] = []\n            phonetic_to_surnames[key].append(name)\n\n        candidates = []\n        for word in text.split():\n            if re.match(r'[A-Z][\\w\\']+', word):\n                key = encoder(word)\n                if key in phonetic_to_surnames:\n                    candidates.append((word, phonetic_to_surnames[key]))\n\n        # Remove duplicates by keeping only the first occurrence of each candidate\n        result = []\n        seen = set()\n        for word, surnames in candidates:\n            if word not in seen:\n                seen.add(word)\n                result.append((word, surnames))\n\n        # Sort the result by the first occurrence of each candidate in the text\n        result.sort(key=lambda x: text.split().index(x[0]))\n\n        return result"
+      },
+      {
+        "student": "I'm glad we were able to complete the `spot` method together. I think I understand how it works now. We first create a dictionary that maps phonetic keys to lists of surnames. Then, we find the candidates in the text by matching words that start with an uppercase letter followed by letters or apostrophes. We compute the phonetic key for each candidate and check if it matches any of the phonetic keys in the dictionary. If it does, we add the candidate and the matching surnames to the result list. Finally, we remove duplicates by keeping only the first occurrence of each candidate and sort the result by the first occurrence of each candidate in the text.\n\nI have one question: what's the purpose of the `resolve_scheme` function? Is it used to resolve the phonetic scheme code to an encoder object?"
+      }
+    ]
+  },
+  {
+    "namespace": "joinery.linkage.pair_up",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to work with you today. First, let's assess your current understanding. Have you worked with the `itertools.product` function before, or do you need a quick refresher?"
+      },
+      {
+        "student": "I'm familiar with `itertools.product`. It's used to generate the Cartesian product of input iterables. I've used it in the past to create pairs of elements from two lists."
+      },
+      {
+        "tutor": "Glad to hear you're familiar with `itertools.product`! Let's move on to the next step. According to KC-4, we need to define the `pair_up` function and handle the `min_score` parameter. Should we start by setting up the function signature and handling the `min_score`?"
+      },
+      {
+        "student": "I think we should handle the `min_score` first. How do we want to validate and set the threshold value? Should we use a default value if it's not provided?"
+      },
+      {
+        "tutor": "Exactly! Let's handle the `min_score` parameter first. We'll set a default value of `MIN_SIMILARITY` if `min_score` is not provided. Here’s how you can start:\n\n```python\nfrom joinery.linkage import MIN_SIMILARITY\n\ndef pair_up(left: Sequence[str], right: Sequence[str], min_score: Optional[float] = None) -> List[Pair]:\n    if min_score is None:\n        min_score = MIN_SIMILARITY\n    # Continue with the rest of the function\n```\n\nThis sets up the function to use `MIN_SIMILARITY` as the default threshold. What do you think about this approach?"
+      },
+      {
+        "student": "It looks good. But how do we validate the `min_score` value? Shouldn't we check if it's within the valid range (0 to 1) to prevent potential errors?"
+      },
+      {
+        "tutor": "Great point! Let's add a validation check for `min_score` to ensure it's within the valid range. Here’s how you can do it:\n\n```python\nfrom joinery.linkage import MIN_SIMILARITY\n\ndef pair_up(left: Sequence[str], right: Sequence[str], min_score: Optional[float] = None) -> List[Pair]:\n    if min_score is None:\n        min_score = MIN_SIMILARITY\n    if min_score is not None and (min_score <= 0 or min_score > 1):\n        raise ValueError(\"min_score must be greater than 0 and at most 1\")\n    # Continue with the rest of the function\n```\n\nThis ensures that `min_score` is within the valid range before proceeding. What do you think about adding this validation step?"
+      },
+      {
+        "student": "I think the validation step is a good idea. It helps prevent potential errors and makes the function more robust. What's the next step? Should we start generating pairs using `itertools.product`?"
+      },
+      {
+        "tutor": "Perfect! Let's move on to the next step. We'll use `itertools.product` to generate all possible pairs of records from the `left` and `right` sequences. Here’s how you can do it:\n\n```python\nfrom joinery.linkage import MIN_SIMILARITY\nfrom joinery.scoring import trigram_dice\nfrom typing import List, Tuple\n\nPair = Tuple[int, int, float]\n\ndef pair_up(left: Sequence[str], right: Sequence[str], min_score: Optional[float] = None) -> List[Pair]:\n    if min_score is None:\n        min_score = MIN_SIMILARITY\n    if min_score is not None and (min_score <= 0 or min_score > 1):\n        raise ValueError(\"min_score must be greater than 0 and at most 1\")\n    \n    # Generate all possible pairs\n    pairs = itertools.product(enumerate(left), enumerate(right))\n    \n    # Continue with the rest of the function\n```\n\nNext, we'll score each pair and filter them based on the threshold. What do you think about proceeding with this step?"
+      },
+      {
+        "student": "I think we should use the `trigram_dice` function to score each pair and filter them based on the threshold. We can use a list comprehension to create a new list with the scored pairs that meet the threshold. Does that sound right?"
+      },
+      {
+        "tutor": "Exactly! Using a list comprehension to filter pairs based on the threshold is a great approach. Let's implement that step. Here’s how you can do it:\n\n```python\nfrom joinery.linkage import MIN_SIMILARITY\nfrom joinery.scoring import trigram_dice\nfrom typing import List, Tuple\n\nPair = Tuple[int, int, float]\n\ndef pair_up(left: Sequence[str], right: Sequence[str], min_score: Optional[float] = None) -> List[Pair]:\n    if min_score is None:\n        min_score = MIN_SIMILARITY\n    if min_score is not None and (min_score <= 0 or min_score > 1):\n        raise ValueError(\"min_score must be greater than 0 and at most 1\")\n    \n    # Generate all possible pairs\n    pairs = itertools.product(enumerate(left), enumerate(right))\n    \n    # Score each pair and filter based on the threshold\n    scored_pairs = [\n        (i, j, round(trigram_dice(left[i], right[j]), 3))\n        for (i, left_record) in pairs\n        for (j, right_record) in pairs\n        if trigram_dice(left_record, right_record) >= min_score\n    ]\n    \n    # Continue with the rest of the function\n```\n\nNext, we'll sort the scored pairs and handle the linking logic. What do you think about moving on to that step?"
+      },
+      {
+        "student": "I think we should sort the scored pairs based on the left index and then the right index, as mentioned in the docstring. We can use the `sorted` function with a custom key to achieve this. How do we handle the linking logic afterwards?"
+      },
+      {
+        "tutor": "Great plan! Let's sort the scored pairs first. We'll use the `sorted` function with a custom key to sort by the left index and then the right index. Here’s how you can do it:\n\n```python\nfrom joinery.linkage import MIN_SIMILARITY\nfrom joinery.scoring import trigram_dice\nfrom typing import List, Tuple\n\nPair = Tuple[int, int, float]\n\ndef pair_up(left: Sequence[str], right: Sequence[str], min_score: Optional[float] = None) -> List[Pair]:\n    if min_score is None:\n        min_score = MIN_SIMILARITY\n    if min_score is not None and (min_score <= 0 or min_score > 1):\n        raise ValueError(\"min_score must be greater than 0 and at most 1\")\n    \n    # Generate all possible pairs\n    pairs = itertools.product(enumerate(left), enumerate(right))\n    \n    # Score each pair and filter based on the threshold\n    scored_pairs = [\n        (i, j, round(trigram_dice(left[i], right[j]), 3))\n        for (i, left_record) in pairs\n        for (j, right_record) in pairs\n        if trigram_dice(left[i], right[j]) >= min_score\n    ]\n    \n    # Sort the scored pairs by left index and then right index\n    scored_pairs = sorted(scored_pairs, key=lambda x: (x[0], x[1]))"
+      },
+      {
+        "student": "Now that we have the scored pairs sorted, how do we handle the linking logic? Should we create a set to keep track of already linked pairs and skip them, as mentioned in the docstring?"
+      },
+      {
+        "tutor": "Exactly! We'll use sets to keep track of already linked pairs and skip them. Here’s how you can implement the linking logic:\n\n```python\nfrom joinery.linkage import MIN_SIMILARITY\nfrom joinery.scoring import trigram_dice\nfrom typing import List, Tuple\n\nPair = Tuple[int, int, float]\n\ndef pair_up(left: Sequence[str], right: Sequence[str], min_score: Optional[float] = None) -> List[Pair]:\n    if min_score is None:\n        min_score = MIN_SIMILARITY\n    if min_score is not None and (min_score <= 0 or min_score > 1):\n        raise ValueError(\"min_score must be greater than 0 and at most 1\")\n    \n    # Generate all possible pairs\n    pairs = itertools.product(enumerate(left), enumerate(right))\n    \n    # Score each pair and filter based on the threshold\n    scored_pairs = [\n        (i, j, round(trigram_dice(left[i], right[j]), 3))\n        for (i, left_record) in pairs\n        for (j, right_record) in pairs\n        if trigram_dice(left[i], right[j]) >= min_score\n    ]\n    \n    # Sort the scored pairs by left index and then right index\n    scored_pairs = sorted(scored_pairs, key=lambda x: (x[0], x[1]))\n    \n    # Initialize sets to keep track of linked pairs\n    linked_left ="
+      },
+      {
+        "student": "We'll use two sets, `linked_left` and `linked_right`, to keep track of already linked pairs. We'll also use a list to store the final linked pairs. How do we iterate through the sorted scored pairs and link them? Should we use a for loop and check if each pair is already linked before adding it to the result list?"
+      }
+    ]
+  },
+  {
+    "namespace": "sameness.pairs.PairJudge.bucket_pairs",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by assessing your current understanding. Can you explain what the `PairJudge` class does based on the provided code?"
+      },
+      {
+        "student": "Hi! I think the `PairJudge` class is used to sort pairs of names into different buckets based on their similarity score. The pairs are scored using a similarity measure, and then put into buckets based on the highest verdict whose floor the score reaches."
+      },
+      {
+        "tutor": "That's a great start! You've understood the basic purpose. Let's focus on the `bucket_pairs` method next. Can you recall how the `self._bands` are structured and what they represent?"
+      },
+      {
+        "student": "I don't recall anything about `self._bands`. Can you explain what they are and how they relate to the `bucket_pairs` method?"
+      },
+      {
+        "tutor": "Sure! The `self._bands` are a tuple of tuples, each containing a similarity floor and a corresponding `Verdict`. These define the buckets into which pairs will be sorted based on their similarity score. For example, pairs with a similarity score above 0.86 will be considered a `MATCH`.\n\nLet's move forward by defining the `bucket_pairs` method. We'll start by initializing the output dictionary with the verdicts from `self._bands`. How would you initialize this dictionary?"
+      },
+      {
+        "student": "I think I can initialize the output dictionary by using a dictionary comprehension to create a dictionary with the verdicts from `self._bands` as keys. Something like this: `result = {band[1]: [] for band in self._bands}`. Is that correct?"
+      },
+      {
+        "tutor": "Exactly right! That's a great way to initialize the dictionary. Here's how you can write it:\n\n```python\nresult = {band[1]: [] for band in self._bands}\n```\n\nThis will create a dictionary where each verdict is a key with an empty list as its value. Next, we'll iterate over the pairs and sort them based on their similarity scores. How would you proceed with the next step?"
+      },
+      {
+        "student": "I'd like to use the similarity function, `self._similarity`, to calculate the similarity score for each pair. I can store these scores in a list of tuples, where each tuple contains the pair and its similarity score. Then, I can sort this list based on the scores. How do I do that?"
+      },
+      {
+        "tutor": "That's a good plan! Here’s how you can calculate the similarity scores and store them:\n\n```python\nscores = [(self.similarity(left, right), (left, right)) for left, right in pairs]\n```\n\nNext, you'll need to sort this list in descending order by the scores. Which Python function can you use to sort this list while keeping the original order for pairs with the same score?\n\nWould you like to try sorting it now?"
+      },
+      {
+        "student": "I can use the `sorted` function with a custom sorting key to sort the list while keeping the original order for pairs with the same score. I'll use a lambda function to specify the sorting key, which is the negative of the similarity score. This will sort the list in descending order by the scores. Here's how I can do it:\n\n```python\nscores.sort(key=lambda x: -x[0])\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! Using `sorted` with a lambda function to sort by the negative of the score will ensure descending order while keeping the original order for ties. \n\nNext, you can iterate over the sorted scores and place each pair into the appropriate verdict bucket based on the similarity score. How would you do this?\n\nWould you like to try adding the code to place the pairs into the buckets now?"
+      },
+      {
+        "student": "I can iterate over the sorted scores and place each pair into the appropriate verdict bucket by iterating over the `self._bands` tuple. I'll use a for loop to iterate over the bands, and for each band, I'll check if the similarity score of the current pair is greater than or equal to the band's floor. If it is, I'll add the pair to the corresponding verdict bucket in the `result` dictionary.\n\nHere's how I can do it:\n\n```python\nfor band in self._bands:\n    floor, verdict = band\n    for pair, score in scores:\n        if score >= floor:\n            result[verdict].append(pair)\n            scores.remove((score, pair))\n            break\n```\n\nIs that correct?"
+      }
+    ]
   }
 ]

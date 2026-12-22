@@ -232,5 +232,145 @@
         "student": "Here's the final code to convert the start frames to seek labels and return the results:\n```python\nreturn [frames_to_clock(frame) for frame, _ in sorted_cues]\n```\nThis uses a list comprehension to convert each start frame to a seek label using the `frames_to_clock` function, and returns the resulting list of seek labels. This completes the `jump_points` function!"
       }
     ]
+  },
+  {
+    "namespace": "asterism.wildcard.WildcardIndex.expand",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by assessing your current knowledge. Can you explain what an inverted index is and how it works?"
+      },
+      {
+        "student": "Nice to meet you too! I think I have a basic understanding of what an inverted index is. From what I've learned, an inverted index is a data structure used in information retrieval, like search engines. It's a mapping of terms to their occurrences in a document, but in reverse. Instead of looking up a term and getting a list of documents it appears in, you look up a document and get a list of terms it contains. Is that correct?"
+      },
+      {
+        "tutor": "That's a great explanation! Exactly, an inverted index maps terms to the documents that contain them, allowing for efficient searching. \n\nLet's dive into the `expand` function. Can you tell me what the first step should be according to the reference key solution steps?"
+      },
+      {
+        "student": "I'll take a look at the `expand` function. According to the reference key solution steps, the first step is to \"check if the pattern ends with a '*'\". This is mentioned in the docstring: \"A pattern that does not end with ``*`` is rejected with a ValueError...\". So, the first step should be to check if the `pattern` ends with a '*'."
+      },
+      {
+        "tutor": "Exactly! The first step is to check if the `pattern` ends with a '*'. If it doesn't, we should raise a `ValueError`. Let's write this part together:\n\n```python\nif not pattern.endswith('*'):\n    raise ValueError(f\"Pattern must end with '*', but got {pattern!r}\")\n```\n\nCan you add this code snippet to the `expand` function?"
+      },
+      {
+        "student": "Here's the updated `expand` function with the code snippet:\n\n```python\nclass WildcardIndex:\n    # ... (rest of the class remains the same)\n\n    def expand(self, pattern: str, limit: int = 5) -> List[str]:\n        if not pattern.endswith('*'):\n            raise ValueError(f\"Pattern must end with '*', but got {pattern!r}\")\n        # rest of the function implementation goes here\n```\n\nNow it's your turn again! What's the next step in implementing the `expand` function?"
+      },
+      {
+        "tutor": "Great job! The next step is to drop the trailing `*` and lowercase the prefix. Then, collect all the terms that start with this prefix from `self._postings`.\n\nLet's write this part together:\n\n```python\nprefix = pattern[:-1].lower()\nmatching_terms = [term for term in self._postings if term.startswith(prefix)]\n```\n\nCan you add this code to the `expand` function after the `ValueError` check?"
+      },
+      {
+        "student": "Here's the updated `expand` function with the new code snippet:\n\n```python\nclass WildcardIndex:\n    # ... (rest of the class remains the same)\n\n    def expand(self, pattern: str, limit: int = 5) -> List[str]:\n        if not pattern.endswith('*'):\n            raise ValueError(f\"Pattern must end with '*', but got {pattern!r}\")\n        prefix = pattern[:-1].lower()\n        matching_terms = [term for term in self._postings if term.startswith(prefix)]\n        # next step?\n```\n\nNow I'm thinking about the next step... I think we need to sort the matching terms based on their document frequency, term length, and alphabetical order. We can use the `_expansion_order` method for this. What do you think?"
+      },
+      {
+        "tutor": "That's a great plan! Let's sort the `matching_terms` using the `_expansion_order` method. We'll use Python's `sorted` function with a custom key.\n\nHere's how you can do it:\n\n```python\nif not pattern.endswith('*'):\n    raise ValueError(f\"Pattern must end with '*', but got {pattern!r}\")\nprefix = pattern[:-1].lower()\nmatching_terms = [term for term in self._postings if term.startswith(prefix)]\nsorted_terms = sorted(matching_terms, key=self._expansion_order)\n```\n\nNow, let's return the first `limit` terms from the sorted list. Can you add this part to the function?\n\n```python\nif not pattern.endswith('*'):\n    raise ValueError(f\"Pattern must end with '*', but got {pattern!r}\")\nprefix = pattern[:-1].lower()\nmatching_terms = [term for term in self._postings if term.startswith(prefix)]\nsorted_terms = sorted(matching_terms, key=self._expansion_order)\nreturn sorted_terms[:limit]\n```\n\nThis should complete the `expand` function. Ready to test it out?"
+      },
+      {
+        "student": "I think we're all done! I'll add the final return statement to the function:\n\n```python\nclass WildcardIndex:\n    # ... (rest of the class remains the same)\n\n    def expand(self, pattern: str, limit: int = 5) -> List[str]:\n        if not pattern.endswith('*'):\n            raise ValueError(f\"Pattern must end with '*', but got {pattern!r}\")\n        prefix = pattern[:-1].lower()\n        matching_terms = [term for term in self._postings if term.startswith(prefix)]\n        sorted_terms = sorted(matching_terms, key=self._expansion_order)\n        return sorted_terms[:limit]\n```\n\nNow that we've completed the `expand` function, I'm curious to see how it works in practice. Do we have any example documents and terms to test it with?"
+      }
+    ]
+  },
+  {
+    "namespace": "scoutlex.index.serve",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by discussing your understanding of the `BM25Index` class and its methods. Have you worked with the `rank` method before?"
+      },
+      {
+        "student": "I haven't worked with the `rank` method before, but I've taken a look at its code. It seems to analyze the query and BM25-score every document containing a query term. Can you explain what the `idf` method is used for in this context?"
+      },
+      {
+        "tutor": "Sure! The `idf` method calculates the inverse document frequency, which is a measure of how important a term is. It's used in the BM25 scoring formula to give more weight to terms that appear in fewer documents. This helps in ranking documents more effectively. Does this make sense to you?"
+      },
+      {
+        "student": "I think I understand the concept of inverse document frequency (idf). It's a way to measure the rarity of a term in the entire corpus, right? This is used in the BM25 scoring formula to boost the score of documents that contain rare terms. This makes sense to me. Now, I'm ready to implement the `serve` function. What's the next step?"
+      },
+      {
+        "tutor": "Great understanding! Let's move on to the next step. \n\nFirst, we need to ensure the `serve` function handles the `k` parameter correctly. Can you add the `k` parameter to the function and handle the case where `k` is less than 1 by raising a `ValueError`?"
+      },
+      {
+        "student": "Here's the updated `serve` function with the `k` parameter and error handling:\n\n```python\ndef serve(index: BM25Index, query: str, k: int = 3) -> List[str]:\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    # Rest of the function implementation...\n```\n\nI've added a simple check to raise a `ValueError` if `k` is less than 1. Let me know what's next!"
+      },
+      {
+        "tutor": "Great job! Next, let's call the `rank` method to get the BM25 results. Here’s how you can do it:\n\n```python\ndef serve(index: BM25Index, query: str, k: int = 3) -> List[str]:\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    \n    # Call the rank method to get the BM25 results\n    results = index.rank(query)\n    \n    # Continue with the rest of the function implementation...\n```\n\nThis will give you the list of document IDs and their scores. What do you think about proceeding to the next step?"
+      },
+      {
+        "student": "I think it's a good idea to proceed to the next step. We have the BM25 results in the `results` variable, which is a list of tuples containing the document ID and its score. To implement the \"rotate equally relevant results\" behavior, we need to sort the results by score and then by document ID, and then take the top `k` results. How can we do that?"
+      },
+      {
+        "tutor": "Exactly! Let's sort the results by score in descending order and then by document ID in ascending order. Here’s how you can do it:\n\n```python\ndef serve(index: BM25Index, query: str, k: int = 3) -> List[str]:\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    \n    results = index.rank(query)\n    \n    # Sort the results by score descending, then by document ID ascending\n    sorted_results = sorted(results, key=lambda pair: (-pair[1], pair[0]))\n    \n    # Take the top k results\n    top_k_results = [pair[0] for pair in sorted_results[:k]]\n    \n    return top_k_results\n```\n\nThis will give you the top `k` document IDs based on their scores and document IDs. Now, let's move to the next step: updating the exposure count for the returned documents."
+      },
+      {
+        "student": "I'll update the exposure count for the returned documents. To do this, I'll use the `exposure` attribute of the `BM25Index` object to increment the count for each document ID in the `top_k_results` list. Here's how I can do it:\n\n```python\ndef serve(index: BM25Index, query: str, k: int = 3) -> List[str]:\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    \n    results = index.rank(query)\n    \n    # Sort the results by score descending, then by document ID ascending\n    sorted_results = sorted(results, key=lambda pair: (-pair[1], pair[0]))\n    \n    # Take the top k results\n    top_k_results = [pair[0] for pair in sorted_results[:k]]\n    \n    # Update the exposure count for the returned documents\n    for doc_id in top_k_results:\n        index.exposure[doc_id] += 1\n    \n    return top_k_results\n```\n\nI've added a loop at the end to increment the exposure count for each document ID in the `top_k_results` list. This will ensure that the exposure count is updated correctly for the documents shown to the user."
+      }
+    ]
+  },
+  {
+    "namespace": "querent.boolean.boolean_match",
+    "conversation": [
+      {
+        "tutor": "Hi there! Let's start by discussing your understanding of the problem. Have you worked with sets and dictionaries before, and how they might be used in this function?"
+      },
+      {
+        "student": "I'm familiar with sets and dictionaries in Python. A set is an unordered collection of unique elements, and a dictionary is an unordered collection of key-value pairs. In the context of this function, I think the `index` parameter is a dictionary where each key is a field name and each value is another dictionary containing document IDs and term frequencies. The `docs_for` function uses a set comprehension to find document IDs that contain a given term."
+      },
+      {
+        "tutor": "Great understanding! Let's move on to the next step. According to KC-5, we need to validate the query first. Can you try calling `check_clauses(query)` to ensure the query is valid before we proceed?"
+      },
+      {
+        "student": "I'll add the `check_clauses` call to validate the query. Here's the updated code:\n\n```python\ndef boolean_match(\n    index: Mapping[str, Mapping[str, int]],\n    query: Mapping[str, Sequence[str]],\n) -> List[Tuple[str, int]]:\n    # Validate the query first\n    check_clauses(query)\n    \n    # Rest of the function implementation...\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "Yes, that's correct! Moving on to KC-6, let's build a dictionary comprehension to process the clauses. Each clause name ('must', 'should', 'must_not') will map to a set of analyzed terms. Can you try implementing this part?"
+      },
+      {
+        "student": "I'll add the dictionary comprehension to process the clauses. Here's the updated code:\n\n```python\ndef boolean_match(\n    index: Mapping[str, Mapping[str, int]],\n    query: Mapping[str, Sequence[str]],\n) -> List[Tuple[str, int]]:\n    # Validate the query first\n    check_clauses(query)\n    \n    # Process the clauses\n    clauses = {\n        clause: set(analyze_term(term) for term in terms)\n        for clause, terms in query.items()\n    }\n    \n    # Rest of the function implementation...\n```\n\nI used a dictionary comprehension to create a dictionary where each key is a clause name and each value is a set of analyzed terms. I used the `analyze_term` function to analyze each term in the query. Let me know if this is correct!"
+      },
+      {
+        "tutor": "That looks perfect! You've correctly implemented the dictionary comprehension to process the clauses. \n\nNext, let's proceed to KC-7. We need to build a dictionary `hits` that maps each analyzed term to the set of documents that contain that term. Can you try implementing this part using the `docs_for` function?"
+      },
+      {
+        "student": "For KC-7, I'll use the `docs_for` function to build the `hits` dictionary. Here's the updated code:\n\n```python\ndef boolean_match(\n    index: Mapping[str, Mapping[str, int]],\n    query: Mapping[str, Sequence[str]],\n) -> List[Tuple[str, int]]:\n    # Validate the query first\n    check_clauses(query)\n    \n    # Process the clauses\n    clauses = {\n        clause: set(analyze_term(term) for term in terms)\n        for clause, terms in query.items()\n    }\n    \n    # Build the hits dictionary\n    hits = {\n        term: docs_for(index, term)\n        for term in set(term for clause_terms in clauses.values() for term in clause_terms)\n    }\n    \n    # Rest of the function implementation...\n```\n\nI used a dictionary comprehension to create the `hits` dictionary, where each key is an analyzed term and each value is a set of documents that contain that term. I used the `docs_for` function to find the documents for each term. Let me know if this is correct!"
+      },
+      {
+        "tutor": "That's correct! You've implemented the `hits` dictionary comprehension well. \n\nNext, let's move on to KC-8. If the `must` set is not empty, we need to start the candidates as the intersection of the hit sets of all must terms. Can you implement this part?\n\nHere's a hint to get you started:\n```python\nmust_terms = clauses['must']\ncandidates = set.intersection(*[hits[term] for term in must_terms]) if must_terms else set()\n```\n\nCan you add this to your function implementation?"
+      },
+      {
+        "student": "For KC-8, I'll implement the code to find the intersection of the hit sets of all must terms. Here's the updated code:\n\n```python\ndef boolean_match(\n    index: Mapping[str, Mapping[str, int]],\n    query: Mapping[str, Sequence[str]],\n) -> List[Tuple[str, int]]:\n    # Validate the query first\n    check_clauses(query)\n    \n    # Process the clauses\n    clauses = {\n        clause: set(analyze_term(term) for term in terms)\n        for clause, terms in query.items()\n    }\n    \n    # Build the hits dictionary\n    hits = {\n        term: docs_for(index, term)\n        for term in set(term for clause_terms in clauses.values() for term in clause_terms)\n    }\n    \n    # Find the intersection of must terms\n    must_terms = clauses['must']\n    candidates = set.intersection(*[hits[term] for term in must_terms]) if must_terms else set()\n    \n    # Rest of the function implementation...\n```\n\nI used the `set.intersection` function to find the intersection of the hit sets of all must terms. If the `must` set is empty, I set `candidates` to an empty set. Let me know if this is correct!"
+      },
+      {
+        "tutor": "That's correct! You've implemented the intersection of the hit sets of all `must` terms correctly. \n\nNext, let's move on to KC-9. If there are no `must` terms, we need to start the candidates as the union of the hit sets of all `should` terms. Can you add this part to your function?\n\nHere's a hint to get you started:\n```python\nshould_terms = clauses['should']\ncandidates = candidates.union(*[hits[term] for term in should_terms]) if should_terms else candidates\n```\n\nCan you add this to your function implementation and update the `candidates` variable accordingly?"
+      },
+      {
+        "student": "For KC-9, I'll implement the code to find the union of the hit sets of all `should` terms. Here's the updated code:\n\n```python\ndef boolean_match(\n    index: Mapping[str, Mapping[str, int]],\n    query: Mapping[str, Sequence[str]],\n) -> List[Tuple[str, int]]:\n    # Validate the query first\n    check_clauses(query)\n    \n    # Process the clauses\n    clauses = {\n        clause: set(analyze_term(term) for term in terms)\n        for clause, terms in query.items()\n    }\n    \n    # Build the hits dictionary\n    hits = {\n        term: docs_for(index, term)\n        for term in set(term for clause_terms in clauses.values() for term in clause_terms)\n    }\n    \n    # Find the intersection of must terms\n    must_terms = clauses['must']\n    candidates = set.intersection(*[hits[term] for term in must_terms]) if must_terms else set()\n    \n    # Find the union of should terms\n    should_terms = clauses['should']\n    candidates = candidates.union(*[hits[term] for term in should_terms]) if should_terms else candidates\n    \n    # Rest of the function implementation...\n```\n\nI used the `set.union` function to find the union of the hit sets of all `should` terms. If there are no `should` terms, I leave the `candidates` variable as it is. Let me know if this is correct"
+      },
+      {
+        "tutor": "That looks great! You've correctly implemented the union of the hit sets of all `should` terms. \n\nNext, let's move on to KC-10. We need to remove from the candidates every document found in the hit set of any `must_not` term. Can you implement this part?\n\nHere's a hint to get you started:\n```python\nmust_not_terms = clauses['must_not']\nif must_not_terms:\n    candidates = candidates - set.union(*[hits[term] for term in must_not_terms])\n```\n\nCan you add this to your function implementation and update the `candidates` variable accordingly?\n\nHere's the full snippet you can add:\n\n```python\ndef boolean_match(\n    index: Mapping[str, Mapping[str, int]],\n    query: Mapping[str, Sequence[str]],\n) -> List[Tuple[str, int]]:\n    # Validate the query first\n    check_clauses(query)\n    \n    # Process the clauses\n    clauses = {\n        clause: set(analyze_term(term) for term in terms)\n        for clause, terms in query.items()\n    }\n    \n    # Build the hits dictionary\n    hits = {\n        term: docs_for(index, term)\n        for term in set(term for clause_terms in clauses.values() for term in clause_terms)\n    }\n    \n    # Find the intersection of must terms\n    must_terms = clauses['must']\n    candidates = set.intersection(*[hits[term] for term in must_terms]) if must"
+      },
+      {
+        "student": "For KC-10, I'll implement the code to remove from the candidates every document found in the hit set of any `must_not` term. Here's the updated code:\n\n```python\ndef boolean_match(\n    index: Mapping[str, Mapping[str, int]],\n    query: Mapping[str, Sequence[str]],\n) -> List[Tuple[str, int]]:\n    # Validate the query first\n    check_clauses(query)\n    \n    # Process the clauses\n    clauses = {\n        clause: set(analyze_term(term) for term in terms)\n        for clause, terms in query.items()\n    }\n    \n    # Build the hits dictionary\n    hits = {\n        term: docs_for(index, term)\n        for term in set(term for clause_terms in clauses.values() for term in clause_terms)\n    }\n    \n    # Find the intersection of must terms\n    must_terms = clauses['must']\n    candidates = set.intersection(*[hits[term] for term in must_terms]) if must_terms else set()\n    \n    # Find the union of should terms\n    should_terms = clauses['should']\n    candidates = candidates.union(*[hits[term] for term in should_terms]) if should_terms else candidates\n    \n    # Remove documents found in must_not terms\n    must_not_terms = clauses['must_not']\n    if must_not_terms:\n        candidates = candidates - set.union(*[hits[term] for term in must_not_terms])\n    \n    # Rest of the function implementation..."
+      }
+    ]
+  },
+  {
+    "namespace": "dragnet.store.ingest",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with the `ingest` function. Let's start by discussing the `PositionalIndex` class. Can you explain what `postings` and `lengths` are used for in this context?"
+      },
+      {
+        "student": "Nice to meet you too!\n\nFrom what I understand, `postings` is a dictionary that maps each term to a dictionary of document IDs and their corresponding positions where the term occurs. It's like a mapping of terms to their locations in the documents.\n\nAnd `lengths` is a dictionary that keeps track of the number of indexed terms in each document, essentially acting as a registry of known documents.\n\nIs that correct?"
+      },
+      {
+        "tutor": "Exactly! You got it right. `postings` tracks the positions of terms in documents, while `lengths` counts the indexed terms per document and helps in duplicate checks. Let's move on to the next step. Can you describe how you would start implementing the `ingest` function, considering the first dependency path KC-2?"
+      },
+      {
+        "student": "To start implementing the `ingest` function, I would first check if the document ID `doc_id` already exists in the `lengths` dictionary of the `index`. If it does, I would raise a `DuplicateDocument` error, as per the function's behavior guidelines.\n\nIf the document ID is new, I would proceed to analyze the text using the `term_positions` function from the `dragnet.analysis` module, which I assume returns the positions of each term in the document.\n\nHow should I proceed from here? Should I update the `postings` dictionary with the new term positions or is there another step I should take first?"
+      },
+      {
+        "tutor": "That's a great start! Here’s the next step:\n\n1. **Raise `DuplicateDocument` if `doc_id` is already in `lengths`:**\n   ```python\n   if doc_id in index.lengths:\n       raise dragnet.errors.DuplicateDocument(doc_id)\n   ```\n\n2. **Analyze the text with `term_positions`:**\n   ```python\n   positions = term_positions(text)\n   ```\n\n3. **Update the `postings` and `lengths` dictionaries:**\n   ```python\n   for term, position in positions:\n       index.postings.setdefault(term, {}).setdefault(doc_id, []).append(position)\n   index.lengths[doc_id] = len(positions)\n   ```\n\nWould you like to implement these steps now, or do you need more guidance on any of these?"
+      },
+      {
+        "student": "I think I have a good understanding of the steps. I'll implement them now.\n\nHere's the updated `ingest` function:\n```python\ndef ingest(index: PositionalIndex, doc_id: str, text: str) -> int:\n    if doc_id in index.lengths:\n        raise dragnet.errors.DuplicateDocument(doc_id)\n\n    positions = term_positions(text)\n\n    for term, position in positions:\n        index.postings.setdefault(term, {}).setdefault(doc_id, []).append(position)\n    index.lengths[doc_id] = len(positions)\n\n    return len(positions)\n```\nLet me know if this looks correct!"
+      }
+    ]
   }
 ]

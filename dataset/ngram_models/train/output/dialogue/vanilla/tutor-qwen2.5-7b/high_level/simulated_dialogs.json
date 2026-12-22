@@ -261,5 +261,98 @@
         "student": "I'm glad we were able to complete the `rescore_hypotheses` function together. It was a great learning experience, and I appreciate your guidance and feedback throughout the process.\n\nNow that we have the function implemented, I can see how it works with the `LanguageModel` interface and the `sentence_logprob` method to re-rank the hypotheses based on their log-probabilities.\n\nIf you have any more questions or tasks for me, feel free to let me know!"
       }
     ]
+  },
+  {
+    "namespace": "foretell.bigrams.surprisal_profile",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with the `surprisal_profile` function. Let's start by assessing your current understanding. Have you worked with the `Counter` class or the `zip` function before?"
+      },
+      {
+        "student": "Hi! I'm familiar with the `Counter` class from the `collections` module, which is used to count the frequency of elements in a list. I've also used the `zip` function to iterate over two lists in parallel."
+      },
+      {
+        "tutor": "Great to hear that! Let's start by defining the `surprisal_profile` function. We need to ensure it checks if the smoothing method is registered. Can you think of how we might start by checking if the `method` is in `_ESTIMATORS`?"
+      },
+      {
+        "student": "We can start by adding a check to see if the `method` is in the `_ESTIMATORS` dictionary. If it's not, we can raise a `ValueError` with a message indicating that the method is not registered. \n\nHere's a possible implementation:\n```python\nif method not in _ESTIMATORS:\n    raise ValueError(f\"Unregistered smoothing method: {method}\")\n```\nThis will check if the `method` is in the `_ESTIMATORS` dictionary. If it's not, it will raise a `ValueError` with a message indicating that the method is not registered."
+      },
+      {
+        "tutor": "That's a good start! Let's integrate this into the `surprisal_profile` function. Here's how we can structure it:\n\n1. Check if the method is registered.\n2. Pad the tokens.\n3. Iterate over the bigrams and compute the surprisal.\n\nHere's the initial part of the function:\n\n```python\ndef surprisal_profile(unigrams: Counter, bigrams: Counter, tokens: Sequence[str],\n                      method: str = \"laplace\") -> List[Tuple[str, float]]:\n    if method not in _ESTIMATORS:\n        raise ValueError(f\"Unregistered smoothing method: {method}\")\n    \n    # Pad the tokens\n    padded_tokens = pad(tokens)\n    \n    # Initialize the profile list\n    profile = []\n    \n    # Iterate over bigrams and compute surprisal\n    for prev, word in zip(padded_tokens, padded_tokens[1:]):\n        # Fetch the estimator function\n        estimate = _ESTIMATORS[method]\n        # Compute the probability\n        probability = estimate(unigrams, bigrams, prev, word)\n        # Check if the probability is zero\n        if probability <= 0:\n            raise UnscorableBigram(f\"Probability zero for bigram ({prev}, {word}) with method {method}\")\n        # Compute the surprisal\n        surprisal = -math.log2(probability)\n        # Append to the profile\n        profile.append((word, surprisal))"
+      },
+      {
+        "student": "It looks like we're almost there. However, I think there's a small issue with the line where we compute the probability. We're passing `prev` and `word` to the estimator function, but `word` is actually the next word in the sequence, not the current word. We should be passing `prev` and `next_word` to the estimator function instead.\n\nHere's the corrected line:\n\n```python\nprobability = estimate(unigrams, bigrams, prev, padded_tokens[padded_tokens.index(word) + 1])\n```\n\nOr, we can simplify it by using the `next` function to get the next word in the sequence:\n\n```python\nnext_word = next(word for word in padded_tokens if word != prev)\nprobability = estimate(unigrams, bigrams, prev, next_word)\n```\n\nEither of these changes should fix the issue."
+      }
+    ]
+  },
+  {
+    "namespace": "mixgram.model.TrigramModel.mixed_prob",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by assessing your current understanding. Can you explain what the `TrigramModel` class does and what the `fit` method does?"
+      },
+      {
+        "student": "Hi! I'd be happy to explain.\n\nThe `TrigramModel` class is an interpolated trigram language model over a closed vocabulary. It counts padded n-grams up to order 3 and mixes their estimates with fixed weights.\n\nThe `fit` method is used to train the model by counting every n-gram of order 1-3 that ends at a predicted token. Rare words are mapped to UNK (unknown). The method takes a list of sentences as input and updates the model's internal counters for n-grams and contexts.\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! Great job summarizing the `TrigramModel` and the `fit` method. Next, let's look at the `mixed_prob` function. Can you tell me what the main goal of this function is based on the docstring?"
+      },
+      {
+        "student": "The main goal of the `mixed_prob` function is to estimate the probability of a word given the words before it by mixing the model's trigram, bigram, and unigram estimates with the model's fixed interpolation weights."
+      },
+      {
+        "tutor": "Exactly! Now, let's break it down step-by-step. We'll start by defining the `mixed_prob` function. Can you try to write the function header based on the docstring and the class `TrigramModel`? We'll use the `requires_fit` decorator to ensure the model is fitted before we proceed."
+      },
+      {
+        "student": "Here's my attempt at writing the function header for `mixed_prob`:\n\n```python\n@requires_fit\ndef mixed_prob(self, history: Sequence[str], word: str) -> float:\n```\n\nI've applied the `requires_fit` decorator to ensure the model is fitted before we can estimate the probability. The function takes in the `history` of words as a sequence and the `word` whose probability we want to estimate, and returns a `float` value representing the estimated probability."
+      },
+      {
+        "tutor": "Great job! That's the correct function header. Now let's move on to the implementation. We'll start by initializing some variables. Can you initialize a variable to hold the total weighted probability and another to hold the sum of weights? We'll set both to 0.0 initially. Here's a hint: you'll need these variables to accumulate the weighted probabilities as we loop through the n-grams."
+      },
+      {
+        "student": "Here's the initialization of the variables:\n\n```python\ntotal_weighted_prob = 0.0\nsum_weights = 0.0\n```\n\nI've initialized both variables to 0.0, as we'll be accumulating the weighted probabilities and summing the weights as we loop through the n-grams."
+      },
+      {
+        "tutor": "Perfect! Now, let's loop through the interpolation weights using `enumerate(self.LAMBDAS)`. For each weight, we'll check if the `history` has enough words to form the context of that n-gram. If it does, we'll call `_estimate` to get the probability. If `_estimate` returns a value, we'll update our total weighted probability and the sum of weights. Here's a snippet to get you started:\n\n```python\nfor p, weight in enumerate(self.LAMBDAS):\n    context_size = len(self.LAMBDAS) - 1 - p\n    if len(history) >= context_size:\n        context = tuple(history[-context_size:])\n        estimate = self._estimate(context, word)\n        if estimate is not None:\n            total_weighted_prob += weight * estimate\n            sum_weights += weight\n```\n\nCan you add this snippet to your function and explain what it does?"
+      },
+      {
+        "student": "Here's the updated function with the snippet:\n\n```python\n@requires_fit\ndef mixed_prob(self, history: Sequence[str], word: str) -> float:\n    total_weighted_prob = 0.0\n    sum_weights = 0.0\n\n    for p, weight in enumerate(self.LAMBDAS):\n        context_size = len(self.LAMBDAS) - 1 - p\n        if len(history) >= context_size:\n            context = tuple(history[-context_size:])\n            estimate = self._estimate(context, word)\n            if estimate is not None:\n                total_weighted_prob += weight * estimate\n                sum_weights += weight\n\n    if sum_weights == 0:\n        return 0.0  # If all weights are zero, return 0.0\n\n    return total_weighted_prob / sum_weights\n```\n\nThis snippet loops through the interpolation weights in the order of trigram, bigram, and unigram. For each weight, it checks if the `history` has enough words to form the context of that n-gram. If it does, it calls `_estimate` to get the probability of the word given the context. If `_estimate` returns a value (i.e., the context was seen and the word was followed), it updates the total weighted probability and the sum of weights by adding the product of the weight and the estimate to the total weighted probability, and adding the weight to the sum of weights.\n\nFinally, if"
+      },
+      {
+        "tutor": "That's correct! You've implemented the loop and the logic to update the total weighted probability and the sum of weights. The final step is to handle the case where no weights were used, which you've already included by checking if `sum_weights` is zero and returning 0.0 in that case.\n\nHere's the complete function with a bit of formatting for clarity:\n\n```python\n@requires_fit\ndef mixed_prob(self, history: Sequence[str], word: str) -> float:\n    total_weighted_prob = 0.0\n    sum_weights = 0.0\n\n    for p, weight in enumerate(self.LAMBDAS):\n        context_size = len(self.LAMBDAS) - 1 - p\n        if len(history) >= context_size:\n            context = tuple(history[-context_size:])\n            estimate = self._estimate(context, word)\n            if estimate is not None:\n                total_weighted_prob += weight * estimate\n                sum_weights += weight\n\n    if sum_weights == 0:\n        return 0.0  # If all weights are zero, return 0.0\n\n    return total_weighted_prob / sum_weights\n```\n\nThis function now correctly implements the mixed probability estimation by mixing the trigram, bigram, and unigram estimates with the fixed interpolation weights. Well done! Do you have any questions or need further clarification on any part of the implementation?"
+      },
+      {
+        "student": "I'm glad I was able to implement the `mixed_prob` function correctly. I don't have any questions about the implementation, but I do have a question about the `_estimate` function. In the `mixed_prob` function, we're calling `_estimate` with the context and word as arguments. However, in the `_estimate` function, it seems like we're mapping the word to `UNK` if it's not in the vocabulary. Shouldn't we be mapping the word to `UNK` in the `mixed_prob` function as well, to ensure consistency with the training data?"
+      }
+    ]
+  },
+  {
+    "namespace": "babbler.ngrams.greedy_continuation",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to work with you today. Let's start by assessing your current understanding. Have you worked with generators in Python before, and do you know how to use `yield` to produce a sequence of values?"
+      },
+      {
+        "student": "Yes, I'm familiar with generators in Python. We can use the `yield` keyword to produce a sequence of values. I think I can use it in the `greedy_continuation` function to lazily generate the next word in the sequence."
+      },
+      {
+        "tutor": "Great to hear that! Let's start by defining the `greedy_continuation` function. We'll begin by importing the necessary dependencies and setting up the function signature. How about we start with that?\n\n```python\nfrom babbler.smoothing import resolve_smoother\n\ndef greedy_continuation(\n    table: NgramTable,\n    prompt: Sequence[str],\n    smoothing: str = \"mle\",\n    limit: int = 10,\n) -> Iterator[Tuple[str, float]]:\n    # Your code here\n```\n\nWhat do you think about this initial setup?"
+      },
+      {
+        "student": "It looks good! I think we've correctly imported the `resolve_smoother` function from the `babbler.smoothing` module and set up the function signature with the correct types. The `NgramTable` type hint suggests that we'll be working with the `NgramTable` class that we defined earlier. The `prompt` parameter is a sequence of strings, and the `smoothing` and `limit` parameters have default values. What's the next step? Should we start implementing the logic inside the function?"
+      },
+      {
+        "tutor": "Exactly! Let's proceed to the next step. We'll start by turning the `smoothing` name into a smoother callable using `resolve_smoother`. This will ensure we have the correct smoothing method to use later in our function.\n\nHere's how we can do it:\n\n```python\nfrom babbler.smoothing import resolve_smoother\n\ndef greedy_continuation(\n    table: NgramTable,\n    prompt: Sequence[str],\n    smoothing: str = \"mle\",\n    limit: int = 10,\n) -> Iterator[Tuple[str, float]]:\n    smoother = resolve_smoother(smoothing.lower())\n```\n\nWhat do you think about this step? Does it make sense to you?"
+      },
+      {
+        "student": "I think it makes sense to turn the `smoothing` name into a smoother callable using `resolve_smoother`. This way, we can use the correct smoothing method for the given `smoothing` name, and it's also a good practice to convert the name to lowercase to make the function more robust. \n\nI also notice that `resolve_smoother` returns a smoother callable, so we can use it directly in our function. What's the next step? Should we start generating the next word in the sequence using the `smoother` and the `table`?"
+      },
+      {
+        "tutor": "Perfect! Let's move on to the next step. We'll initialize the `history` list with the `prompt` tokens and start the loop to generate the next word. We'll also handle the loop to ensure we don't exceed the `limit` of words.\n\nHere's how we can proceed:\n\n```python\nfrom babbler.smoothing import resolve_smoother\n\ndef greedy_continuation(\n    table: NgramTable,\n    prompt: Sequence[str],\n    smoothing: str = \"mle\",\n    limit: int = 10,\n) -> Iterator[Tuple[str, float]]:\n    smoother = resolve_smoother(smoothing.lower())\n    history = list(prompt)\n    for _ in range(limit):\n        candidates = table.continuations(history)\n        if not candidates:\n            break\n        scored = {word: smoother(table, history, word) for word in candidates}\n        best = min(scored, key=lambda w: (-scored[w], w))\n        if best == END:\n            break\n        yield best, scored[best]\n        history.append(best)\n```\n\nWhat do you think about this implementation? Does it cover all the steps we discussed?"
+      },
+      {
+        "student": "I think the implementation looks good. It covers all the steps we discussed:\n\n1. It initializes the `history` list with the `prompt` tokens.\n2. It starts a loop to generate the next word, which continues until the `limit` of words is reached.\n3. Inside the loop, it gets the candidates for the next word using the `continuations` method of the `table`.\n4. If there are no candidates, it breaks the loop.\n5. It scores the candidates using the `smoother` and stores the scores in the `scored` dictionary.\n6. It finds the best candidate using the `min` function with a custom key function that returns the negative score and the word itself.\n7. If the best candidate is the end-of-sentence marker (`END`), it breaks the loop.\n8. It yields the best candidate and its score.\n9. It appends the best candidate to the `history` list.\n\nOverall, the implementation looks correct and should work as expected."
+      }
+    ]
   }
 ]

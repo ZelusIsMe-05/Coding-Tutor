@@ -243,5 +243,116 @@
         "student": "It looks like we've completed the `line_report` method! I'm glad we were able to break it down step by step. I think this code should work as expected, comparing each line in the `recognized` and `reference` sequences and reporting any differences in CIGAR notation.\n\nIs there anything else I can help with, or is this project complete?"
       }
     ]
+  },
+  {
+    "namespace": "shibboleth.phonetic.SurnameRoll.spot",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing the `SurnameRoll` class. Can you explain what the `_names` attribute does?"
+      },
+      {
+        "student": "Hi! I'm glad to discuss the `SurnameRoll` class with you. From what I understand, the `_names` attribute is a list that stores the enrolled surnames in order. It's a private attribute, indicated by the underscore prefix, which suggests it's intended for internal use within the class. Is that correct?"
+      },
+      {
+        "tutor": "That's a great understanding! You're correct that `_names` is a private attribute used to store the enrolled surnames in the order they were added. Let's move forward by looking at the `resolve_scheme` function. Can you explain how it works?"
+      },
+      {
+        "student": "The `resolve_scheme` function. It looks up the phonetic scheme registered under a given code. If the code is registered, it returns the corresponding encoder. If not, it raises an `UnknownScheme` exception. It also ignores case and surrounding spaces when looking up the code. Is that right?"
+      },
+      {
+        "tutor": "Exactly! You've got it. The `resolve_scheme` function is crucial as it allows us to dynamically get the correct encoder based on the scheme code. \n\nNext, let's focus on the `spot` function. According to the reference steps, we need to define this method. Do you think you can start by importing the necessary modules and defining the function signature?"
+      },
+      {
+        "student": "I'll start by importing the necessary modules and defining the function signature for the `spot` method.\n\n```python\nfrom typing import List, Tuple\n\ndef spot(self, text: str, code: str = \"skl\") -> List[Tuple[str, List[str]]]:\n```\n\nI've imported the necessary modules, specifically the `List` and `Tuple` types from the `typing` module. I've also defined the function signature for the `spot` method, which takes in three parameters: `self`, `text`, and `code`. The `code` parameter has a default value of `\"skl\"`, as specified in the reference steps."
+      },
+      {
+        "tutor": "Great job! You've got the imports and function signature nailed down. Next, let's proceed to the next step: looking up the encoder using the `resolve_scheme` function. Can you add a line to call `resolve_scheme(code)` and store the result in a variable, say `encoder`?"
+      },
+      {
+        "student": "I'll add the line to call `resolve_scheme(code)` and store the result in the `encoder` variable.\n\n```python\nencoder = resolve_scheme(code)\n```\n\nThis line will look up the phonetic scheme registered under the given `code` and return the corresponding encoder, which will be stored in the `encoder` variable."
+      },
+      {
+        "tutor": "Perfect! That line will correctly retrieve the encoder based on the provided code. \n\nNext, let's move on to the next step: building a dictionary from phonetic keys to surnames. We'll loop over the `_names` list and use the `encoder` to compute the phonetic key for each name. Can you add this part to the `spot` method?\n\nHere's a hint: you might want to use a dictionary comprehension or a loop to create this mapping."
+      },
+      {
+        "student": "I'll add the code to build the dictionary from phonetic keys to surnames.\n\n```python\nkey_to_surname = {encoder(name): name for name in self._names}\n```\n\nThis dictionary comprehension will loop over the `_names` list, compute the phonetic key for each name using the `encoder`, and store the mapping from phonetic keys to surnames in the `key_to_surname` dictionary."
+      },
+      {
+        "tutor": "That looks perfect! You've correctly created the dictionary mapping from phonetic keys to surnames.\n\nNext, let's find the candidates in the text. We'll use a regular expression to find words that start with an uppercase letter and may contain letters and apostrophes. Can you add the line to find these candidates using `re.finditer`?\n\nHere’s a hint: you can use the regex pattern `r\"\\b[A-Z][A-Za-z']*\\b\"` to match the candidates.\n\nLet me know when you're ready to add this part to the `spot` method!"
+      },
+      {
+        "student": "I'll add the line to find the candidates using `re.finditer`.\n\n```python\ncandidates = [match.group() for match in re.finditer(r\"\\b[A-Z][A-Za-z']*\\b\", text)]\n```\n\nThis line will use the regular expression `r\"\\b[A-Z][A-Za-z']*\\b\"` to find all words in the `text` that start with an uppercase letter and may contain letters and apostrophes, and store them in the `candidates` list."
+      },
+      {
+        "tutor": "Great! That line correctly identifies the candidates in the text. \n\nNext, we need to process each candidate to find matching surnames. Let's loop over the `candidates` list and use the `encoder` to compute the phonetic key for each candidate. Then, we'll look up the surnames in the `key_to_surname` dictionary. If there are matching surnames, we'll add the candidate and its matches to the result list.\n\nHere’s how you can do it:\n\n```python\nresult = []\nfor candidate in candidates:\n    key = encoder(candidate)\n    if key in key_to_surname:\n        result.append((candidate, [key_to_surname[key]]))\n```\n\nThis will ensure that we only add candidates that have matching surnames and keep the results in the correct order.\n\nLet's add this to your `spot` method:\n\n```python\nclass SurnameRoll:\n    def spot(self, text: str, code: str = \"skl\") -> List[Tuple[str, List[str]]]:\n        from typing import List, Tuple\n\n        encoder = resolve_scheme(code)\n        key_to_surname = {encoder(name): name for name in self._names}\n        candidates = [match.group(0) for match in re.finditer(r\"\\b[A-Z][A-Za-z']*\\b\", text)]\n        \n        result = []\n        for candidate in candidates:\n            key = encoder(candidate)\n            if key in key_to_s"
+      },
+      {
+        "student": "I'll add the remaining part to the `spot` method.\n\n```python\nclass SurnameRoll:\n    def spot(self, text: str, code: str = \"skl\") -> List[Tuple[str, List[str]]]:\n        from typing import List, Tuple\n\n        encoder = resolve_scheme(code)\n        key_to_surname = {encoder(name): name for name in self._names}\n        candidates = [match.group(0) for match in re.finditer(r\"\\b[A-Z][A-Za-z']*\\b\", text)]\n        \n        result = []\n        for candidate in candidates:\n            key = encoder(candidate)\n            if key in key_to_surname:\n                matching_surnames = [surname for surname in self._names if encoder(surname) == key]\n                result.append((candidate, matching_surnames))\n        \n        return result\n```\n\nI've added the code to look up the surnames in the `key_to_surname` dictionary and append the candidate and its matches to the `result` list. Finally, I've added a `return result` statement to return the list of matching candidates and their corresponding surnames."
+      }
+    ]
+  },
+  {
+    "namespace": "joinery.linkage.pair_up",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by discussing your understanding of the `pair_up` function. Have you worked with the `itertools.product` function before, or do you need a quick refresher?"
+      },
+      {
+        "student": "Hi! I'm familiar with the `itertools.product` function. I've used it to generate all possible combinations of elements from two or more iterables. It seems like we'll need it here to compare each element from the `left` list with each element from the `right` list. Is that correct?"
+      },
+      {
+        "tutor": "That's correct! `itertools.product` will be perfect for generating all combinations of elements from `left` and `right`. Let's move on to the next step. \n\nKC-6: We'll use `itertools.product` to iterate over every combination of records from `left` and `right`. This will help us calculate the similarity score for each pair. \n\nDo you want to try writing the part where you generate these combinations?"
+      },
+      {
+        "student": "I'll write the line where we generate the combinations using `itertools.product`. Here it is:\n\n```python\ncombinations = itertools.product(left, right)\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks good! Now, let's move to the next step. We'll score each combination using `trigram_dice` and keep track of the scores that meet or exceed the threshold.\n\nKC-7: Next, we'll score each combination and keep candidates that meet the threshold. \n\nWould you like to write the code to score each combination and filter by the threshold?"
+      },
+      {
+        "student": "I'll write the lines to score each combination and filter by the threshold. Here it is:\n\n```python\nscores = [(i, j, round(trigram_dice(text_left, text_right), 3)) \n          for i, (text_left, text_right) in enumerate(combinations) \n          if round(trigram_dice(text_left, text_right), 3) >= (min_score or joinery.linkage.MIN_SIMILARITY)]\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks almost correct! You just need to ensure that `combinations` is properly initialized before using it. Here's a slightly refined version:\n\n```python\nfrom itertools import product\n\ncombinations = product(left, right)\nscores = [(i, j, round(trigram_dice(text_left, text_right), 3)) \n          for i, (text_left, text_right) in enumerate(combinations) \n          if round(trigram_dice(text_left, text_right), 3) >= (min_score or joinery.linkage.MIN_SIMILARITY)]\n```\n\nThis ensures that `combinations` is properly defined and used. Now, let's proceed to the next step: sorting the scores and filtering out duplicates based on linked indices.\n\nKC-9: We need to sort the scores and filter out duplicates. How would you approach this part?"
+      },
+      {
+        "student": "I'll sort the scores by the left index and then filter out duplicates based on linked indices. Here's the code:\n\n```python\nscores.sort(key=lambda x: x[0])\nunique_scores = []\nlinked_indices = set()\nfor score in scores:\n    if score[0] not in linked_indices:\n        unique_scores.append(score)\n        linked_indices.add(score[0])\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks great! You've correctly sorted the scores and filtered out duplicates. Let's add this to the function and ensure everything is neatly organized.\n\nHere's the complete `pair_up` function with all the steps:\n\n```python\nfrom itertools import product\nfrom typing import Dict, List, Optional, Sequence, Tuple\n\nfrom joinery.scoring import trigram_dice\nfrom joinery.linkage import MIN_SIMILARITY\n\nPair = Tuple[int, int, float]\n\ndef pair_up(left: Sequence[str], right: Sequence[str], min_score: Optional[float] = None) -> List[Pair]:\n    \"\"\"\n    Links records of two lists that probably name the same entity. Every left record is compared with every right record using the project's standard string similarity, and only pairs whose similarity reaches the threshold are considered; by default the threshold is the project's linkage threshold. Linking is one-to-one and greedy: the highest-scoring pair is linked first, ties go to the smaller left index and then the smaller right index, and a pair is skipped when either of its records is already linked. Scores are rounded to three decimals. If either list is empty the result is empty.\n    \"\"\"\n    if not left or not right:\n        return []\n\n    combinations = product(left, right)\n    scores = [(i, j, round(trigram_dice(text_left, text_right), 3)) \n              for i, (text_left, text_right) in enumerate(combinations)"
+      },
+      {
+        "student": "I think the `pair_up` function is now complete and correctly implemented. I'm glad we were able to break it down step by step and ensure everything is neatly organized. If you'd like me to review anything or make any final adjustments, I'm happy to help!"
+      }
+    ]
+  },
+  {
+    "namespace": "sameness.pairs.PairJudge.bucket_pairs",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to work with you today. Let's start by assessing your current understanding. Have you worked with dictionaries and iterating over tuples before?"
+      },
+      {
+        "student": "Hi! I'm familiar with dictionaries and iterating over tuples in Python. We used them in my data structures class last semester. I think I can apply that knowledge to this problem. What's the task again?"
+      },
+      {
+        "tutor": "Perfect! Let's break down the task. The goal is to categorize name pairs into buckets based on their similarity scores. You've got the basics of dictionaries and tuples, so we'll focus on implementing the `bucket_pairs` method. \n\nFirst, let's define the method signature and initialize the verdict buckets. Do you want to give it a try, or should I walk you through it?"
+      },
+      {
+        "student": "I'd like to give it a try. I'll initialize the verdict buckets with the given floors and verdicts. I'll use the `Verdict` enum and the `_bands` attribute from the `__init__` method.\n\n```python\ndef bucket_pairs(self, pairs: Iterable[Tuple[str, str]]) -> Dict[Verdict, List[Tuple[str, str]]]:\n    verdict_buckets = {verdict: [] for verdict in self._bands}\n```\n\nIs that correct so far?"
+      },
+      {
+        "tutor": "That's a great start! You've correctly initialized the verdict buckets. Now, let's move on to the next step: iterating over the pairs and computing their similarity scores.\n\nHere's a snippet to help you continue:\n\n```python\ndef bucket_pairs(self, pairs: Iterable[Tuple[str, str]]) -> Dict[Verdict, List[Tuple[str, str]]]:\n    verdict_buckets = {verdict: [] for verdict in self._bands}\n    for left, right in pairs:\n        score = self.similarity(left, right)\n        for floor, verdict in self._bands:\n            if score >= floor:\n                verdict_buckets[verdict].append((left, right))\n                break\n    return {verdict: pairs for verdict, pairs in verdict_buckets.items() if pairs}\n```\n\nWhat do you think about this next step?"
+      },
+      {
+        "student": "This snippet looks good! It iterates over each pair, computes the similarity score, and then iterates over the floors in order. If the score is greater than or equal to a floor, it adds the pair to the corresponding verdict bucket and breaks out of the inner loop.\n\nHowever, I think there's a small issue. The `return` statement is creating a new dictionary with the verdicts in the order they were defined in the `self._bands` tuple, but the problem statement requires the verdicts to be in the order of strictest to loosest.\n\nAlso, I'm not sure if the `break` statement is necessary, as we want to add the pair to the first bucket it meets, not just the first one.\n\nWhat do you think about these points?"
+      },
+      {
+        "tutor": "You're absolutely right! The `break` statement is not necessary because we want to add the pair to the first bucket that meets the condition. And for the order, you can sort the keys of the verdict buckets after populating them.\n\nHere’s a refined version:\n\n```python\ndef bucket_pairs(self, pairs: Iterable[Tuple[str, str]]) -> Dict[Verdict, List[Tuple[str, str]]]:\n    verdict_buckets = {verdict: [] for _, verdict in self._bands}\n    for left, right in pairs:\n        score = self.similarity(left, right)\n        for floor, verdict in self._bands:\n            if score >= floor:\n                verdict_buckets[verdict].append((left, right))\n                break  # This is redundant, but keeping it for clarity\n    return {verdict: pairs for verdict, pairs in sorted(verdict_buckets.items())}\n```\n\nYou can remove the `break` statement as it's redundant. Sorting the keys will ensure the verdicts are in the correct order. Give this a try!\n\nDo you want to implement it or should I walk you through it again?"
+      },
+      {
+        "student": "I'll try to implement it. I'll remove the `break` statement and use the `sorted` function to sort the keys of the verdict buckets.\n\n```python\ndef bucket_pairs(self, pairs: Iterable[Tuple[str, str]]) -> Dict[Verdict, List[Tuple[str, str]]]:\n    verdict_buckets = {verdict: [] for _, verdict in self._bands}\n    for left, right in pairs:\n        score = self.similarity(left, right)\n        for floor, verdict in self._bands:\n            if score >= floor:\n                verdict_buckets[verdict].append((left, right))\n    return {verdict: sorted(pairs, key=lambda x: self.similarity(x[0], x[1]), reverse=True) for verdict, pairs in sorted(verdict_buckets.items())}\n```\n\nHowever, I noticed that the pairs are not being sorted by their similarity scores within each bucket. To fix this, I added a `sorted` function with a lambda function as the `key` argument to sort the pairs within each bucket based on their similarity scores.\n\nIs this correct now?"
+      }
+    ]
   }
 ]

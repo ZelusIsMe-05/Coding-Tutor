@@ -1,0 +1,26 @@
+{
+  "high_level/final": {
+    "dialogues": 10,
+    "label_1_rate": 0.1,
+    "pass@1": 0.1,
+    "pass@3": 0.1,
+    "pass@5": 0.1,
+    "pass@10": 0.1
+  },
+  "low_level/final": {
+    "dialogues": 10,
+    "label_1_rate": 0.2,
+    "pass@1": 0.07999999999999999,
+    "pass@3": 0.12916666666666668,
+    "pass@5": 0.15,
+    "pass@10": 0.2
+  },
+  "med_level/final": {
+    "dialogues": 10,
+    "label_1_rate": 0.0,
+    "pass@1": 0.0,
+    "pass@3": 0.0,
+    "pass@5": 0.0,
+    "pass@10": 0.0
+  }
+}

@@ -315,5 +315,110 @@
         "student": "If `top` is not `None`, we need to slice the `scores` list to keep only the top-scoring hypotheses. Here's the final step:\n\n```python\nif top is not None:\n    scores = scores[:top]\n```\n\nIs that correct?"
       }
     ]
+  },
+  {
+    "namespace": "foretell.bigrams.surprisal_profile",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by discussing the `surprisal_profile` function. Can you tell me what you understand about its purpose and how it relates to the other functions in the module?"
+      },
+      {
+        "student": "Hi! I think this function is used to calculate the surprisal of a sentence, which is a measure of how surprising each word is given the context of the previous words. It uses bigram counts to predict the probability of each word. Can you tell me what the `method` parameter is for?"
+      },
+      {
+        "tutor": "Great understanding! The `method` parameter allows you to choose a different smoothing technique for estimating the bigram probabilities. Common methods include \"laplace\" for adding one to the counts, and \"lidstone\" for adding a small constant. This helps handle cases where a bigram hasn't been seen in the training data. Which method do you think we should use first in the function?"
+      },
+      {
+        "student": "I think we should use the \"laplace\" method as the default, since it's the one mentioned in the function. It seems like a good starting point, and we can always try other methods later if needed. What's the purpose of the `unigrams` parameter?"
+      },
+      {
+        "tutor": "Exactly, \"laplace\" is a good default method. The `unigrams` parameter contains the count of each word in the training data. This is used to calculate the total count of words that a given word has appeared with, which is crucial for smoothing techniques. \n\nNext, let's define the `surprisal_profile` function. We'll start by checking if the `method` is registered. Can you try writing the part where we check if the `method` is in `_ESTIMATORS` and raise a `ValueError` if it's not?"
+      },
+      {
+        "student": "I'll write that part. Here's what I have so far:\n\n```python\nif method not in _ESTIMATORS:\n    raise ValueError(f\"Unregistered method: {method}\")\n```\n\nIs this correct?"
+      },
+      {
+        "tutor": "That looks correct! You've properly checked if the method is registered. \n\nNext, let's move on to fetching the estimator function and preparing the sentence. Here’s a snippet to get you started:\n\n```python\nestimator_fn = _ESTIMATORS[method]\npadded_tokens = pad(tokens)\n```\n\nNow, can you walk through the process of iterating over the bigram pairs and calculating the surprisal for each word?"
+      },
+      {
+        "student": "To calculate the surprisal for each word, I think we need to iterate over the bigram pairs, get the probability of each word given the previous word, and then calculate the surprisal as the negative base-2 logarithm of that probability. Here's a snippet to get us started:\n\n```python\nsurprisals = []\nfor i, token in enumerate(padded_tokens):\n    if i == 0:\n        # Handle the first word as a unigram\n        prob = estimator_fn(token, padded_tokens[i+1], unigrams)\n    else:\n        # Handle subsequent words as bigrams\n        prob = estimator_fn(padded_tokens[i-1], token, bigrams)\n    surprisal = -np.log2(prob)\n    surprisals.append((token, surprisal))\n```\n\nIs this on the right track?"
+      },
+      {
+        "tutor": "That's a great start! You've correctly handled the first word as a unigram and the subsequent words as bigrams. Here’s a slightly refined version to ensure clarity and completeness:\n\n```python\nsurprisals = []\nfor i, token in enumerate(padded_tokens):\n    if i == 0:\n        # Handle the first word as a unigram\n        prev = SENTENCE_START\n        prob = estimator_fn(prev, token, unigrams)\n    else:\n        # Handle subsequent words as bigrams\n        prev = padded_tokens[i-1]\n        prob = estimator_fn(prev, token, bigrams)\n    \n    if prob <= 0:\n        raise UnscorableBigram(f\"Probability zero for bigram ({prev}, {token}) with method {method}\")\n    \n    surprisal = -math.log2(prob)\n    surprisals.append((token, surprisal))\n```\n\nThis ensures that you correctly handle the boundary conditions and raise the appropriate error if the probability is zero. \n\nNext, let's add the return statement to complete the function:\n\n```python\nreturn surprisals\n```\n\nPutting it all together, your `surprisal_profile` function should look like this:\n\n```python\ndef surprisal_profile(unigrams: Counter, bigrams: Counter, tokens: Sequence[str], method: str = \"laplace\") -> List[Tuple[str, float]]:\n    if method not in _ESTIMATORS:\n        raise ValueError"
+      },
+      {
+        "student": "I think we've completed the `surprisal_profile` function. It looks like we've correctly implemented the surprisal calculation for each word in the sentence, handling both unigrams and bigrams, and raising the appropriate error if the probability is zero. The function now returns a list of tuples, where each tuple contains the word and its corresponding surprisal.\n\nIs there anything else I should know or any further improvements we could make to the function?"
+      }
+    ]
+  },
+  {
+    "namespace": "mixgram.model.TrigramModel.mixed_prob",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by assessing your current understanding. Can you explain what the `TrigramModel` class does and what the `fit` method does?"
+      },
+      {
+        "student": "Hi! I'm a bit confused about the `TrigramModel` class. From the docstring, it seems like it's a language model that estimates the probability of a word given its context. But I'm not sure what a trigram is or how this class works. Can you explain what a trigram is and how it relates to the model?"
+      },
+      {
+        "tutor": "Sure! A trigram is a sequence of three consecutive words. In the `TrigramModel`, we use trigrams (and smaller n-grams) to estimate the probability of a word given its context. Specifically, the model counts occurrences of trigrams, bigrams, and unigrams to estimate probabilities. This helps in predicting the next word based on the last few words. Does this clarify things a bit?"
+      },
+      {
+        "student": "That makes sense! So, the model uses trigrams, bigrams, and unigrams to estimate probabilities. But I'm still a bit lost on how the `mixed_prob` function fits into this. Can you explain what it does and how it uses the trigram, bigram, and unigram estimates?"
+      },
+      {
+        "tutor": "Absolutely! The `mixed_prob` function combines the trigram, bigram, and unigram estimates using fixed interpolation weights (0.5, 0.35, 0.15) to give a final probability estimate. It considers the context of the last few words in the `history` to mix these estimates appropriately. Ready to see how we can implement this step-by-step?"
+      },
+      {
+        "student": "Let's start by importing the necessary modules and defining the interpolation weights. We'll need `Sequence` from the `typing` module, and we can define the weights as constants. What's the next step?"
+      },
+      {
+        "tutor": "Great! Let's start by importing the necessary modules and defining the interpolation weights. Here's how you can do it:\n\n```python\nfrom typing import Sequence\n\nclass TrigramModel:\n    LAMBDAS = (0.5, 0.35, 0.15)  # Trigram, bigram, unigram weights\n\n    def mixed_prob(self, history: Sequence[str], word: str) -> float:\n        # Your implementation will go here\n```\n\nThis sets up the necessary imports and defines the interpolation weights. Next, we'll convert the `history` to a tuple and initialize the weighted total and sum of weights. What do you think about adding these lines next?"
+      },
+      {
+        "student": "It looks like we need to handle the case where the `history` is too short. We can't use trigrams or bigrams if there are less than three words in the history. Should we add a check to see if the history has at least three words before proceeding?"
+      },
+      {
+        "tutor": "Exactly! Let's add a check to ensure the `history` has at least three words. If it doesn't, we'll only use the unigram estimate. Here's how you can do it:\n\n```python\nfrom typing import Sequence\n\nclass TrigramModel:\n    LAMBDAS = (0.5, 0.35, 0.15)  # Trigram, bigram, unigram weights\n\n    def mixed_prob(self, history: Sequence[str], word: str) -> float:\n        if len(history) < 3:\n            return self._estimate(history, word)\n        \n        weighted_total = 0.0\n        used_weight_sum = 0.0\n        \n        for p, weight in enumerate(self.LAMBDAS):\n            context_size = len(self.LAMBDAS) - 1 - p\n            if len(history) < context_size:\n                continue\n            \n            context = tuple(history[-context_size:])\n            estimate = self._estimate(context, word)\n            if estimate is not None:\n                weighted_total += weight * estimate\n                used_weight_sum += weight\n        \n        return weighted_total / used_weight_sum if used_weight_sum > 0 else 0.0\n```\n\nThis code checks if the `history` has fewer than three words and directly uses the unigram estimate if so. Otherwise, it iterates over the weights, constructs the appropriate context, and combines the estimates. Does this make sense to you?<"
+      },
+      {
+        "student": "Yes, it makes sense. The code checks the length of the `history` and uses the unigram estimate if it's too short. If it's long enough, it iterates over the weights, constructs the context for each order (trigram, bigram, unigram), and combines the estimates using the weights. But I'm still not sure how the `_estimate` method works. Can you explain what it does?"
+      }
+    ]
+  },
+  {
+    "namespace": "babbler.ngrams.greedy_continuation",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with `greedy_continuation`. Let's start by understanding the first dependency path: KC-1. This path shows that `greedy_continuation` uses the `NgramTable.continuations` method. Can you recall what `NgramTable.continuations` does?"
+      },
+      {
+        "student": "I'm glad to be working with you on this function. From what I understand, `NgramTable` is a table of n-gram counts, and `continuations` is a method that returns the possible next words in a sequence. Is that correct?"
+      },
+      {
+        "tutor": "Exactly right! `NgramTable.continuations` gives you the possible next words after a given context. Let's move on to the next step: KC-2. This path introduces `END` from the `babbler` package. `END` is a special token used to indicate the end of a sentence. How do you think we should handle this token in our function?"
+      },
+      {
+        "student": "I think we should check if the generated word is `END` and if so, stop the generation process. But I'm not sure how to incorporate this into the function. Should we add a conditional statement to check for `END` after each word is generated?"
+      },
+      {
+        "tutor": "That's a great approach! Yes, you can add a conditional check after generating each word to see if it's `END`. If it is, you return from the function without yielding `END`. Let's integrate this into our function step-by-step. How would you modify the function to include this check?"
+      },
+      {
+        "student": "I'll add a conditional statement to check if the generated word is `END`. If it is, I'll return from the function without yielding `END`. Here's my attempt:\n\n```python\ndef greedy_continuation(\n    table: NgramTable,\n    prompt: Sequence[str],\n    smoothing: str = \"mle\",\n    limit: int = 10,\n) -> Iterator[Tuple[str, float]]:\n\n    # ... (rest of the function remains the same)\n\n    for word in table.continuations(prompt + generated_words):\n        if word == END:\n            return  # stop generation if END is reached\n        yield word, smoothed_probability\n        generated_words.append(word)\n        if len(generated_words) >= limit:\n            return  # stop generation if limit is reached\n```\n\nPlease let me know if this looks correct!"
+      },
+      {
+        "tutor": "Your approach is on the right track! Just a small tweak is needed. You should use the `resolve_smoother` function to get the smoothed probability before yielding the word. Here’s the corrected snippet:\n\n```python\ndef greedy_continuation(\n    table: NgramTable,\n    prompt: Sequence[str],\n    smoothing: str = \"mle\",\n    limit: int = 10,\n) -> Iterator[Tuple[str, float]]:\n    \n    smoother = resolve_smoother(smoothing)\n    history = list(prompt)\n    \n    for _ in range(limit):\n        candidates = table.continuations(history)\n        if not candidates:\n            return  # stop generation if no candidates are available\n        \n        scored = {word: smoother(table, history, word) for word in candidates}\n        best, _ = min(scored.items(), key=lambda w: (-scored[w], w))\n        \n        if best == END:\n            return  # stop generation if END is reached\n        \n        yield best, scored[best]\n        history.append(best)\n```\n\nThis ensures that you get the smoothed probability correctly and handle the `END` token properly. Do you want to give this a try in your code editor?"
+      },
+      {
+        "student": "Thank you for the correction. I'll update the function with the corrected snippet. I'll also make sure to use the `resolve_smoother` function to get the smoothed probability.\n\nBefore I update the function, I have one question: What is the purpose of the `_` variable in the `for` loop? Is it just a placeholder for an unused variable, or is there something more to it?"
+      },
+      {
+        "tutor": "Great question! The `_` variable in the `for` loop is indeed a placeholder. It's a common Python idiom to use `_` when you don't need to use the loop variable. In this case, you're iterating a fixed number of times (`limit`), and the loop variable isn't used within the loop body.\n\nHere’s the updated function with the necessary corrections:\n\n```python\nfrom babbler.smoothing import resolve_smoother\n\ndef greedy_continuation(\n    table: NgramTable,\n    prompt: Sequence[str],\n    smoothing: str = \"mle\",\n    limit: int = 10,\n) -> Iterator[Tuple[str, float]]:\n    \n    smoother = resolve_smoother(smoothing)\n    history = list(prompt)\n    \n    for _ in range(limit):\n        candidates = table.continuations(history)\n        if not candidates:\n            return  # stop generation if no candidates are available\n        \n        scored = {word: smoother(table, history, word) for word in candidates}\n        best, _ = min(scored.items(), key=lambda w: (-scored[w], w))\n        \n        if best == END:\n            return  # stop generation if END is reached\n        \n        yield best, scored[best]\n        history.append(best)\n```\n\nYou can now go ahead and implement this in your code editor. If you have any more questions or need further assistance, feel free to ask!"
+      },
+      {
+        "student": "I'll update the function in my code editor. I think I have a good understanding of the changes now. Before I implement it, I just want to confirm that the `END` token is imported from the `babbler` package, right?"
+      }
+    ]
   }
 ]

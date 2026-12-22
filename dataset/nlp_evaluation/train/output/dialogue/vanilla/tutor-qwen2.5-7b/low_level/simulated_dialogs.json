@@ -1,0 +1,466 @@
+[
+  {
+    "namespace": "scorebook.significance.paired_bootstrap",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by assessing your knowledge. Have you worked with the `@paired_segments` decorator and the `Metric` class before?"
+      },
+      {
+        "student": "Hello! I'm not familiar with the `@paired_segments` decorator or the `Metric` class. Can you tell me what they are and how they're used in this function?"
+      },
+      {
+        "tutor": "Sure! The `@paired_segments` decorator ensures that the input sequences (references, system outputs) are of the same length. The `Metric` class contains methods like `segment_stats` and `from_totals`, which are used to calculate scores for each segment and the entire corpus, respectively.\n\nDo you have any questions about these components?"
+      },
+      {
+        "student": "I'm not sure how the `Metric` class is used in the `paired_bootstrap` function. Is it used to calculate the scores for system A and B, or is it used to determine how to compare the scores?"
+      },
+      {
+        "tutor": "The `Metric` class is used to calculate scores for both system A and B. Specifically, it helps compute the score for each segment and then aggregates these scores to get the full corpus score. Let's focus on calculating the full set scores first. How would you approach calculating the scores for system A and B using the `Metric` class?\n\nDo you think you can use `corpus_score` to get these scores?"
+      },
+      {
+        "student": "I think I can use the `from_totals` method of the `Metric` class to get the full set scores for system A and B. Is that correct?"
+      },
+      {
+        "tutor": "Exactly! You can use the `from_totals` method to get the full set scores. Let's start by calculating these scores.\n\nHere’s a quick snippet to show how you can do this:\n\n```python\nscore_a = metric.from_totals(column_sums(metric.segment_stats(hyp_a, ref) for hyp_a, ref in zip(system_a, references)))\nscore_b = metric.from_totals(column_sums(metric.segment_stats(hyp_b, ref) for hyp_b, ref in zip(system_b, references)))\n```\n\nWould you like to try writing this part of the function?"
+      },
+      {
+        "student": "I think I can write this part of the function. I'll use the snippet you provided as a guide. Here's my attempt:\n\n```python\nscore_a = metric.from_totals(column_sums(metric.segment_stats(hyp_a, ref) for hyp_a, ref in zip(system_a, references)))\nscore_b = metric.from_totals(column_sums(metric.segment_stats(hyp_b, ref) for hyp_b, ref in zip(system_b, references)))\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks correct! You've got the right idea. Let's make sure it's a bit more readable and complete the function step by step.\n\nHere’s the updated snippet:\n\n```python\nscore_a = metric.from_totals(column_sums((metric.segment_stats(system_a[i], references[i]) for i in range(len(references)))))\nscore_b = metric.from_totals(column_sums((metric.segment_stats(system_b[i], references[i]) for i in range(len(references)))))\n```\n\nThis should work well. Now, let's move on to the next step. We need to set up the random generator and start the resampling process. How would you like to proceed with that?"
+      },
+      {
+        "student": "I think I can use the `numpy.random.seed` function to set the seed for the random generator, and then use a loop to perform the resampling. Should I use a `for` loop to iterate over the number of samples, and inside the loop, use `numpy.random.choice` to select the resamples?"
+      },
+      {
+        "tutor": "That sounds like a great plan! Let's set up the random generator and perform the resampling. Here’s how you can do it:\n\n1. Set the seed for the random generator.\n2. Use a `for` loop to iterate over the number of samples.\n3. Inside the loop, use `random.choices` to draw resamples with replacement.\n4. Score both systems on the resample and count wins for system A.\n\nHere’s a snippet to get you started:\n\n```python\nimport random\n\n# Set the seed for the random generator\nrng = random.Random(seed)\n\n# Initialize the win counter\nwins_a = 0\n\n# Perform the resampling\nfor _ in range(samples):\n    # Draw resamples with replacement\n    resample_indices = rng.choices(range(len(references)), k=len(references))\n    \n    # Score both systems on the resample\n    score_a_resample = metric.from_totals(column_sums((metric.segment_stats(system_a[i], references[i]) for i in resample_indices)))\n    score_b_resample = metric.from_totals(column_sums((metric.segment_stats(system_b[i], references[i]) for i in resample_indices)))\n    \n    # Count a win for A if A's score is better\n    if (metric.higher_is_better and score_a_resample > score_b_resample) or (not metric.higher_is_better and score_a_resample < score_b_resample):\n        wins_a += 1"
+      },
+      {
+        "student": "I think I have a good understanding of how to perform the resampling and count wins for system A. However, I'm not sure how to handle the `higher_is_better` parameter. Is it a property of the `Metric` class, or is it a parameter that's passed to the `paired_bootstrap` function?"
+      }
+    ]
+  },
+  {
+    "namespace": "gistscore.rouge.RougeN.score",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing the `RougeN` class. Can you explain what the `_grams` method does?"
+      },
+      {
+        "student": "Hi! I'm a bit confused. I don't see a `_grams` method in the code. I only see a `score` method. Can you clarify what you're referring to?"
+      },
+      {
+        "tutor": "Ah, I see the confusion. The `_grams` method is actually defined in the `RougeN` class itself, not outside. It's used to count n-grams in the text. Let's add it to the `RougeN` class and see how it works. Would you like to take a look at the `_grams` method now?"
+      },
+      {
+        "student": "I'd like to see the `_grams` method. Can you show me the code for it? I'm assuming it's used to count the frequency of n-grams in the candidate and reference texts."
+      },
+      {
+        "tutor": "Sure! Here's the `_grams` method:\n\n```python\ndef _grams(self, text: str) -> Counter:\n    \"\"\"Count the n-grams of lower-cased alphanumeric tokens (empty if the text is shorter than n).\"\"\"\n    tokens = _TOKEN.findall(text.lower())\n    return Counter(tuple(tokens[i:i + self._n]) for i in range(len(tokens) - self._n + 1))\n```\n\nThis method counts n-grams in the text. Now, let's move on to implementing the `score` method. We'll start by adding the necessary imports and handling the case where `references` is empty."
+      },
+      {
+        "student": "I see the `_grams` method uses a regular expression to extract tokens from the text and then counts the n-grams. I'm not familiar with the `Counter` class, though. Is it a built-in Python class or something from the repository?"
+      },
+      {
+        "tutor": "`Counter` is a built-in class from the `collections` module in Python. It's used to count hashable objects, like tokens in this case. Let's import it at the top of our class:\n\n```python\nfrom collections import Counter\n```\n\nThis will allow us to use `Counter` to count the n-grams. Now, let's proceed to the `score` method. We'll start by handling the case where `references` is empty. Can you add the `ValueError` check for that?"
+      },
+      {
+        "student": "I'll add the `ValueError` check. Does it look like this?\n\n```python\nif not references:\n    raise ValueError(\"No references provided\")\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! Here’s the `ValueError` check:\n\n```python\nif not references:\n    raise ValueError(\"No references provided\")\n```\n\nGreat job! Now, let's move on to the next step. We need to count the n-grams for the candidate text. Can you add the line to count the candidate's n-grams using the `_grams` method?"
+      },
+      {
+        "student": "I'll add the line to count the candidate's n-grams. Here it is:\n\n```python\ncandidate_grams = self._grams(candidate)\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks correct! Here’s the updated `score` method with the candidate n-grams counted:\n\n```python\ndef score(self, candidate: str, references: Sequence[str]) -> Overlap:\n    if not references:\n        raise ValueError(\"No references provided\")\n    \n    candidate_grams = self._grams(candidate)\n    # Continue with the rest of the implementation\n```\n\nGreat job! Next, we'll compute the beta squared and initialize the best result. Shall we move on to that step?"
+      },
+      {
+        "student": "I think we need to define `self._n` and `self.beta` first. Are we supposed to know what these values are or should we ask about them?"
+      },
+      {
+        "tutor": "Good question! Since `self._n` and `self._beta` are attributes of the `RougeN` class, we can use them directly. Let's define `beta_sq` and initialize the best result. Here’s how you can do it:\n\n```python\ndef score(self, candidate: str, references: Sequence[str]) -> Overlap:\n    if not references:\n        raise ValueError(\"No references provided\")\n    \n    candidate_grams = self._grams(candidate)\n    beta_sq = self._beta ** 2\n    best_result = None\n    \n    # Continue with the rest of the implementation\n```\n\nNow, let's move on to the next step: looping over the references to count their n-grams and compute the scores. Shall we proceed with that?"
+      },
+      {
+        "student": "I'll add the loop to count the n-grams and compute the scores. Here it is:\n\n```python\nfor i, ref in enumerate(references):\n    ref_grams = self._grams(ref)\n    # ... compute scores ...\n```\n\nWhat's the next step to compute the scores?"
+      },
+      {
+        "tutor": "Great! Now, let's compute the scores. We need to calculate the hits, precision, recall, and the F-score. Here’s how you can do it:\n\n```python\nfor i, ref in enumerate(references):\n    ref_grams = self._grams(ref)\n    if not ref_grams:\n        raise ShortReferenceError(i)\n    \n    hits = sum((candidate_grams & ref_grams).values())\n    precision = hits / len(candidate_grams) if len(candidate_grams) > 0 else 0.0\n    recall = hits / len(ref_grams)\n    f_beta = (1 + beta_sq) * precision * recall / (beta_sq * precision + recall) if precision + recall > 0 else 0.0\n    \n    if best_result is None or f_beta > best_result.f_beta:\n        best_result = Overlap(recall, precision, f_beta)\n```\n\nLet’s continue with the rest of the implementation. Next, we’ll return the best result after the loop. Ready for the final step?"
+      },
+      {
+        "student": "I'll add the return statement to return the best result. Here it is:\n\n```python\nreturn best_result\n```\n\nIs that the final step?"
+      }
+    ]
+  },
+  {
+    "namespace": "graderly.spans.SpanScorer.add_document",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with the `add_document` function. Let's start by discussing the first dependency path: `graderly.spans.MIN_OVERLAP`. This constant is used to determine the minimum overlap required for a prediction to be considered a true positive. How familiar are you with this concept?"
+      },
+      {
+        "student": "Hi! I'm a bit lost on this one. What's `graderly.spans.MIN_OVERLAP`? Is it a predefined value or a variable we need to calculate?"
+      },
+      {
+        "tutor": "`graderly.spans.MIN_OVERLAP` is a predefined value set to 0.6. It's used to determine the minimum overlap required for a prediction to be considered a true positive. We don't need to calculate it; it's a constant we'll use in our function. Shall we move on to the next step?"
+      },
+      {
+        "student": "So it's a constant value. That makes sense. I think I understand the concept of overlap ratio now. Is the next step to implement the logic for matching predicted spans with gold spans in the `add_document` function?"
+      },
+      {
+        "tutor": "Exactly! The next step is to implement the logic for matching predicted spans with gold spans. Let's break it down:\n\n1. Filter both `gold` and `predicted` spans to keep only those with canonical labels in `EVALUATED_LABELS`.\n2. Iterate through the `predicted` spans and match them with the `gold` spans based on the overlap ratio.\n\nWould you like to try implementing the filtering part first? Here’s a hint: You can use list comprehensions to filter the spans."
+      },
+      {
+        "student": "I think I can try that. To filter the spans, I'll use a list comprehension to create new lists that only include spans with canonical labels in `EVALUATED_LABELS`. Something like this:\n\n```python\ngold_filtered = [span for span in gold if span.label in EVALUATED_LABELS]\npredicted_filtered = [span for span in predicted if span.label in EVALUATED_LABELS]\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! You've got the right idea. Here’s a slightly refined version:\n\n```python\ngold_filtered = [span for span in gold if canonical_label(span.label) in EVALUATED_LABELS]\npredicted_filtered = [span for span in predicted if canonical_label(span.label) in EVALUATED_LABELS]\n```\n\nThis ensures that you're using the `canonical_label` function to map the labels to the canonical tag set before filtering.\n\nNext, let's move on to the matching logic. Do you want to try implementing that part, or should I guide you through it?"
+      },
+      {
+        "student": "I'd like to try implementing the matching logic. I'll iterate through the `predicted` spans and match them with the `gold` spans based on the overlap ratio. I'll use a for loop to iterate through the `predicted` spans and then find the first matching `gold` span that overlaps at least as much as the `MIN_OVERLAP` ratio. If no match is found, the `predicted` span is a false positive. If a match is found, the `predicted` span is a true positive and the `gold` span is removed from the list of unassigned `gold` spans. Is that the right approach?"
+      },
+      {
+        "tutor": "That's a great approach! Here’s a code snippet to help you get started:\n\n```python\nfor prediction in predicted_filtered:\n    matched = False\n    for gold_span in gold_filtered:\n        if overlap_ratio(prediction, gold_span) >= MIN_OVERLAP and canonical_label(gold_span.label) == canonical_label(prediction.label):\n            matched = True\n            # Mark the gold span as matched\n            gold_filtered.remove(gold_span)\n            break\n    if not matched:\n        # This prediction is a false positive\n        self._totals += MatchCounts(tp=0, fp=1, fn=0)\n    else:\n        # This prediction is a true positive\n        self._totals += MatchCounts(tp=1, fp=0, fn=0)\n```\n\nThis code iterates through each `predicted` span and tries to find a matching `gold` span. If a match is found, it updates the `MatchCounts` and removes the matched `gold` span. If no match is found, it counts the `predicted` span as a false positive.\n\nWould you like to try implementing this part, or do you need more guidance?"
+      },
+      {
+        "student": "I think I understand the code snippet you provided. I'll implement the rest of the `add_document` function using this logic. I just need to add the logic for counting the false negatives, which are the unmatched `gold` spans. Should I add a separate loop to iterate through the `gold_filtered` list and count the unmatched spans as false negatives?"
+      },
+      {
+        "tutor": "That’s a great plan! Yes, you can add a separate loop to iterate through the `gold_filtered` list after the main loop to count the false negatives. Here’s how you can do it:\n\n```python\nfor prediction in predicted_filtered:\n    matched = False\n    for gold_span in gold_filtered:\n        if overlap_ratio(prediction, gold_span) >= MIN_OVERLAP and canonical_label(gold_span.label) == canonical_label(prediction.label):\n            matched = True\n            gold_filtered.remove(gold_span)\n            break\n    if not matched:\n        self._totals += MatchCounts(tp=0, fp=1, fn=0)\n\nfor gold_span in gold_filtered:\n    self._totals += MatchCounts(tp=0, fp=0, fn=1)\n```\n\nThis ensures that all unmatched `gold` spans are counted as false negatives.\n\nNow, go ahead and implement this in your `add_document` function. If you need any more help or have any questions, feel free to ask!"
+      },
+      {
+        "student": "I think I've got it all implemented now. I'll just put everything together in the `add_document` function. Here it is:\n\n```python\ndef add_document(self, gold: Sequence[Span], predicted: Sequence[Span]) -> MatchCounts:\n    gold_filtered = [span for span in gold if canonical_label(span.label) in EVALUATED_LABELS]\n    predicted_filtered = [span for span in predicted if canonical_label(span.label) in EVALUATED_LABELS]\n\n    for prediction in predicted_filtered:\n        matched = False\n        for gold_span in gold_filtered:\n            if overlap_ratio(prediction, gold_span) >= MIN_OVERLAP and canonical_label(gold_span.label) == canonical_label(prediction.label):\n                matched = True\n                gold_filtered.remove(gold_span)\n                break\n        if not matched:\n            self._totals += MatchCounts(tp=0, fp=1, fn=0)\n\n    for gold_span in gold_filtered:\n        self._totals += MatchCounts(tp=0, fp=0, fn=1)\n\n    return self._totals\n```\n\nI hope I got it all right!"
+      }
+    ]
+  },
+  {
+    "namespace": "precis.rouge.RougeScorer.rouge_n",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to work with you today. Let's start by assessing your current understanding. Can you explain what ROUGE-N measures in text summarization?"
+      },
+      {
+        "student": "Hi! I'm excited to learn. From what I know, ROUGE-N is a metric used to evaluate the quality of a generated summary by comparing it to a reference summary. It measures the overlap between the two summaries at the n-gram level. Is that correct?"
+      },
+      {
+        "tutor": "That's a great start! Exactly, ROUGE-N compares n-grams (sequences of n words) between the reference and candidate summaries. Next, let's look at the dependency path KC-1: The `_tokens` method is used to preprocess the text. Can you walk me through how `_tokens` processes the input text?"
+      },
+      {
+        "student": "I'm not familiar with the `_tokens` method. Is it a method from the `RougeScorer` class? If so, can you tell me what it does or where I can find more information about it?"
+      },
+      {
+        "tutor": "Yes, `_tokens` is a method in the `RougeScorer` class. It processes the text by lowering it, removing markup tags, splitting on non-alphanumeric characters, and optionally stemming tokens. You can find its implementation in the code I provided earlier. Shall we take a quick look at it together?"
+      },
+      {
+        "student": "Let me take a look. I see that it uses the `re` module for regular expressions. Can you explain what the `re.sub` function does in the `_tokens` method? Is it used to remove the markup tags?"
+      },
+      {
+        "tutor": "Exactly! The `re.sub` function replaces markup tags with a space. This line:\n```python\ncleaned = _MARKUP.sub(\" \", text.lower())\n```\nreplaces all markup tags in the text with spaces after converting the text to lowercase. This helps in cleaning the text by removing any unwanted tags. What do you think about adding a comment to explain this step in the `_tokens` method?"
+      },
+      {
+        "student": "I'd like to add a comment to explain the purpose of this step. Something like `# Replace markup tags with spaces to clean the text`. Does that sound good to you?"
+      },
+      {
+        "tutor": "That sounds perfect! Adding a comment like that will make the code more understandable. Great job! Now, let's move on to the `rouge_n` function. According to step KC-2, we need to raise a `ValueError` if `n` is smaller than 1. Can you write this part of the function?"
+      },
+      {
+        "student": "I think I can do that. Here's the part of the function that raises a `ValueError` if `n` is smaller than 1:\n```python\nif n < 1:\n    raise ValueError(\"n must be greater than 0\")\n```\nDoes that look correct to you?"
+      },
+      {
+        "tutor": "That looks correct! Great job. Now, let's proceed to the next step. According to KC-3, we need to tokenize both the reference and candidate texts using `self._tokens`. Can you write the code to call `_tokens` for both texts and store the results in variables?"
+      },
+      {
+        "student": "I'll write the code to tokenize both texts. Here it is:\n```python\nreference_tokens = self._tokens(reference)\ncandidate_tokens = self._tokens(candidate)\n```\nDid I get it right?"
+      },
+      {
+        "tutor": "Yes, that's correct! You've tokenized both the reference and candidate texts. Great job. Now, let's move on to the next step. According to KC-4, we need to build a `Counter` of n-grams for each token list. Can you write the code to create these Counters for both the reference and candidate tokens?"
+      },
+      {
+        "student": "To create the Counters for both token lists, I'll use the `Counter` class from the `collections` module. Here's the code:\n```python\nfrom collections import Counter\n\nreference_ngrams = Counter(grams(reference_tokens, n))\ncandidate_ngrams = Counter(grams(candidate_tokens, n))\n```\nWait, what's the `grams` function? I don't recognize it. Can you explain what it does?"
+      },
+      {
+        "tutor": "Sure! The `grams` function is used to generate n-grams from a list of tokens. We can define it within the `RougeScorer` class. Here’s a simple implementation:\n\n```python\ndef grams(tokens: List[str], n: int) -> Iterable[tuple]:\n    \"\"\"Generate n-grams from a list of tokens.\"\"\"\n    return zip(*[tokens[i:] for i in range(n)])\n```\n\nThis function will help us create n-grams from the tokenized lists. Let's add this function and then proceed to create the Counters.\n\nDo you want to add this `grams` function to your class definition, or should I provide it for you?"
+      },
+      {
+        "student": "I'll add the `grams` function to the class definition. Here's the updated code:\n```python\nfrom collections import Counter\nfrom typing import List, Iterable\n\nclass RougeScorer:\n    # ...\n\n    def grams(self, tokens: List[str], n: int) -> Iterable[tuple]:\n        \"\"\"Generate n-grams from a list of tokens.\"\"\"\n        return zip(*[tokens[i:] for i in range(n)])\n\n    # ...\n```\nNow that we have the `grams` function, I can create the Counters for the reference and candidate n-grams. Here's the updated code:\n```python\nreference_ngrams = Counter(self.grams(reference_tokens, n))\ncandidate_ngrams = Counter(self.grams(candidate_tokens, n))\n```\nDid I get it right?"
+      }
+    ]
+  },
+  {
+    "namespace": "redpen.review.ReviewDesk.next_for_review",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with this. Let's start by assessing your current understanding. Can you explain what the `ReviewDesk` class does, based on the provided code?"
+      },
+      {
+        "student": "Hi! I think the `ReviewDesk` class is used to manage and prioritize segments that need human post-editing. It seems to score segments based on their BLEU score and review weight, and returns the k most urgent segments. Is that correct?"
+      },
+      {
+        "tutor": "That's a great summary! The `ReviewDesk` class indeed manages segments and prioritizes them for review based on their BLEU score and review weight. \n\nNext, let's focus on the `next_for_review` method. According to KC-7, what's the first thing we need to do in this method?"
+      },
+      {
+        "student": "I'm not familiar with KC-7, but I see it's mentioned in the code. Can you clarify what KC-7 refers to? Is it a specific section or documentation related to the code?"
+      },
+      {
+        "tutor": "KC-7 refers to a key solution step in the reference key solution steps. Specifically, it tells us that the first thing we need to do in the `next_for_review` method is to raise a `ValueError` if the input `k` is smaller than 1. This ensures that the method only processes valid inputs.\n\nLet's add this step to your code. Here's how you can start:\n\n```python\ndef next_for_review(self, k: int) -> List[ReviewTicket]:\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n```\n\nWhat do you think about adding this first step?"
+      },
+      {
+        "student": "I think it's a good idea to add this check to ensure that the input `k` is valid. It prevents the method from processing invalid inputs and makes the code more robust. What's the next step in the `next_for_review` method?"
+      },
+      {
+        "tutor": "Great! Now that we have the input validation, let's move on to the next step as per KC-8. We need to loop over the segments that haven't been reviewed yet. \n\nHere's the next part of the code:\n\n```python\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    pending_segments = [(seg_id, segment) for seg_id, segment in self._segments.items() if seg_id not in self._reviewed]\n```\n\nThis step filters out the segments that have already been reviewed. What do you think about adding this to your code?"
+      },
+      {
+        "student": "I think this step is necessary to only consider segments that haven't been reviewed yet. It makes sense to filter out the reviewed segments before calculating their scores and urgency. What's the next step in the method, according to KC-9?"
+      },
+      {
+        "tutor": "Exactly! That's the right approach. According to KC-9, the next step is to tokenize the hypothesis and reference for each pending segment using the `split_tokens` function.\n\nHere's how you can do it:\n\n```python\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    pending_segments = [(seg_id, segment) for seg_id, segment in self._segments.items() if seg_id not in self._reviewed]\n    tickets = []\n    for seg_id, segment in pending_segments:\n        hyp = split_tokens(segment.hypothesis)\n        ref = split_tokens(segment.reference)\n```\n\nThis will tokenize the hypothesis and reference for each pending segment. What's the next step according to KC-10?"
+      },
+      {
+        "student": "It seems like we're getting close to calculating the scores and urgency of the segments. According to KC-10, we need to calculate the smoothed sentence-level BLEU score for each segment. Can you help me understand how to do that?"
+      },
+      {
+        "tutor": "Sure! According to KC-10, we need to calculate the smoothed sentence-level BLEU score for each segment. We can do this by calling the `sentence_bleu` function. Here's how you can add that step:\n\n```python\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    pending_segments = [(seg_id, segment) for seg_id, segment in self._segments.items() if seg_id not in self._reviewed]\n    tickets = []\n    for seg_id, segment in pending_segments:\n        hyp = split_tokens(segment.hypothesis)\n        ref = split_tokens(segment.reference)\n        bleu = sentence_bleu(hyp, ref)\n```\n\nNow we have the BLEU score for each segment. The next step, as per KC-11, is to compute the urgency and push the tuple `(-weight, seg_id, bleu)` onto a list using `heapq.heappush`.\n\nLet's add that step:\n\n```python\n        weight = review_weight(bleu, len(ref))\n        heapq.heappush(tickets, (-weight, seg_id, bleu))\n```\n\nThis will ensure that the segments with the highest urgency (highest negative weight) are popped first. What's the next step according to KC-12?"
+      },
+      {
+        "student": "Now that we have the urgency computed and the segments are being pushed onto the list in the correct order, according to KC-12, we need to pop the top k segments from the list and return them as ReviewTickets. How do we do that?"
+      },
+      {
+        "tutor": "Exactly! According to KC-12, the next step is to pop the top `k` segments from the list and build `ReviewTicket` objects for them. Here's how you can do it:\n\n```python\n    if k < 1:\n        raise ValueError(\"k must be at least 1\")\n    pending_segments = [(seg_id, segment) for seg_id, segment in self._segments.items() if seg_id not in self._reviewed]\n    tickets = []\n    for seg_id, segment in pending_segments:\n        hyp = split_tokens(segment.hypothesis)\n        ref = split_tokens(segment.reference)\n        bleu = sentence_bleu(hyp, ref)\n        weight = review_weight(bleu, len(ref))\n        heapq.heappush(tickets, (-weight, seg_id, bleu))\n    \n    result = []\n    for _ in range(min(k, len(tickets))):\n        _, seg_id, bleu = heapq.heappop(tickets)\n        result.append(ReviewTicket(seg_id, bleu, -heapq.heappop(tickets)[2]))\n    \n    return result\n```\n\nThis code pops the top `k` segments from the heap and constructs `ReviewTicket` objects for them. The `min(k, len(tickets))` ensures that we don't pop more elements than are in the list.\n\nLet's put it all together:\n\n```python\nimport heapq\nfrom dataclasses import dataclass\nfrom typing import List"
+      },
+      {
+        "student": "I think we've completed the `next_for_review` method. It looks like we've implemented the logic correctly according to the KC-8 to KC-12 steps. Before we're done, I just want to confirm that we're using the `heapq` module to efficiently select the top `k` segments based on their urgency. Is that correct?"
+      }
+    ]
+  },
+  {
+    "namespace": "alignist.matching.iter_matches",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing the `token_overlap` function. Can you explain what it does and how it works?"
+      },
+      {
+        "student": "Hi! I'm excited to learn from you. However, I don't see a `token_overlap` function in the code snippet you provided. Could you clarify which function we're discussing?"
+      },
+      {
+        "tutor": "Of course! I meant to refer to the `token_overlap` function from the `alignist.spans` module. This function calculates the number of overlapping tokens between two spans. Let's look at its definition again:\n\n```Python\ndef token_overlap(a: Span, b: Span) -> int:\n    \"\"\"Number of token positions covered by both spans (ends are inclusive); 0 if they are disjoint.\"\"\"\n```\n\nCan you explain how this function works based on its docstring?"
+      },
+      {
+        "student": "It looks like the function `token_overlap` calculates the number of tokens that are common to both spans `a` and `b`. It returns 0 if the spans don't overlap at all. How does it actually do this calculation? Does it use the `start` and `end` attributes of the `Span` objects?"
+      },
+      {
+        "tutor": "Exactly! The `token_overlap` function uses the `start` and `end` attributes of the `Span` objects to determine the number of overlapping tokens. It checks the ranges defined by these attributes to compute the overlap.\n\nLet's move on to the next step. We need to define the `iter_matches` function. According to step KC-4, we'll start by defining a generator function `iter_matches(gold, predicted)` that yields `SpanMatch` objects. Can you try to write the basic structure of this function?"
+      },
+      {
+        "student": "Here's my attempt at defining the `iter_matches` function as a generator function:\n\n```python\ndef iter_matches(gold: Sequence[Span], predicted: Sequence[Span]) -> Iterator[SpanMatch]:\n    for gold_span in gold:\n        for predicted_span in predicted:\n            # Check for overlap and yield SpanMatch if it exists\n            yield\n```\n\nI'm not sure how to implement the logic inside the `for` loops yet, but I've started with the basic structure of the function. Can you guide me on how to check for overlap and yield the `SpanMatch` objects?"
+      },
+      {
+        "tutor": "Great start! Now, let's implement the logic inside the loops to check for overlap using the `token_overlap` function. We'll calculate the overlap and yield a `SpanMatch` if the overlap is greater than 0.\n\nHere's how you can proceed:\n\n1. Import the `SpanMatch` class from `alignist.spans`.\n2. Calculate the overlap using `token_overlap`.\n3. Yield a `SpanMatch` object if the overlap is greater than 0.\n\nLet's add these steps to your function:\n\n```python\nfrom typing import Iterator, Sequence\nfrom alignist.spans import Span, SpanMatch, token_overlap\n\ndef iter_matches(gold: Sequence[Span], predicted: Sequence[Span]) -> Iterator[SpanMatch]:\n    for gold_span in gold:\n        for predicted_span in predicted:\n            shared = token_overlap(gold_span, predicted_span)\n            if shared > 0:\n                yield SpanMatch(gold_span, predicted_span, shared)\n```\n\nThis should cover the basic logic for checking overlap and yielding `SpanMatch` objects. What do you think? Are there any parts you'd like to try implementing yourself first?"
+      },
+      {
+        "student": "It looks like we've got the basic logic covered. I'd like to implement the part where we keep track of which spans have already been used by an earlier accepted pair. This is mentioned in the docstring as \"a candidate is accepted only if neither of its spans was used by an earlier accepted pair\". Can we add a way to keep track of this somehow?"
+      },
+      {
+        "tutor": "Absolutely! To keep track of which spans have already been used, we can use two sets: one for the used gold indices and one for the used predicted indices. Here's how you can integrate this into your function:\n\n1. Initialize two empty sets: `used_gold` and `used_predicted`.\n2. Before yielding a `SpanMatch`, check if the current gold and predicted spans have already been used.\n3. If not, add them to the used sets and yield the `SpanMatch`.\n\nLet's update your function with these steps:\n\n```python\nfrom typing import Iterator, Sequence\nfrom alignist.spans import Span, SpanMatch, token_overlap\n\ndef iter_matches(gold: Sequence[Span], predicted: Sequence[Span]) -> Iterator[SpanMatch]:\n    used_gold = set()\n    used_predicted = set()\n    \n    for gold_span in gold:\n        for predicted_span in predicted:\n            shared = token_overlap(gold_span, predicted_span)\n            if shared > 0:\n                if gold_span not in used_gold and predicted_span not in used_predicted:\n                    used_gold.add(gold_span)\n                    used_predicted.add(predicted_span)\n                    yield SpanMatch(gold_span, predicted_span, shared)\n```\n\nThis should ensure that each span is only used once in an accepted pair. Do you have any questions about this implementation?"
+      },
+      {
+        "student": "I think I understand the logic now. One thing that's still unclear to me is how the `used_gold` and `used_predicted` sets are supposed to work together. If a gold span is added to `used_gold`, does that mean it can't be paired with any predicted span, or just the ones that have already been used? Can you clarify how these sets are supposed to interact with each other?"
+      },
+      {
+        "tutor": "Certainly! The `used_gold` and `used_predicted` sets work together to ensure that each span is only used once in an accepted pair. Here’s a clearer explanation:\n\n- `used_gold` keeps track of which gold spans have already been paired.\n- `used_predicted` keeps track of which predicted spans have already been paired.\n\nWhen a `SpanMatch` is accepted, both the gold and predicted spans involved are added to their respective sets. This means that if a gold span is added to `used_gold`, it cannot be paired with any predicted span that has already been added to `used_predicted`. Conversely, if a predicted span is added to `used_predicted`, it cannot be paired with any gold span that has already been added to `used_gold`.\n\nHere’s the updated function with a bit more detail:\n\n```python\nfrom typing import Iterator, Sequence\nfrom alignist.spans import Span, SpanMatch, token_overlap\n\ndef iter_matches(gold: Sequence[Span], predicted: Sequence[Span]) -> Iterator[SpanMatch]:\n    used_gold = set()\n    used_predicted = set()\n    \n    for gold_span in gold:\n        for predicted_span in predicted:\n            shared = token_overlap(gold_span, predicted_span)\n            if shared > 0:\n                if gold_span not in used_gold and predicted_span not in used_predicted:\n                    used_gold.add(gold_span)\n                    used_predicted.add(predicted_span)\n                    yield SpanMatch(gold_span, predicted_span, shared"
+      },
+      {
+        "student": "I think I understand the logic now. One thing that's still unclear to me is how the function handles ties when there are multiple spans that share the same number of tokens. The docstring mentions that in case of ties, the project's standard priority order for span pairs is used, with any remaining ties kept in input order (by gold position, then predicted position). How can we implement this priority order in our function?"
+      },
+      {
+        "tutor": "Great question! To handle ties based on the project's standard priority order, we need to sort the candidates using the `pair_priority` function from `alignist.ordering`. This function will help us determine the order in which to consider the candidates.\n\nHere’s how you can integrate this into your function:\n\n1. Sort the candidates using `pair_priority`.\n2. Use the sorted candidates to decide which pairs to accept, ensuring that ties are resolved according to the priority order.\n\nLet's update your function to include these steps:\n\n```python\nfrom typing import Iterator, Sequence\nfrom alignist.spans import Span, SpanMatch, token_overlap\nfrom alignist.ordering import pair_priority\n\ndef iter_matches(gold: Sequence[Span], predicted: Sequence[Span]) -> Iterator[SpanMatch]:\n    used_gold = set()\n    used_predicted = set()\n    \n    # Generate all candidate pairs and their priorities\n    candidates = []\n    for gold_span in gold:\n        for predicted_span in predicted:\n            shared = token_overlap(gold_span, predicted_span)\n            if shared > 0:\n                candidates.append((gold_span, predicted_span, shared))\n    \n    # Sort candidates based on priority\n    candidates.sort(key=lambda x: pair_priority(x[0], x[1], x[2]))\n    \n    for gold_span, predicted_span, shared in candidates:\n        if gold_span not in used_gold and predicted_span not in used_predicted:\n            used_gold.add(gold_span)"
+      },
+      {
+        "student": "I think we've covered all the necessary logic for the `iter_matches` function. One final question: how do we handle the case where there are remaining ties after applying the project's standard priority order? The docstring mentions that in case of remaining ties, they should be kept in input order (by gold position, then predicted position). Can we add a way to handle this in our function?"
+      }
+    ]
+  },
+  {
+    "namespace": "assize.runs.SystemRun.scores_by_length",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing the `SystemRun` class. Can you tell me what the `_edges` attribute represents?"
+      },
+      {
+        "student": "Hi! I'm excited to learn from you. I don't see a `_edges` attribute in the code snippet you provided. Could you clarify what you're referring to?"
+      },
+      {
+        "tutor": "Ah, I see the confusion. The `_edges` attribute is part of the `SystemRun` class, which is not shown in the snippet you provided. It defines the length buckets for segmenting references. Let's focus on the `scores_by_length` function. Can you explain what the function is supposed to do in your own words?"
+      },
+      {
+        "student": "From what I understand, the `scores_by_length` function takes a metric and an optional minimum number of segments as input, and it returns a list of scores. Each score corresponds to a length bucket, where the buckets are based on the number of whitespace-separated tokens in the reference. It's like grouping similar-sized references together and scoring them separately."
+      },
+      {
+        "tutor": "Exactly! You've got the right idea. Let's break it down step-by-step. First, we need to handle the `min_segments` parameter. Can you think of a reason why we might raise a `ValueError` if `min_segments` is less than 1?"
+      },
+      {
+        "student": "If `min_segments` is less than 1, it would be invalid because you can't have a fraction of a segment. It's a count, so it should be a positive integer. That's why we raise a `ValueError` in that case."
+      },
+      {
+        "tutor": "Great observation! Now, let's move on to the next step. We need to validate `min_segments`. If it's less than 1, we should raise a `ValueError`. Can you write the code for this validation?"
+      },
+      {
+        "student": "I think I can do that. We can add a simple if statement at the beginning of the function to check if `min_segments` is less than 1. If it is, we raise a `ValueError`. Here's the code:\n\n```python\nif min_segments < 1:\n    raise ValueError(\"min_segments must be 1 or more\")\n```"
+      },
+      {
+        "tutor": "That's correct! Here's the code snippet you can add at the beginning of the `scores_by_length` function:\n\n```python\nif min_segments < 1:\n    raise ValueError(\"min_segments must be 1 or more\")\n```\n\nGreat job! Now, let's proceed to the next step. We need to resolve the metric using `lookup_metric` and create the buckets for the references. Can you write the code to create the empty lists for the buckets?"
+      },
+      {
+        "student": "I think I can do that. We need to create a list to store the scores for each bucket. We can use a list comprehension to create the empty lists for the buckets. Here's the code:\n\n```python\nbuckets = [[] for _ in range(len(self._edges) + 1)]\n```\n\nThis will create a list of empty lists, where the number of lists is one more than the number of edges in the `_edges` attribute."
+      },
+      {
+        "tutor": "Perfect! That's exactly right. Here's the code snippet you can add next:\n\n```python\nbuckets = [[] for _ in range(len(self._edges) + 1)]\n```\n\nThis will create the empty lists for each bucket. Now, let's move on to the next step. We need to loop over the segments and distribute them into the appropriate buckets based on the reference length. Can you write the code to do this?"
+      },
+      {
+        "student": "I think I can do that. We need to loop over the segments and for each segment, we need to get its reference length and add it to the corresponding bucket. Here's the code:\n\n```python\nfor segment in self.segments:\n    ref_length = len(segment.reference.split())\n    bucket_index = next((i for i, edge in enumerate(self._edges) if ref_length <= edge), len(self._edges))\n    buckets[bucket_index].append(segment)\n```\n\nThis code splits the reference into tokens, gets the length, and then finds the bucket index where the reference length is less than or equal to the edge. If no such edge is found, it defaults to the last bucket."
+      },
+      {
+        "tutor": "That looks great! Here's the code snippet you can add to distribute the segments into the appropriate buckets:\n\n```python\nfor hypothesis, reference in self._segments:\n    ref_length = len(reference.split())\n    bucket_index = bisect_left(self._edges, ref_length)\n    buckets[bucket_index].append((hypothesis, reference))\n```\n\nThis uses `bisect_left` to find the correct bucket index and appends the segment to the corresponding bucket.\n\nNow, let's move on to the final step. We need to compute the scores for each bucket and handle the `min_segments` requirement. Can you write the code to compute the scores and return the result?"
+      },
+      {
+        "student": "I think I can do that. We need to loop over the buckets, compute the score for each bucket using the `lookup_metric` function, and if the bucket has at least `min_segments` segments, include the score in the result. Here's the code:\n\n```python\nscores = []\nfor i, bucket in enumerate(buckets):\n    if len(bucket) >= min_segments:\n        scores.append(lookup_metric(metric, bucket))\n    else:\n        scores.append(None)\nreturn scores\n```\n\nThis code loops over the buckets, checks if each bucket has at least `min_segments` segments, and if so, computes the score using `lookup_metric`. If not, it includes `None` in the result. Finally, it returns the list of scores."
+      }
+    ]
+  },
+  {
+    "namespace": "glyphscore.chrf.CharGramScorer.pooled_score",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with the `pooled_score` function. Let's start by assessing your current understanding. Have you worked with the `CharGramScorer` class before, or are you familiar with the `recall_weighted_f` function?"
+      },
+      {
+        "student": "Hi! No, I haven't worked with the `CharGramScorer` class before. I'm not familiar with it. Can you explain what it is and what the `pooled_score` function does?"
+      },
+      {
+        "tutor": "Of course! The `CharGramScorer` class is used to score system translations against reference translations using character n-grams. The `pooled_score` function calculates a score for a whole test set by pooling character n-gram statistics over all segments, rather than averaging segment scores.\n\nLet's start by adding the necessary imports and defining the `pooled_score` function. We need to handle the input validation first. Can you try adding the import statements and the function definition with input validation?"
+      },
+      {
+        "student": "I'll add the import statements and the function definition. I'll use the `Sequence` type from the `typing` module to specify the input types.\n\n```python\nfrom typing import Sequence\n\nclass CharGramScorer:\n    def pooled_score(self, hypotheses: Sequence[str], references: Sequence[str]) -> float:\n        if not hypotheses or not references:\n            raise ValueError(\"Empty test set\")\n        if len(hypotheses) != len(references):\n            raise ValueError(\"Hypotheses and references have different lengths\")\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's a great start! You've correctly added the import statement and the initial validation checks. Now, let's proceed to the next step. We need to initialize the totals for matched, hypothesis, and reference n-grams for each order.\n\nCan you define three lists of zeros, each of length `self._max_order`, to keep track of the totals for matched, hypothesis, and reference n-grams? Here's a hint: You can use a list comprehension to initialize these lists.\n\n```python\nmatched_totals = [0] * self._max_order\nhypothesis_totals = [0] * self._max_order\nreference_totals = [0] * self._max_order\n```\n\nWould you like to try adding this code snippet, or should I provide more guidance?"
+      },
+      {
+        "student": "I'd like to try adding the code snippet. I think I understand what it's doing. I'll add the three lists of zeros, each of length `self._max_order`. \n\n```python\nmatched_totals = [0] * self._max_order\nhypothesis_totals = [0] * self._max_order\nreference_totals = [0] * self._max_order\n```\n\nIs this correct?"
+      },
+      {
+        "tutor": "That looks correct! You've initialized the lists properly. Great job.\n\nNext, let's move on to the next step: counting the n-grams for each hypothesis and reference pair. We'll use the `_char_ngrams` method to count the n-grams for each order from 1 to `self._max_order`.\n\nHere's a snippet to get you started:\n\n```python\nfor order in range(1, self._max_order + 1):\n    hyp_grams = self._char_ngrams(hypotheses[i], order)\n    ref_grams = self._char_ngrams(references[i], order)\n    matched = (hyp_grams & ref_grams)\n    matched_totals[order - 1] += sum(matched.values())\n    hypothesis_totals[order - 1] += sum(hyp_grams.values())\n    reference_totals[order - 1] += sum(ref_grams.values())\n```\n\nWould you like to try adding this code snippet, or should I provide more details?"
+      },
+      {
+        "student": "I'd like to try adding the code snippet. I think I understand what it's doing. It's counting the n-grams for each hypothesis and reference pair, and updating the totals for matched, hypothesis, and reference n-grams for each order. I'll add the code snippet.\n\n```python\nfor order in range(1, self._max_order + 1):\n    hyp_grams = self._char_ngrams(hypotheses[i], order)\n    ref_grams = self._char_ngrams(references[i], order)\n    matched = (hyp_grams & ref_grams)\n    matched_totals[order - 1] += sum(matched.values())\n    hypothesis_totals[order - 1] += sum(hyp_grams.values())\n    reference_totals[order - 1] += sum(ref_grams.values())\n```\n\nI'm not sure what the `&` operator is doing in the line `matched = (hyp_grams & ref_grams)`. What does it do?"
+      },
+      {
+        "tutor": "Great job on adding the code snippet!\n\nThe `&` operator in Python, when used with `Counter` objects, performs an intersection. It returns a new `Counter` containing elements that exist in both `hyp_grams` and `ref_grams`. This is why `matched` will contain only the n-grams that are present in both the hypothesis and the reference for the current order.\n\nLet's ensure the loop is correctly integrated into the `pooled_score` function. Here's the complete `pooled_score` function with the loop added:\n\n```python\nclass CharGramScorer:\n    def pooled_score(self, hypotheses: Sequence[str], references: Sequence[str]) -> float:\n        if not hypotheses or not references:\n            raise ValueError(\"Empty test set\")\n        if len(hypotheses) != len(references):\n            raise ValueError(\"Hypotheses and references have different lengths\")\n        \n        self._max_order = 6  # Example value, should be set from the class instance\n        matched_totals = [0] * self._max_order\n        hypothesis_totals = [0] * self._max_order\n        reference_totals = [0] * self._max_order\n\n        for i in range(len(hypotheses)):\n            for order in range(1, self._max_order + 1):\n                hyp_grams = self._char_ngrams(hypotheses[i], order)\n                ref_grams = self._char_ngrams(references[i], order"
+      },
+      {
+        "student": "I think I understand how the loop is integrated into the `pooled_score` function. It seems like we're iterating over each hypothesis and reference pair, and for each pair, we're iterating over each order from 1 to `self._max_order`. This is what we want to do to count the n-grams for each order.\n\nHowever, I'm a bit confused about why we need two loops. Can't we just iterate over each pair of hypotheses and references once, and then iterate over each order for that pair?"
+      },
+      {
+        "tutor": "That's a great question! You're right; we can simplify the nested loop structure. We only need to iterate over each hypothesis and reference pair once, and then for each order, we count the n-grams. Here's how you can do it:\n\n```python\nclass CharGramScorer:\n    def pooled_score(self, hypotheses: Sequence[str], references: Sequence[str]) -> float:\n        if not hypotheses or not references:\n            raise ValueError(\"Empty test set\")\n        if len(hypotheses) != len(references):\n            raise ValueError(\"Hypotheses and references have different lengths\")\n        \n        self._max_order = 6  # Example value, should be set from the class instance\n        matched_totals = [0] * self._max_order\n        hypothesis_totals = [0] * self._max_order\n        reference_totals = [0] * self._max_order\n\n        for i in range(len(hypotheses)):\n            for order in range(1, self._max_order + 1):\n                hyp_grams = self._char_ngrams(hypotheses[i], order)\n                ref_grams = self._char_ngrams(references[i], order)\n                matched = (hyp_grams & ref_grams)\n                matched_totals[order - 1] += sum(matched.values())\n                hypothesis_totals[order - 1] += sum(hyp_grams.values())\n                reference_totals[order - 1] += sum(ref_grams.values"
+      },
+      {
+        "student": "I think I understand now. We can remove the inner loop and just iterate over each hypothesis and reference pair once. This simplifies the code and makes it easier to read.\n\nHowever, I'm still not sure what the `_char_ngrams` method does. Is it a method that's already implemented in the class, or is it something we need to implement ourselves?"
+      },
+      {
+        "tutor": "The `_char_ngrams` method is already implemented in the `CharGramScorer` class. It counts the character n-grams of a given order after removing all whitespace. You don't need to implement it yourself; it's a helper method provided for you.\n\nHere’s a quick recap of the `pooled_score` function with the simplified loop structure:\n\n```python\nclass CharGramScorer:\n    def pooled_score(self, hypotheses: Sequence[str], references: Sequence[str]) -> float:\n        if not hypotheses or not references:\n            raise ValueError(\"Empty test set\")\n        if len(hypotheses) != len(references):\n            raise ValueError(\"Hypotheses and references have different lengths\")\n        \n        self._max_order = 6  # Example value, should be set from the class instance\n        matched_totals = [0] * self._max_order\n        hypothesis_totals = [0] * self._max_order\n        reference_totals = [0] * self._max_order\n\n        for i in range(len(hypotheses)):\n            for order in range(1, self._max_order + 1):\n                hyp_grams = self._char_ngrams(hypotheses[i], order)\n                ref_grams = self._char_ngrams(references[i], order)\n                matched = (hyp_grams & ref_grams)\n                matched_totals[order - 1] += sum(matched.values())\n                hypothesis_totals[order - 1] += sum"
+      },
+      {
+        "student": "I think I'm ready to move on. It looks like we've simplified the loop structure and are now ready to calculate the pooled score. What's the next step? Should we calculate the precision and recall for each order, and then average them to get the final score?"
+      },
+      {
+        "tutor": "Exactly! The next step is to calculate the precision and recall for each order, and then average them. Here’s how you can do it:\n\n1. Calculate the precision and recall for each order.\n2. Average the precisions and recalls.\n3. Combine the averages using the `recall_weighted_f` function.\n4. Scale the result to be between 0 and 100.\n\nHere’s the code to complete the `pooled_score` function:\n\n```python\nclass CharGramScorer:\n    def pooled_score(self, hypotheses: Sequence[str], references: Sequence[str]) -> float:\n        if not hypotheses or not references:\n            raise ValueError(\"Empty test set\")\n        if len(hypotheses) != len(references):\n            raise ValueError(\"Hypotheses and references have different lengths\")\n        \n        self._max_order = 6  # Example value, should be set from the class instance\n        matched_totals = [0] * self._max_order\n        hypothesis_totals = [0] * self._max_order\n        reference_totals = [0] * self._max_order\n\n        for i in range(len(hypotheses)):\n            for order in range(1, self._max_order + 1):\n                hyp_grams = self._char_ngrams(hypotheses[i], order)\n                ref_grams = self._char_ngrams(references[i], order)\n                matched = (hyp_grams & ref_grams)\n                matched_totals[order"
+      },
+      {
+        "student": "I think I'm ready to implement the rest of the `pooled_score` function. I'll calculate the precision and recall for each order, average them, combine them using the `recall_weighted_f` function, and scale the result to be between 0 and 100.\n\nHere's my attempt at completing the function:\n\n```python\nclass CharGramScorer:\n    def pooled_score(self, hypotheses: Sequence[str], references: Sequence[str]) -> float:\n        if not hypotheses or not references:\n            raise ValueError(\"Empty test set\")\n        if len(hypotheses) != len(references):\n            raise ValueError(\"Hypotheses and references have different lengths\")\n        \n        self._max_order = 6  # Example value, should be set from the class instance\n        matched_totals = [0] * self._max_order\n        hypothesis_totals = [0] * self._max_order\n        reference_totals = [0] * self._max_order\n\n        for i in range(len(hypotheses)):\n            for order in range(1, self._max_order + 1):\n                hyp_grams = self._char_ngrams(hypotheses[i], order)\n                ref_grams = self._char_ngrams(references[i], order)\n                matched = (hyp_grams & ref_grams)\n                matched_totals[order - 1] += sum(matched.values())\n                hypothesis_totals[order - 1] += sum(hyp_grams.values())"
+      }
+    ]
+  },
+  {
+    "namespace": "scoreline.bleu.BleuLedger.accumulate",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with this. Let's start by assessing your current understanding. Can you explain what the `BleuLedger` class does and what its main responsibilities are?"
+      },
+      {
+        "student": "Hello! I think the `BleuLedger` class is used to track and calculate some kind of statistics for machine translation systems. It seems to have methods for accumulating data and keeping track of various metrics, but I'm not entirely sure what the purpose of the `accumulate` method is or what kind of statistics it's calculating."
+      },
+      {
+        "tutor": "That's a good start! The `BleuLedger` class is indeed used to track and calculate BLEU scores for machine translation systems. The `accumulate` method is crucial as it adds one test-set segment to the system's running BLEU statistics. It tokenizes the hypothesis and references, counts n-grams, and updates the statistics accordingly. \n\nLet's focus on the first step: defining the `accumulate` method. Can you try to write the method signature and raise a `ValueError` if `references` is empty?"
+      },
+      {
+        "student": "Here's my attempt at the method signature:\n\n```python\ndef accumulate(self, system: str, hypothesis: str, references: Sequence[str]) -> None:\n    if not references:\n        raise ValueError(\"References cannot be empty\")\n```\n\nDid I get it right?"
+      },
+      {
+        "tutor": "That looks correct! You've got the method signature and the `ValueError` check for when `references` is empty. Great job!\n\nNext, let's move on to the next step: tokenizing the hypothesis and references. Can you use the `split_tokens` function to tokenize the `hypothesis` and each `reference`?"
+      },
+      {
+        "student": "I think I need to know what the `split_tokens` function does and how it's used. Can you tell me a bit more about it?"
+      },
+      {
+        "tutor": "Sure! The `split_tokens` function tokenizes the text according to the scoring rules. It splits punctuation into separate tokens but keeps numbers as whole tokens. Here's a quick example:\n\n```python\ndef split_tokens(text: str, lowercase: bool = False) -> List[str]:\n    if lowercase:\n        text = text.lower()\n    return _TOKEN.findall(text)\n```\n\nYou can use it to tokenize the `hypothesis` and each `reference` like this:\n\n```python\nhypothesis_tokens = split_tokens(hypothesis, self._lowercase)\nreferences_tokens = [split_tokens(ref, self._lowercase) for ref in references]\n```\n\nThis will give you tokenized versions of the hypothesis and references. Now, can you try implementing this in your `accumulate` method?"
+      },
+      {
+        "student": "Here's my attempt at implementing the tokenization in the `accumulate` method:\n\n```python\ndef accumulate(self, system: str, hypothesis: str, references: Sequence[str]) -> None:\n    if not references:\n        raise ValueError(\"References cannot be empty\")\n    \n    hypothesis_tokens = split_tokens(hypothesis, self._lowercase)\n    references_tokens = [split_tokens(ref, self._lowercase) for ref in references]\n```\n\nDid I get it right?"
+      },
+      {
+        "tutor": "That looks perfect! You've correctly implemented the tokenization of the hypothesis and references.\n\nNext, let's proceed to the next step: fetching the system's running row from `self._sums` and updating the statistics. Can you fetch the system's row and update the hypothesis length and reference length in the row?"
+      },
+      {
+        "student": "I think I need to know what `self._sums` is and what its structure is like. Is it a dictionary or a list or something else? Can you give me a hint about its structure?"
+      },
+      {
+        "tutor": "`self._sums` is a dictionary where the keys are the system names and the values are lists of integers representing the running statistics. Each list has a length determined by `stats_width(self._max_order)`.\n\nHere's a hint: `self._sums` is a `defaultdict` that initializes each system's row with zeros. The structure of each row is `[hyp_len, ref_len, match_1, total_1, ..., match_N, total_N]`.\n\nCan you fetch the system's row from `self._sums` and update the hypothesis length and reference length in the row? Here’s a hint to get you started:\n\n```python\nrow = self._sums[system]\nrow[0] = len(hypothesis_tokens)\nrow[1] = closest_ref_length(len(hypothesis_tokens), [len(ref) for ref in references_tokens])\n```\n\nThis will fetch the system's row and update the hypothesis length and reference length."
+      },
+      {
+        "student": "Here's my attempt at updating the hypothesis length and reference length in the row:\n\n```python\ndef accumulate(self, system: str, hypothesis: str, references: Sequence[str]) -> None:\n    if not references:\n        raise ValueError(\"References cannot be empty\")\n    \n    hypothesis_tokens = split_tokens(hypothesis, self._lowercase)\n    references_tokens = [split_tokens(ref, self._lowercase) for ref in references]\n    \n    row = self._sums[system]\n    row[0] = len(hypothesis_tokens)\n    row[1] = closest_ref_length(len(hypothesis_tokens), [len(ref) for ref in references_tokens])\n```\n\nNext, I'm assuming we need to update the `match` and `total` values for each n-gram order. Can you guide me on how to do that?"
+      },
+      {
+        "tutor": "Great job so far! You're on the right track. Next, let's update the `match` and `total` values for each n-gram order. We'll loop over the n-gram orders and count the hypothesis n-grams, then find the clipping ceiling for each order.\n\nHere’s how you can do it:\n\n1. Loop over the n-gram orders from 1 to `self._max_order`.\n2. Count the hypothesis n-grams.\n3. Build the clipping ceiling for that order.\n4. Update the `match` and `total` values in the row.\n\nLet's implement this step:\n\n```python\nfrom collections import Counter\n\ndef accumulate(self, system: str, hypothesis: str, references: Sequence[str]) -> None:\n    if not references:\n        raise ValueError(\"References cannot be empty\")\n    \n    hypothesis_tokens = split_tokens(hypothesis, self._lowercase)\n    references_tokens = [split_tokens(ref, self._lowercase) for ref in references]\n    \n    row = self._sums[system]\n    row[0] = len(hypothesis_tokens)\n    row[1] = closest_ref_length(len(hypothesis_tokens), [len(ref) for ref in references_tokens])\n    \n    # Loop over n-gram orders\n    for n in range(1, self._max_order + 1):\n        # Count hypothesis n-grams\n        hyp_counts = Counter(tuple(hypothesis_tokens[i:i + n"
+      },
+      {
+        "student": "Here's my attempt at completing the `accumulate` method:\n\n```python\nfrom collections import Counter\n\ndef accumulate(self, system: str, hypothesis: str, references: Sequence[str]) -> None:\n    if not references:\n        raise ValueError(\"References cannot be empty\")\n    \n    hypothesis_tokens = split_tokens(hypothesis, self._lowercase)\n    references_tokens = [split_tokens(ref, self._lowercase) for ref in references]\n    \n    row = self._sums[system]\n    row[0] = len(hypothesis_tokens)\n    row[1] = closest_ref_length(len(hypothesis_tokens), [len(ref) for ref in references_tokens])\n    \n    # Loop over n-gram orders\n    for n in range(1, self._max_order + 1):\n        # Count hypothesis n-grams\n        hyp_counts = Counter(tuple(hypothesis_tokens[i:i + n]) for i in range(len(hypothesis_tokens) - n + 1))\n        \n        # Build clipping ceiling for that order\n        clip = [0] * len(references_tokens)\n        for i, ref in enumerate(references_tokens):\n            ref_counts = Counter(tuple(ref[j:j + n]) for j in range(len(ref) - n + 1))\n            clip[i] = max(k for k in ref_counts.values() if k <= hyp_counts[tuple(k)])\n        \n        # Update match and total values\n        match = sum(hyp_counts[t"
+      }
+    ]
+  },
+  {
+    "namespace": "jurybox.board.Leaderboard.metric_agreement",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by assessing your current understanding. Can you explain what the `Leaderboard` class does and what the `_lookup` method is for?"
+      },
+      {
+        "student": "Hi! I'm a bit confused about the `_lookup` method, but I see it's not even mentioned in the function I need to complete. Can you tell me what it's used for in this context?"
+      },
+      {
+        "tutor": "Sure! The `_lookup` method is used to resolve a metric name or alias to its canonical form. It's like a dictionary lookup but handles case and separators, and follows any aliases defined. We'll use it to ensure we're working with the correct metric names. \n\nNext, let's move on to the first step. Can you explain what the `metric_agreement` function is supposed to do in simple terms?"
+      },
+      {
+        "student": "It's supposed to measure how often two different metrics agree on which system is better. It takes in a list of metric names, looks up their canonical forms, and then checks how often they both rank the systems the same way."
+      },
+      {
+        "tutor": "Great understanding! Let's break it down further. The first step is to resolve each metric name to its canonical form using `_lookup`. This will help us ensure we're working with the correct metric names and their associated scoring functions.\n\nHere's a snippet to get us started:\n\n```python\ndef metric_agreement(self, metrics: Sequence[str]) -> Dict[Tuple[str, str], float]:\n    canonical_metrics = {}\n    for name in metrics:\n        canonical_name, scorer, higher_is_better = self._lookup(name)\n        canonical_metrics[canonical_name] = (scorer, higher_is_better)\n```\n\nThis part normalizes the metric names and stores them in a dictionary. Next, we'll proceed to the next step. Can you tell me how we should handle the systems and references in this function?"
+      },
+      {
+        "student": "I think we need to get the system pairs and their corresponding scores from the `self` object, which is an instance of the `Leaderboard` class. We'll need to use those scores to compare the rankings of the systems for each pair of metrics. How do we get the system pairs and scores from `self`?"
+      },
+      {
+        "tutor": "Exactly! Let's move on to the next step. We need to get the system pairs and their scores. The `self._outputs` attribute contains the system outputs, and `self._references` contains the reference segments. We can use these to compute the scores for each system.\n\nHere's a snippet to get the system pairs and their scores:\n\n```python\nsystems = list(self._outputs.keys())\nif len(systems) < 2:\n    raise ValueError(\"fewer than two systems available\")\n\nsystem_pairs = list(itertools.combinations(systems, 2))\n```\n\nThis will give us all possible pairs of systems. Next, we'll compute the scores for each system pair using the canonical metrics. Can you think about how to compute the scores for a single system pair using the `canonical_metrics` we created earlier?"
+      },
+      {
+        "student": "I think we need to use the `scorer` function from the `canonical_metrics` dictionary to compute the scores for each system in the pair. We can use the `scorer` function to compute the score for each system, and then compare the scores to see if the two metrics agree on the ranking of the systems. Something like `scores = [scorer(self._outputs[system]) for system in pair]`?"
+      },
+      {
+        "tutor": "That's a good start! However, we need to compute the scores for each system using the reference segments and the `scorer` function. Here's how you can do it:\n\n```python\nscores = {system: scorer(self._outputs[system], self._references) * sign for system, (scorer, sign) in canonical_metrics.items()}\n```\n\nThis will give us the oriented scores for each system. Now, let's compare these scores for each pair of systems to see if the metrics agree on the ranking. \n\nHere’s a snippet to compare the scores:\n\n```python\nagreement_counts = {}\nfor first, second in itertools.combinations(sorted(canonical_metrics.keys()), 2):\n    first_scores = [scores[system] for system in system_pairs if system in self._outputs]\n    second_scores = [scores[system] for system in system_pairs if system in self._outputs]\n    agreement = sum((first_scores[i] - first_scores[j]) * (second_scores[i] - second_scores[j]) > 0 for i, j in system_pairs)\n    total_pairs = len(system_pairs)\n    agreement_counts[(first, second)] = agreement / total_pairs\n```\n\nThis will give us the share of system pairs on which both metrics agree. Now, let's put it all together in the `metric_agreement` function:\n\n```python\ndef metric_agreement(self, metrics: Sequence[str]) -> Dict[Tuple[str, str], float]:"
+      },
+      {
+        "student": "I think I have a good understanding of the code now. Let's put it all together in the `metric_agreement` function. Here's my attempt:\n\n```python\ndef metric_agreement(self, metrics: Sequence[str]) -> Dict[Tuple[str, str], float]:\n    canonical_metrics = {}\n    for name in metrics:\n        canonical_name, scorer, higher_is_better = self._lookup(name)\n        canonical_metrics[canonical_name] = (scorer, higher_is_better)\n\n    systems = list(self._outputs.keys())\n    if len(systems) < 2:\n        raise ValueError(\"fewer than two systems available\")\n\n    system_pairs = list(itertools.combinations(systems, 2))\n\n    scores = {system: scorer(self._outputs[system], self._references) * sign for system, (scorer, sign) in canonical_metrics.items()}\n\n    agreement_counts = {}\n    for first, second in itertools.combinations(sorted(canonical_metrics.keys()), 2):\n        first_scores = [scores[system] for system in system_pairs if system in self._outputs]\n        second_scores = [scores[system] for system in system_pairs if system in self._outputs]\n        agreement = sum((first_scores[i] - first_scores[j]) * (second_scores[i] - second_scores[j]) > 0 for i, j in system_pairs)\n        total_pairs = len(system_pairs)\n        agreement_counts[(first, second)] = agreement / total"
+      }
+    ]
+  }
+]

@@ -238,5 +238,145 @@
         "student": "Here's the loop that collects examples:\n```python\nexamples = []\nwhile limit > 0 and (sentence := reader.next_sentence()) is not None:\n    tagged_text = ' '.join(f'{word}/{tag}' for word, tag in sentence)\n    if pattern.search(tagged_text):\n        examples.append(' '.join(word for word, tag in sentence))\n    limit -= 1\n```\nI used a while loop to keep collecting examples until the limit is reached or there are no more sentences. Inside the loop, I used a generator expression to create the tagged text, and then checked if the pattern matches using `pattern.search`. If it does, I added the plain text of the sentence to the `examples` list. Finally, I decremented the limit and moved on to the next sentence. Is that correct?"
       }
     ]
+  },
+  {
+    "namespace": "notator.effort.annotator_effort",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with this. Let's start by assessing your current knowledge. Have you worked with Python's `defaultdict` and `timedelta` before?"
+      },
+      {
+        "student": "Hi! Yes, I've used `defaultdict` in previous projects to simplify dictionary lookups. And I'm familiar with `timedelta` from the `datetime` module, which is used to represent time intervals."
+      },
+      {
+        "tutor": "Glad to hear you're familiar with those! Let's dive into the first step. We need to create a `defaultdict` to collect the action timestamps for each annotator. How would you start by defining this dictionary?"
+      },
+      {
+        "student": "I'd use `from collections import defaultdict` and then define the dictionary as `annotator_actions = defaultdict(list)`. This way, I can easily append timestamps to each annotator's list of actions."
+      },
+      {
+        "tutor": "Perfect! That's exactly right. Here's how you can define it:\n\n```python\nfrom collections import defaultdict\n\nannotator_actions = defaultdict(list)\n```\n\nNext, let's move on to parsing the log lines. How would you approach parsing each line with `parse_entry` and handling blank lines and comments?"
+      },
+      {
+        "student": "For parsing each line, I'd use a loop to iterate over `log_lines` and apply `parse_entry` to each line. To handle blank lines and comments, I'd add a conditional statement to check if the line is not empty and not a comment (e.g., starting with '#'). If it's not, I'd add the parsed entry to `annotator_actions`."
+      },
+      {
+        "tutor": "Great plan! Here’s how you can implement that step:\n\n```python\nfrom notator.auditlog import parse_entry\n\nfor line in log_lines:\n    entry = parse_entry(line)\n    if entry is not None and not line.strip().startswith('#'):\n        user = handle_for(entry.user)\n        annotator_actions[user].append(entry.when)\n```\n\nThis loop iterates over each line, parses it, and adds the timestamp to the appropriate annotator's list if it's not a blank line or a comment. \n\nNext, let's move on to the next step: canonicalizing the user handle. How would you do that?"
+      },
+      {
+        "student": "To canonicalize the user handle, I'd use the `handle_for` function, which is already imported from the `notator.auditlog` module. It's likely that this function takes the user's name as input and returns the canonicalized handle. I'd use it like this: `user = handle_for(entry.user)`."
+      },
+      {
+        "tutor": "Exactly! That's the right approach. Here’s the code snippet again for clarity:\n\n```python\nfrom notator.auditlog import parse_entry\nfrom notator.roster import handle_for\n\nfor line in log_lines:\n    entry = parse_entry(line)\n    if entry is not None and not line.strip().startswith('#'):\n        user = handle_for(entry.user)\n        annotator_actions[user].append(entry.when)\n```\n\nGreat job! Now, let's proceed to the next step: sorting the timestamps and adding the initial warmup credit. How would you start with sorting the timestamps for each annotator?"
+      },
+      {
+        "student": "I'd use the `sorted` function to sort the timestamps for each annotator. Since we're working with lists of timestamps, I'd pass the list to `sorted` along with the `reverse=True` argument to sort in descending order. This will make it easier to identify the start of each working session."
+      },
+      {
+        "tutor": "That's a good approach, but since we want to process the timestamps in ascending order, we should use `sorted` without `reverse=True`. Here’s how you can do it:\n\n```python\nfrom notator.auditlog import parse_entry\nfrom notator.roster import handle_for\n\nannotator_actions = defaultdict(list)\n\nfor line in log_lines:\n    entry = parse_entry(line)\n    if entry is not None and not line.strip().startswith('#'):\n        user = handle_for(entry.user)\n        annotator_actions[user].append(entry.when)\n\n# Sort the timestamps for each annotator in ascending order\nfor user, times in annotator_actions.items():\n    annotator_actions[user] = sorted(times)\n```\n\nThis sorts the timestamps in ascending order, making it easier to calculate the gaps between actions. Next, we'll add the initial warmup credit for each annotator. How would you do that?"
+      },
+      {
+        "student": "To add the initial warmup credit for each annotator, I'd iterate over the sorted timestamps for each annotator and calculate the time difference between the first timestamp and the previous one. If the difference is greater than the `WARMUP_CREDIT` threshold, I'd add the credit to the annotator's total time."
+      },
+      {
+        "tutor": "Perfect! Let's implement that step. We'll start by adding the initial warmup credit and then calculate the gaps between consecutive timestamps. Here’s how you can do it:\n\n```python\nfrom notator.effort import IDLE_CUTOFF, WARMUP_CREDIT\nfrom datetime import timedelta\n\n# Add the initial warmup credit for the first action of each annotator\nfor user, times in annotator_actions.items():\n    if times:\n        annotator_actions[user] = WARMUP_CREDIT + (times[0] - times[0])  # Initial credit\n        previous_time = times[0]\n        \n        # Calculate the gaps between consecutive timestamps\n        for current_time in times[1:]:\n            gap = current_time - previous_time\n            if gap <= IDLE_CUTOFF:\n                annotator_actions[user] += gap\n            else:\n                annotator_actions[user] += WARMUP_CREDIT\n            previous_time = current_time\n```\n\nThis code adds the initial warmup credit and then iterates through the sorted timestamps to calculate the gaps, adding the appropriate time based on the `IDLE_CUTOFF`.\n\nNext, let's finalize the function by converting the total `timedelta` to hours and combining the results. How would you do that?"
+      },
+      {
+        "student": "To finalize the function, I'd use a dictionary comprehension to create a dictionary where the keys are the annotators and the values are the total working hours for each annotator. I'd use the `timedelta.total_seconds()` method to convert the total `timedelta` to hours, and then divide by 3600 to convert seconds to hours. Here's how I'd do it:\n\n```python\nreturn {user: timedelta(hours=(total_seconds / 3600)) for user, total_seconds in annotator_actions.items()}\n```\n\nThis will return a dictionary where each key is an annotator and each value is their total working hours."
+      }
+    ]
+  },
+  {
+    "namespace": "markable.agreement.category_agreement",
+    "conversation": [
+      {
+        "tutor": "Hello! I'm glad to help you with the `category_agreement` function. Let's start by discussing the first dependency path: `markable.tagset.ENTITY_TYPES`. This is a list of all the entity types used in the project. How familiar are you with using this list in your function?"
+      },
+      {
+        "student": "I'm familiar with using lists in Python. I think I need to use `ENTITY_TYPES` to map the labels to their coarse categories. Can I ask, how do I import `markable.tagset.ENTITY_TYPES` in this function?"
+      },
+      {
+        "tutor": "Great! To import `ENTITY_TYPES`, you can add an `import` statement at the top of your file. Here’s how you can do it:\n\n```python\nfrom markable.tagset import ENTITY_TYPES\n```\n\nThis imports the `ENTITY_TYPES` list from the `markable.tagset` module. Now, let's move on to the next step: creating a label-to-category lookup using a dict comprehension over `ENTITY_TYPES`. Would you like to give it a try, or shall I show you how to do it?"
+      },
+      {
+        "student": "I'd like to give it a try. I think I can create a dict comprehension like this:\n\n```python\nlabel_to_category = {label: category for category, label in ENTITY_TYPES}\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "Close, but not quite! The `ENTITY_TYPES` list likely contains tuples of the form `(export_code, category)`. You need to map each `label` to its corresponding `category`. Here’s the correct way to do it:\n\n```python\nlabel_to_category = {label: category for _, category in ENTITY_TYPES if label in {t[3] for t in ENTITY_TYPES}}\n```\n\nThis comprehension ensures that only valid labels are included in the dictionary. Now, let's proceed to the next step: collecting the unique labels from both inputs. Would you like to attempt this next part?"
+      },
+      {
+        "student": "I'll try to collect the unique labels from both inputs. I think I can use a set comprehension to get the unique labels from both `first` and `second` iterables:\n\n```python\nunique_labels = {label for annotator in (first, second) for _, _, _, label in annotator}\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That's correct! Your set comprehension looks good. Let's move on to the next step: checking for unknown labels and raising a `ValueError` if any are found. Here’s how you can do it:\n\n```python\nunknown_labels = unique_labels - set(label_to_category.keys())\nif unknown_labels:\n    raise ValueError(f\"Unknown labels: {', '.join(sorted(unknown_labels))}\")\n```\n\nThis checks if there are any labels in `unique_labels` that are not in `label_to_category` and raises an error if there are. Now, let's continue to the next part: converting the spans to include categories. Would you like to give this a try?"
+      },
+      {
+        "student": "I think I can convert the spans to include categories by using a list comprehension to map each label to its corresponding category. Here's my attempt:\n\n```python\ncategorized_spans = [(doc_id, start, end, label_to_category[label]) for annotator in (first, second) for doc_id, start, end, label in annotator]\n```\n\nIs that correct?"
+      },
+      {
+        "tutor": "That looks correct! Your list comprehension is on the right track. Let's move on to the next step: extracting the categories present in either set of spans.\n\nHere’s how you can do it:\n\n```python\ncategories = {span[3] for span in categorized_spans}\n```\n\nThis will give you a set of all unique categories used by either annotator. Now, let's proceed to computing the Dice coefficient for each category. Would you like to try this next part?"
+      },
+      {
+        "student": "I think I can compute the Dice coefficient for each category by using a dict comprehension to calculate the intersection and union of the two sets of spans for each category, and then using the formula for the Dice coefficient. Here's my attempt:\n\n```python\nagreement = {category: 2 * (len({span for span in categorized_spans if span[3] == category}) & len({span for span in categorized_spans if span[3] == category})) / (len({span for span in categorized_spans if span[3] == category}) + len({span for span in categorized_spans if span[3] == category})) for category in categories}\n```\n\nIs that correct?"
+      }
+    ]
+  },
+  {
+    "namespace": "inkhorn.agreement.disagreement_windows",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to help you with this. Let's start by assessing your current understanding. Have you worked with Python functions and classes before, and are you familiar with the `deque` data structure?"
+      },
+      {
+        "student": "Hello! Yes, I'm familiar with Python functions and classes. I've worked with them in my college coursework. As for `deque`, I've used it in a few projects, but I'm not sure if it's relevant to this function. Can you clarify how `deque` might be used here?"
+      },
+      {
+        "tutor": "Sure! Great to hear you're familiar with Python functions and classes. The `deque` (double-ended queue) is perfect for this function because it allows efficient appends and pops from both ends. In `disagreement_windows`, we'll use it to keep track of the current window's token costs efficiently.\n\nWould you like to try initializing the `deque` with `width` elements, all set to 0.0, to start the function?"
+      },
+      {
+        "student": "I'll initialize the `deque` with `width` elements, all set to 0.0. I'll use a list comprehension to create the deque: `costs = deque([0.0] * width)`. Is this correct?"
+      },
+      {
+        "tutor": "Exactly! That's a great approach. Here’s how you can initialize the `deque`:\n\n```python\ncosts = deque([0.0] * width)\n```\n\nThis sets up the deque to hold the token disagreement costs for the current window. Next, we'll proceed to the main loop where we'll process each token pair and update the deque.\n\nWould you like to add the main loop to process the tokens and update the deque?"
+      },
+      {
+        "student": "I'll add the main loop. Here's my attempt:\n\n```python\nfor i in range(len(first)):\n    if i >= width:\n        costs.popleft()\n    costs.append(float(first[i] != second[i]))\n    if i >= width - 1:\n        avg_cost = sum(costs) / width\n        if avg_cost >= min_rate:\n            yield Hotspot(i, i + width, avg_cost)\n```\n\nDid I get it right?"
+      },
+      {
+        "tutor": "Your loop is on the right track! However, there are a few adjustments needed. Specifically, you should clean the tags using `canonical_tag` and calculate the token disagreement using `token_disagreement`. Here’s a refined version:\n\n```python\nfrom inkhorn.tagset import canonical_tag\n\nfor i in range(len(first)):\n    if i >= width:\n        costs.popleft()\n    clean_first = canonical_tag(first[i])\n    clean_second = canonical_tag(second[i])\n    costs.append(token_disagreement(clean_first, clean_second))\n    if i >= width - 1:\n        avg_cost = sum(costs) / width\n        if avg_cost >= min_rate:\n            yield Hotspot(i - width + 1, i + 1, avg_cost)\n```\n\nThis ensures that you are correctly cleaning the tags and calculating the token disagreement before updating the deque. Does this make sense to you?"
+      },
+      {
+        "student": "Yes, it makes sense. I'll use the `canonical_tag` function to clean the tags and `token_disagreement` to calculate the token disagreement. I'll also update the indices in the `Hotspot` object correctly. I'm glad I could get the main loop working with your help!"
+      },
+      {
+        "tutor": "Great job! You've got the main loop working correctly now. Let's ensure the function is complete and add any necessary imports and error handling. Here’s the full function:\n\n```python\nfrom collections import deque\nfrom dataclasses import dataclass\nfrom typing import List, Sequence\n\nfrom inkhorn.corpus import Layer\nfrom inkhorn.errors import AlignmentError\nfrom inkhorn.tagset import canonical_tag\nfrom inkhorn.agreement import token_disagreement, Hotspot\n\ndef disagreement_windows(\n    first: Sequence[str],\n    second: Sequence[str],\n    width: int = 5,\n    min_rate: float = 0.5,\n) -> List[Hotspot]:\n    \"\"\"\n    Slides a window of `width` consecutive tokens over two annotators' tags for the same text and reports every window whose average disagreement reaches `min_rate`.\n    \"\"\"\n    if width < 1:\n        raise ValueError(\"Width must be at least 1\")\n    if len(first) != len(second):\n        raise AlignmentError(f\"Tag sequences must have the same length, but got {len(first)} and {len(second)}\")\n\n    costs = deque([0.0] * width)\n    for i in range(len(first)):\n        if i >= width:\n            costs.popleft()\n        clean_first = canonical_tag(first[i])\n        clean_second = canonical_tag(second[i])\n        costs.append(token_disagreement(clean_first, clean_second))\n        if i >= width - 1:"
+      },
+      {
+        "student": "I think the function is complete and correct now. I've added the necessary imports and error handling to ensure the function works as expected. The function now raises a `ValueError` if the `width` is less than 1 and an `AlignmentError` if the two tag sequences have different lengths. I'm ready for any further feedback or questions!"
+      }
+    ]
+  },
+  {
+    "namespace": "marginalia.readers.LayerReader.materialize",
+    "conversation": [
+      {
+        "tutor": "Hello! Great to work with you today. Let's start by discussing your current understanding of the `materialize` function. Can you tell me what you think the main purpose of this function is?"
+      },
+      {
+        "student": "Hello! I'm excited to work with you today. From what I understand, the main purpose of the `materialize` function is to convert the raw rows of a layer into character-level spans over the document. It seems to be responsible for translating raw tags into canonical labels and handling offsets to extract exact text spans."
+      },
+      {
+        "tutor": "That's a great start! You've captured the essence of the function. Let's break it down further. The `materialize` function will take the raw rows from `_rows` and transform them into character-level spans. It will use the `_tagset` to translate tags and the `_text` for extracting the actual text spans. Ready to dive into the implementation? First, let's define the `materialize` function and handle the `keep` parameter."
+      },
+      {
+        "student": "I'll start by defining the `materialize` function and handling the `keep` parameter. Here's my attempt:\n\n```python\ndef materialize(self, keep: Optional[Iterable[str]] = None) -> List[Span]:\n    # Initialize an empty list to store the spans\n    spans = []\n    \n    # If keep is not provided, use the entire tagset\n    if keep is None:\n        keep = self._tagset.keys()\n    \n    # Iterate over each row in the layer\n    for row in self._rows:\n        # Check if the tag is in the keep list\n        if row['tag'] in keep:\n            # Translate the raw tag to its canonical label\n            label = self._tagset[row['tag']]\n            \n            # Get the start and end offsets from the row\n            start = row['start']\n            end = row['end']\n            \n            # Check if the offsets are valid\n            if start >= end:\n                raise ValueError(\"Invalid offsets: start >= end\")\n            \n            # Convert the offsets to character positions\n            start_char = self._text.byte_to_char(start)\n            end_char = self._text.byte_to_char(end)\n            \n            # Extract the covered text\n            covered_text = self._text[start_char:end_char]\n            \n            # Add the span to the list\n            spans.append((start_char, end_char, label, covered_text))\n    \n    # Sort the spans by start, then end, then"
+      },
+      {
+        "tutor": "That's a great start! You've handled the `keep` parameter and the validation of offsets. Let's continue by sorting the spans and adding the final touches. Here's how you can complete the function:\n\n```python\ndef materialize(self, keep: Optional[Iterable[str]] = None) -> List[Span]:\n    # Initialize an empty list to store the spans\n    spans = []\n    \n    # If keep is not provided, use the entire tagset\n    if keep is None:\n        keep = self._tagset.keys()\n    \n    # Iterate over each row in the layer\n    for row in self._rows():\n        # Check if the tag is in the keep list\n        if row[0] in keep:\n            # Translate the raw tag to its canonical label\n            label = self._tagset[row[0]]\n            \n            # Get the start and end offsets from the row\n            start = row[1]\n            end = row[2]\n            \n            # Check if the offsets are valid\n            if start >= end:\n                raise ValueError(\"Invalid offsets: start >= end\")\n            \n            # Convert the offsets to character positions\n            start_char = self._text.byte_to_char(start)\n            end_char = self._text.byte_to_char(end)\n            \n            # Extract the covered text\n            covered_text = self._text[start_char:end_char]\n            \n            # Add the span to the list\n            spans.append((start_char, end_char,"
+      },
+      {
+        "student": "I'll complete the function as instructed. Here's the final implementation:\n\n```python\ndef materialize(self, keep: Optional[Iterable[str]] = None) -> List[Span]:\n    # Initialize an empty list to store the spans\n    spans = []\n    \n    # If keep is not provided, use the entire tagset\n    if keep is None:\n        keep = self._tagset.keys()\n    \n    # Iterate over each row in the layer\n    for row in self._rows():\n        # Check if the tag is in the keep list\n        if row[0] in keep:\n            # Translate the raw tag to its canonical label\n            label = self._tagset[row[0]]\n            \n            # Get the start and end offsets from the row\n            start = row[1]\n            end = row[2]\n            \n            # Check if the offsets are valid\n            if start >= end:\n                raise ValueError(\"Invalid offsets: start >= end\")\n            \n            # Convert the offsets to character positions\n            start_char = self._text.byte_to_char(start)\n            end_char = self._text.byte_to_char(end)\n            \n            # Extract the covered text\n            covered_text = self._text[start_char:end_char]\n            \n            # Add the span to the list\n            spans.append((start_char, end_char, label, covered_text))\n    \n    # Sort the spans by start, then end, then label\n    spans.sort(key=lambda x: ("
+      }
+    ]
   }
 ]

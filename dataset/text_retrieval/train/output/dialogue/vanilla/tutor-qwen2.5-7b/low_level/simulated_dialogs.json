@@ -268,5 +268,187 @@
         "student": "I'm glad we were able to complete the function together. I think I understand how it works now. We first process the query by converting it to lowercase and removing duplicates. Then we check if all the query words are in the `_word_index`. If any word is missing, we return an empty list. Otherwise, we find the common start frames, calculate the total occurrences for each start frame, sort the start frames by total occurrences in descending order, and finally take the top `limit` cues and convert their frames to clock labels using the `frames_to_clock` method. Is that correct?"
       }
     ]
+  },
+  {
+    "namespace": "asterism.wildcard.WildcardIndex.expand",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start with a friendly greeting. Can you tell me a bit about your background with Python and this `WildcardIndex` class?"
+      },
+      {
+        "student": "Hi! I'm a college student, and I've been learning Python for a few months now. I've had some basic courses on data structures and algorithms, but I'm still building my skills. I'm excited to learn about this `WildcardIndex` class, but I have to admit, I'm a bit lost on what it does. What's the purpose of this class?"
+      },
+      {
+        "tutor": "Sure, no problem! The `WildcardIndex` class is designed to handle indexing and querying of documents, especially when dealing with wildcard patterns like `inform*`. It allows you to find terms that start with a given prefix. For example, if you have terms like `inform`, `informative`, and `informing`, the pattern `inform*` would match all of them. \n\nDo you see how this could be useful for searching documents with flexible queries?"
+      },
+      {
+        "student": "That makes sense. So, it's like a search function that can match terms with a wildcard at the end. I can see how this would be useful for searching documents with flexible queries. I'm still a bit unclear on how the `expand` function fits into this, though. What does it do in this class?"
+      },
+      {
+        "tutor": "Exactly! The `expand` function is what actually handles the wildcard matching. It takes a pattern like `inform*` and returns a list of the best-matching terms from the index. \n\nDo you think you can take a look at the `pattern` parameter and see if it ends with an asterisk (`*`)? If not, we should raise a `ValueError`."
+      },
+      {
+        "student": "I think I can do that. I'll check if the `pattern` string ends with an asterisk. If it doesn't, I'll raise a `ValueError`. I'll use the `str.endswith()` method, right?"
+      },
+      {
+        "tutor": "That's a great approach! You can use `str.endswith('*')` to check if the pattern ends with an asterisk. If it doesn't, you can raise a `ValueError` with an appropriate message. Would you like to give that a try, or should I provide a code snippet to help you get started?"
+      },
+      {
+        "student": "I'll try to write the code myself. I'll add a conditional statement to check if the `pattern` ends with an asterisk, and if not, I'll raise a `ValueError` with a message like \"Pattern must end with '*'."
+      },
+      {
+        "tutor": "Great! Here's how you can write that part of the code:\n\n```python\nif not pattern.endswith('*'):\n    raise ValueError(\"Pattern must end with '*'.\")\n```\n\nYou can place this at the beginning of the `expand` method. If you need any more help or want to share your code, feel free to let me know!"
+      },
+      {
+        "student": "Thanks for the code snippet. I think I'll add that to the `expand` method. Now, I'm not sure what to do next. The method is supposed to return a list of matching terms, but I'm not sure how to get those terms from the index. Can you give me a hint on how to do that?"
+      },
+      {
+        "tutor": "Sure! After confirming that the pattern ends with an asterisk, you need to extract all terms from the `_postings` dictionary that start with the given prefix. Here’s a hint: You can use a generator expression to filter the keys of `_postings` that start with the prefix.\n\nHere’s a code snippet to get you started:\n\n```python\nprefix = pattern[:-1]  # Remove the trailing '*'\nmatching_terms = [term for term in self._postings if term.startswith(prefix)]\n```\n\nThis will give you a list of all terms that match the prefix. Next, you can sort these terms using the `_expansion_order` method and return the top `limit` terms. Would you like to try implementing this next step?"
+      },
+      {
+        "student": "I think I understand what to do next. I'll use the generator expression to filter the terms that start with the prefix, and then sort them using the `_expansion_order` method. But before I do that, I'm not sure what the `_expansion_order` method does. Can you tell me what it does and how I can use it to sort the terms?"
+      },
+      {
+        "tutor": "Of course! The `_expansion_order` method is used to define a sorting key for the terms. It returns a tuple that helps sort the terms based on the document frequency (more documents first), term length (shorter terms first), and alphabetical order.\n\nHere’s how you can use it to sort the terms:\n\n1. **Extract the prefix**: Remove the trailing `*` from the pattern to get the prefix.\n2. **Filter the terms**: Use a generator expression to get all terms that start with the prefix.\n3. **Sort the terms**: Use the `sorted` function with a key that calls `_expansion_order` for each term.\n\nHere’s a code snippet to help you implement this:\n\n```python\nprefix = pattern[:-1]  # Remove the trailing '*'\nmatching_terms = [term for term in self._postings if term.startswith(prefix)]\n\n# Sort the matching terms using _expansion_order\nsorted_terms = sorted(matching_terms, key=self._expansion_order)\n\n# Return the top `limit` terms\nreturn sorted_terms[:limit]\n```\n\nThis will give you the best-ranked matching terms, sorted according to the rules defined in `_expansion_order`. If you need more details or want to try writing this part, let me know!"
+      },
+      {
+        "student": "I think I have it now. I'll use the `sorted` function with the `key` argument set to `self._expansion_order` to sort the matching terms. And then I'll return the top `limit` terms using slicing. I'll try writing the complete `expand` method now. Can you review it when I'm done?"
+      }
+    ]
+  },
+  {
+    "namespace": "scoutlex.index.serve",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by assessing your current understanding. Have you worked with the `BM25Index` class before, and do you understand what the `rank` method does?"
+      },
+      {
+        "student": "Hi! I'm not familiar with the `BM25Index` class. What is it, and what does the `rank` method do?"
+      },
+      {
+        "tutor": "Sure, let's break it down. The `BM25Index` class is like a dictionary that helps us find relevant documents based on a query. The `rank` method takes a query and returns a list of document IDs along with their scores, sorted by relevance.\n\nWould you like to see how the `rank` method works with a simple example?"
+      },
+      {
+        "student": "That sounds like a good starting point. Can you show me how the `rank` method is implemented, or at least how it's used in the `serve` function?"
+      },
+      {
+        "tutor": "Of course! Let's look at the `rank` method first. It analyzes the query and returns a list of `(doc_id, score)` pairs. Here's a simplified version:\n\n```python\ndef rank(self, query: str) -> List[Tuple[str, float]]:\n    terms = analyze(query)\n    if not terms or not self._lengths:\n        return []\n    avg_len = sum(self._lengths.values()) / len(self._lengths)\n    scores = Counter()\n    for term in terms:\n        idf = self.idf(term)\n        for doc_id, tf in self._postings.get(term, {}).items():\n            norm = self.k1 * (1 - self.b + self.b * self._lengths[doc_id] / avg_len)\n            scores[doc_id] += idf * tf * (self.k1 + 1) / (tf + norm)\n    return sorted(scores.items(), key=lambda pair: (-pair[1], pair[0]))\n```\n\nThis method calculates scores for each document and sorts them. Now, let's move to the `serve` function. We'll start by implementing the dependency path KC-1: `index.rank(query)`.\n\nCan you try to call `index.rank(query)` and see what it returns?"
+      },
+      {
+        "student": "I think I understand what's going on. The `rank` method returns a list of tuples, where each tuple contains a document ID and its score. To call `index.rank(query)`, I would do something like `rank_result = index.rank(query)`. What's the next step?"
+      },
+      {
+        "tutor": "Exactly! You've got it. Now, let's move to the next step: KC-5. We need to get the BM25 results from `index.rank(query)` and then sort them.\n\nHere’s how you can do it:\n\n```python\nrank_result = index.rank(query)\n```\n\nNow, let's sort the `rank_result` by score descending, then by exposure ascending, and then by document ID.\n\nDo you want to try writing this sorting logic, or should I show you an example?"
+      },
+      {
+        "student": "I think I can try writing the sorting logic. I'll use the `sorted` function and provide a custom sorting key. Something like `sorted(rank_result, key=lambda pair: (-pair[1], index.exposure[pair[0]], pair[0]))`. Is that correct?"
+      }
+    ]
+  },
+  {
+    "namespace": "querent.boolean.boolean_match",
+    "conversation": [
+      {
+        "tutor": "Hello! Nice to meet you. Let's start by discussing your understanding of the `boolean_match` function. Have you worked with Python functions and dictionaries before?"
+      },
+      {
+        "student": "Hi! Yeah, I've worked with Python functions and dictionaries before. I've written simple functions and used dictionaries to store data. But I've never seen a function like this with so many type hints and a long docstring. Can you explain what the function does and what the type hints mean?"
+      },
+      {
+        "tutor": "Sure! The `boolean_match` function takes an inverted index and a query, then finds documents that match the query's boolean logic. The type hints tell us the expected types of the inputs and outputs:\n\n- `index` is a mapping from field names to mappings of terms to document frequencies.\n- `query` is a mapping from clause names ('must', 'should', 'must_not') to lists of terms.\n- The function returns a list of tuples, each containing a document ID and a score.\n\nDoes that help clarify the function's purpose and the type hints?"
+      },
+      {
+        "student": "So the function is like a search engine that finds documents that match a query. I see that `index` is a dictionary of dictionaries, which makes sense if it's an inverted index. But I'm not sure what the `Mapping` and `Sequence` types mean in the type hints. Are those built-in Python types or something specific to this project?"
+      },
+      {
+        "tutor": "`Mapping` and `Sequence` are type hints from the `typing` module. `Mapping` indicates a dictionary-like structure, and `Sequence` suggests an ordered collection like a list or tuple. In this context, they specify that `index` is a dictionary where keys are strings (field names) and values are dictionaries of terms and their frequencies, while `query` is a dictionary where keys are clause names and values are lists of terms.\n\nDoes that help clarify the type hints?"
+      },
+      {
+        "student": "So `Mapping` and `Sequence` are just type hints to make the code more readable and self-documenting. That makes sense. Now, I'm looking at the docstring, and it mentions \"analyzed exactly like indexed text\". What does it mean by \"analyzed\" in this context? Is it related to text processing or something else?"
+      },
+      {
+        "tutor": "Exactly! In this context, \"analyzed\" refers to text processing. The `analyze_term` function from `querent.analysis` is likely responsible for normalizing terms, such as converting them to lowercase, removing punctuation, and handling plural forms. This ensures that the query terms are processed the same way as the indexed terms.\n\nDo you think you can take a look at how `analyze_term` works and see if that makes sense to you?"
+      },
+      {
+        "student": "So the `analyze_term` function is responsible for text processing. I'll take a look at it. Can you tell me where I can find the `analyze_term` function in the codebase? Is it in the same file as the `boolean_match` function, or is it in a separate module?"
+      },
+      {
+        "tutor": "The `analyze_term` function is in a separate module. Specifically, it's in `querent.analysis`. You can find it in the repository by navigating to the `analysis.py` file. Let's take a look together to understand how it processes the terms.\n\nWould you like to open that file and see the implementation of `analyze_term`?"
+      },
+      {
+        "student": "Let me open the `analysis.py` file. I see the `analyze_term` function is defined there. It looks like it uses the `nlp` library to process the terms. I see it's using the `Tokenizer` class to split the term into sub-words. I'm not familiar with the `nlp` library, but it seems like it's doing some kind of text preprocessing. Can you explain what the `nlp` library is and why it's being used here?"
+      },
+      {
+        "tutor": "The `nlp` library is likely a natural language processing library used for text preprocessing tasks such as tokenization, normalization, and stemming. In this context, it's used to standardize the terms in the query, ensuring they match the way terms are stored in the index.\n\nFor example, `analyze_term` might convert the term \"story's\" to \"story\" by removing the apostrophe and the final 's', and it might also handle other common text normalization tasks.\n\nLet's take a closer look at the `analyze_term` function. Here's a snippet to give you an idea:\n\n```python\nfrom nlp import Tokenizer\n\ndef analyze_term(raw: str) -> str:\n    \"\"\"Normalize one term the way the index stores it.\n    \n    Lower-cases, removes apostrophes and surrounding punctuation, then folds plurals:\n    a final 'ies' becomes 'y' (stories -> story) and a final 's' is dropped unless the\n    term ends in 'ss' or 'us' or has 3 letters or fewer. Punctuation-only input gives ''.\n    \"\"\"\n    tokenizer = Tokenizer()\n    tokens = tokenizer.tokenize(raw)\n    # Further normalization logic goes here\n    # For example:\n    normalized_term = tokens[0].lower()  # Lowercase the first token\n    # Additional normalization rules can be applied here\n    return normalized_term\n```\n\nThis function uses the `Tokenizer` to break down the term and"
+      },
+      {
+        "student": "It looks like the `analyze_term` function is doing some pretty specific text normalization. I see it's using the `Tokenizer` to split the term into sub-words, and then it's doing some additional normalization steps like lower-casing and removing punctuation.\n\nI'm a bit confused about the plural folding logic, though. Can you explain why it's dropping the final 's' unless the term ends in 'ss' or 'us' or has 3 letters or fewer? Is that a common text normalization rule or something specific to this project?"
+      },
+      {
+        "tutor": "That's a great question! The logic for handling plurals is specific to this project and is designed to maintain consistency in the indexed terms. For example, \"stories\" and \"story\" should be treated as the same term. Here's why the rules are applied:\n\n- **\"stories\" -> \"story\"**: The final 's' is dropped.\n- **\"buses\" -> \"bus\"**: The final 's' is dropped.\n- **\"buses\" (ends in 'ss') -> \"buses\"**: The final 's' is kept because it ends in 'ss'.\n- **\"us\" -> \"us\"**: The term \"us\" is kept as is.\n- **\"cat\" -> \"cat\"**: Terms with 3 or fewer letters are kept as is.\n\nThis normalization ensures that related terms are treated consistently, which is crucial for accurate matching in the index.\n\nLet's implement this logic in the `analyze_term` function to see how it works:\n\n```python\nfrom nlp import Tokenizer\n\ndef analyze_term(raw: str) -> str:\n    \"\"\"Normalize one term the way the index stores it.\n    \n    Lower-cases, removes apostrophes and surrounding punctuation, then folds plurals:\n    a final 'ies' becomes 'y' (stories -> story) and a final 's' is dropped unless the\n    term ends in 'ss' or 'us' or has 3 letters or fewer. P"
+      },
+      {
+        "student": "I think I understand the logic now. I'll implement the plural folding logic in the `analyze_term` function. Here's my attempt:\n\n```python\nfrom nlp import Tokenizer\n\ndef analyze_term(raw: str) -> str:\n    \"\"\"Normalize one term the way the index stores it.\n    \n    Lower-cases, removes apostrophes and surrounding punctuation, then folds plurals:\n    a final 'ies' becomes 'y' (stories -> story) and a final 's' is dropped unless the\n    term ends in 'ss' or 'us' or has 3 letters or fewer. Punctuation-only input gives ''.\n    \"\"\"\n    tokenizer = Tokenizer()\n    tokens = tokenizer.tokenize(raw)\n    normalized_term = tokens[0].lower()  # Lowercase the first token\n    \n    # Check if the term ends with 'ies' and replace it with 'y'\n    if raw.endswith('ies'):\n        normalized_term = raw[:-3] + 'y'\n    \n    # Check if the term ends with 's' and apply the plural folding rules\n    elif raw.endswith('s'):\n        if len(raw) > 3 or raw.endswith('ss') or raw.endswith('us'):\n            normalized_term = raw[:-1]\n    \n    # Remove punctuation and surrounding whitespace\n    normalized_term = ''.join(e for e in normalized_term if e.isalnum() or e.isspace()).strip()\n    \n    return normalized_term\n```\n\nPlease let me know"
+      },
+      {
+        "tutor": "That looks great! Your implementation of the `analyze_term` function covers the key logic for normalization, including handling plurals and removing punctuation. Let's make a small adjustment to ensure the logic is clear and complete:\n\n```python\nfrom nlp import Tokenizer\n\ndef analyze_term(raw: str) -> str:\n    \"\"\"Normalize one term the way the index stores it.\n    \n    Lower-cases, removes apostrophes and surrounding punctuation, then folds plurals:\n    a final 'ies' becomes 'y' (stories -> story) and a final 's' is dropped unless the\n    term ends in 'ss' or 'us' or has 3 letters or fewer. Punctuation-only input gives ''.\n    \"\"\"\n    tokenizer = Tokenizer()\n    tokens = tokenizer.tokenize(raw)\n    normalized_term = tokens[0].lower()  # Lowercase the first token\n    \n    # Check if the term ends with 'ies' and replace it with 'y'\n    if raw.endswith('ies'):\n        normalized_term = raw[:-3] + 'y'\n    \n    # Check if the term ends with 's' and apply the plural folding rules\n    elif raw.endswith('s'):\n        if len(raw) > 3 or raw.endswith('ss') or raw.endswith('us'):\n            normalized_term = raw[:-1]\n    \n    # Remove punctuation and surrounding whitespace\n    normalized_term = ''.join(e for e in normalized_term if e.isalnum() or e.isspace"
+      },
+      {
+        "student": "I think I'm ready to move on to the `boolean_match` function. Can you explain the purpose of this function and how it relates to the `analyze_term` function we just implemented? What are the main steps involved in evaluating a structured boolean query against the index?"
+      }
+    ]
+  },
+  {
+    "namespace": "dragnet.store.ingest",
+    "conversation": [
+      {
+        "tutor": "Hello! Let's start by understanding the problem. Have you worked with classes and dictionaries in Python before? Specifically, how would you access and modify attributes of a class instance?"
+      },
+      {
+        "student": "Hi! Yeah, I've worked with classes and dictionaries before. To access an attribute of a class instance, I'd use the dot notation, like `instance.attribute`. And to modify it, I'd do `instance.attribute = new_value`. Is that correct?"
+      },
+      {
+        "tutor": "Exactly! That's correct. Now, let's look at how we can apply this to the `PositionalIndex` class. Can you try accessing the `postings` attribute of an instance named `index` like this: `index.postings`?"
+      },
+      {
+        "student": "I think I can do that. `index.postings` would access the `postings` attribute of the `index` instance. But what is the `postings` attribute supposed to be? Is it a dictionary or a list?"
+      },
+      {
+        "tutor": "Great question! The `postings` attribute is a dictionary. It maps terms to another dictionary, which maps document IDs to lists of positions. For example, `index.postings['term1']` would give you a dictionary that maps document IDs to lists of positions for the term 'term1'. \n\nCan you try accessing `index.postings` and see what type of structure it is?"
+      },
+      {
+        "student": "I can try that. So, I would just type `index.postings` in the Python console, and it should show me the structure of the `postings` dictionary. Let me do that..."
+      },
+      {
+        "tutor": "Perfect! Go ahead and check the structure of `index.postings`. What do you see? Any particular term or document ID that stands out?"
+      },
+      {
+        "student": "I see that `index.postings` is a dictionary. It seems to be empty, though. There aren't any terms or document IDs in it. What's the purpose of the `ingest` function, then? Is it supposed to add terms and document IDs to the `postings` dictionary?"
+      },
+      {
+        "tutor": "Exactly! The `ingest` function is responsible for adding a new document to the `postings` dictionary. It will analyze the text, record the positions of each term in the document, and update the `lengths` dictionary to keep track of the number of indexed terms for each document.\n\nLet's move on to the next step. Can you recall how we should handle the case where a document ID is already in the `lengths` dictionary to ensure we raise a `DuplicateDocument` error?"
+      },
+      {
+        "student": "I think I can do that. In Python, we can check if a key is already in a dictionary using the `in` keyword. So, if the `doc_id` is already in `index.lengths`, we can raise a `DuplicateDocument` error. Is that correct?"
+      },
+      {
+        "tutor": "That's correct! You can use the `in` keyword to check if `doc_id` is already in `index.lengths`. If it is, you should raise a `DuplicateDocument(doc_id)` error.\n\nLet's write that part of the function together. Here's how you can do it:\n\n```python\nif doc_id in index.lengths:\n    raise dragnet.errors.DuplicateDocument(doc_id)\n```\n\nCan you add this line to the `ingest` function and explain what it does?"
+      },
+      {
+        "student": "I'll add that line to the function. Here's the updated code:\n\n```python\ndef ingest(index: PositionalIndex, doc_id: str, text: str) -> int:\n    if doc_id in index.lengths:\n        raise dragnet.errors.DuplicateDocument(doc_id)\n    # ... rest of the function ...\n```\n\nThis line checks if the `doc_id` is already in the `index.lengths` dictionary. If it is, it raises a `DuplicateDocument` error with the `doc_id` as an argument. This ensures that we don't try to add a document that's already in the index."
+      },
+      {
+        "tutor": "Great job! That line ensures that we don't add a document with a duplicate `doc_id`. Now let's proceed to the next step.\n\nNext, we need to analyze the text using `term_positions(text)` and then update the `postings` and `lengths` dictionaries accordingly. Here's how you can do it:\n\n1. Analyze the text to get the list of `(term, position)` pairs.\n2. For each term and its position, update the `postings` dictionary.\n3. Update the `lengths` dictionary to record the number of indexed terms for the document.\n\nLet's start by adding the line to analyze the text:\n\n```python\npairs = term_positions(text)\n```\n\nCan you add this line and explain what it does?"
+      },
+      {
+        "student": "I'll add that line to the function. Here's the updated code:\n\n```python\ndef ingest(index: PositionalIndex, doc_id: str, text: str) -> int:\n    if doc_id in index.lengths:\n        raise dragnet.errors.DuplicateDocument(doc_id)\n    pairs = term_positions(text)\n    # ... rest of the function ...\n```\n\nThis line calls the `term_positions` function, passing in the `text` as an argument. It returns a list of `(term, position)` pairs, which represent the terms in the text along with their positions. This list will be stored in the `pairs` variable."
+      },
+      {
+        "tutor": "Perfect! That line correctly calls `term_positions(text)` and stores the result in the `pairs` variable. Now, let's move on to the next step.\n\nWe need to update the `postings` and `lengths` dictionaries for each term in the `pairs` list. Here's how you can do it:\n\n1. Loop over each `(term, position)` pair in `pairs`.\n2. For each term, update the `postings` dictionary.\n3. Update the `lengths` dictionary to record the number of indexed terms for the document.\n\nLet's add these steps to the function:\n\n```python\nfor term, position in pairs:\n    index.postings.setdefault(term, {}).setdefault(doc_id, []).append(position)\nindex.lengths[doc_id] = len(pairs)\n```\n\nCan you add these lines to the function and explain what they do?"
+      },
+      {
+        "student": "I'll add those lines to the function. Here's the updated code:\n\n```python\ndef ingest(index: PositionalIndex, doc_id: str, text: str) -> int:\n    if doc_id in index.lengths:\n        raise dragnet.errors.DuplicateDocument(doc_id)\n    pairs = term_positions(text)\n    for term, position in pairs:\n        index.postings.setdefault(term, {}).setdefault(doc_id, []).append(position)\n    index.lengths[doc_id] = len(pairs)\n```\n\nThese lines loop over each `(term, position)` pair in `pairs`. For each term, they update the `postings` dictionary by setting a default value for the term if it doesn't exist, and then appending the position to the list of positions for that term. Finally, they update the `lengths` dictionary to record the number of indexed terms for the document by setting the length of the `pairs` list as the value for the `doc_id` key."
+      }
+    ]
   }
 ]
