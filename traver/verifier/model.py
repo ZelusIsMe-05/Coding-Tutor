@@ -56,7 +56,7 @@ class Verifier(PeftModel):
         """Calculate MSE loss with mask for verification scores."""
         return F.mse_loss(v_scores.float(), v_labels.float(), reduction="mean")
 
-    def forward(self, input_ids, attention_mask, labels=None):
+    def forward(self, input_ids, attention_mask, labels=None, num_items_in_batch=None):
         outputs = self.base_model(
             input_ids=input_ids, 
             attention_mask=attention_mask,

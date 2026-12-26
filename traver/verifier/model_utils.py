@@ -26,6 +26,8 @@ class VerifierTrainer(Trainer):
                          train_dataset=train_dataset,
                          eval_dataset=eval_dataset,
                          **tok_kw)
+        # Keep v4.44-style loss scaling (MSE / gradient_accumulation_steps) and don't pass num_items_in_batch
+        self.model_accepts_loss_kwargs = False
         # The base model is frozen, so its weights are the same as a fresh load of the pretrained model:
         # saving only the trained tensors (LoRA, head) gives the same verifier in a file of a few MB.
         # load_model() reads both kinds of file (it loads with strict=False on top of the base model).
