@@ -68,7 +68,7 @@ def main():
     scores = []
     with torch.no_grad():
         for i, r in enumerate(rows, 1):
-            enc = tokenizer.encode_plus(r["prompt_response"], padding="max_length", max_length=args.max_length,
+            enc = tokenizer(r["prompt_response"], padding="max_length", max_length=args.max_length,
                                         truncation=True, return_tensors="pt")
             out = model(input_ids=enc["input_ids"].to(device), attention_mask=enc["attention_mask"].to(device))
             scores.append(float(out["score"].float().item()))

@@ -94,7 +94,7 @@ def build_dataset(data_list, tokenizer, max_length):
         prompt_answer = data['prompt_response']
         label = data['label']
 
-        encoded_pair = tokenizer.encode_plus(
+        encoded_pair = tokenizer(
             prompt_answer,
             padding='max_length',
             max_length=max_length,

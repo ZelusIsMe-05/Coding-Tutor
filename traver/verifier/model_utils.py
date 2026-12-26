@@ -1,3 +1,4 @@
+import inspect
 import os
 import torch
 from typing import List, Optional
@@ -16,10 +17,15 @@ from .model import Verifier
 
 class VerifierTrainer(Trainer):
     def __init__(self, model, args, tokenizer, train_dataset, eval_dataset, save_trainable_only=False):
+        tok_kw = (
+            {"processing_class": tokenizer}
+            if "processing_class" in inspect.signature(Trainer.__init__).parameters
+            else {"tokenizer": tokenizer}
+        )
         super().__init__(model, args,
-                         tokenizer=tokenizer,
                          train_dataset=train_dataset,
-                         eval_dataset=eval_dataset)
+                         eval_dataset=eval_dataset,
+                         **tok_kw)
         # The base model is frozen, so its weights are the same as a fresh load of the pretrained model:
         # saving only the trained tensors (LoRA, head) gives the same verifier in a file of a few MB.
         # load_model() reads both kinds of file (it loads with strict=False on top of the base model).
@@ -114,7 +120,7 @@ def load_model(
     if trained_verifier_model_path is not None:
         print(f"Loading trained verifier model from {trained_verifier_model_path}")
         # Load state dict with weights_only=True for security
-        state_dict = torch.load(trained_verifier_model_path, weights_only=True)
+        state_dict = torch.load(trained_verifier_model_path, map_location="cpu", weights_only=True)
         try:
             verify_model.load_state_dict(state_dict, strict=False)
             print("Model loaded successfully")
@@ -127,9 +133,10 @@ def load_model(
             if unexpected_keys:
                 print(f"Unexpected keys: {unexpected_keys}")
 
-        # Only support single GPU for inference
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        verify_model.to(device)
+        # 4-bit/8-bit bitsandbytes models are already placed by device_map and reject .to()
+        if not (getattr(base_model, "is_loaded_in_4bit", False) or getattr(base_model, "is_loaded_in_8bit", False)):
+            device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+            verify_model.to(device)
         verify_model.eval()
 
     return verify_model, tokenizer

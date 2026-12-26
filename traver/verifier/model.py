@@ -15,16 +15,16 @@ class Verifier(PeftModel):
         lora_config.base_model_name_or_path = model.__dict__.get("name_or_path", None)
 
         # Transformation parameters
-        self.gain = nn.Parameter(torch.randn(1,))
-        self.bias = nn.Parameter(torch.randn(1,))
+        dev = next(self.base_model.parameters()).device
+        self.gain = nn.Parameter(torch.randn(1, device=dev, dtype=torch_dtype))
+        self.bias = nn.Parameter(torch.randn(1, device=dev, dtype=torch_dtype))
         self.dropout = nn.Dropout(p=0.2)
         self.vscore_head = nn.Linear(
             self.base_model.get_input_embeddings().embedding_dim, 1, bias=False
-        )
+        ).to(device=dev, dtype=torch_dtype)
 
-        self.to(dtype=torch_dtype)
         self.config = getattr(self.base_model, "config", {"model_type": "custom"})
-        if getattr(model, "is_gradient_checkpointing", True):
+        if getattr(model, "is_gradient_checkpointing", True) and hasattr(self, "_prepare_model_for_gradient_checkpointing"):
             model = self._prepare_model_for_gradient_checkpointing(model)
 
         # the `pretraining_tp` is set for some models to simulate Tensor Parallelism during inference to avoid
@@ -50,11 +50,11 @@ class Verifier(PeftModel):
     
     def transform(self, last_hidden_states):
         """Apply linear transformation to hidden states."""
-        return self.gain * last_hidden_states + self.bias
+        return self.gain * last_hidden_states.to(dtype=self.gain.dtype) + self.bias
 
     def loss_fct(self, v_scores, v_labels):
         """Calculate MSE loss with mask for verification scores."""
-        return F.mse_loss(v_scores, v_labels, reduction="mean")
+        return F.mse_loss(v_scores.float(), v_labels.float(), reduction="mean")
 
     def forward(self, input_ids, attention_mask, labels=None):
         outputs = self.base_model(
@@ -66,7 +66,7 @@ class Verifier(PeftModel):
         llm_hidden_states = outputs.hidden_states
 
         v_hidden_states = self.transform(llm_hidden_states[-1])
-        v_hidden_states = v_hidden_states.mean(dim=1)
+        v_hidden_states = v_hidden_states.mean(dim=1).to(dtype=self.vscore_head.weight.dtype)
         v_scores = self.vscore_head(self.dropout(v_hidden_states)).squeeze(-1)
 
         if labels is not None:

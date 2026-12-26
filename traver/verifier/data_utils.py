@@ -17,7 +17,7 @@ class RewardDataset(Dataset):
         prompt_response = self.data_js[idx]['prompt_response']
         label = self.data_js[idx]['label']
 
-        encoded_pair = self.tokenizer.encode_plus(
+        encoded_pair = self.tokenizer(
             prompt_response,
             padding='max_length',
             max_length=self.max_length,
